@@ -54,15 +54,15 @@ pack by Hipped. The mod works with any texture pack. The title screen above is d
 
 | | |
 |---|---|
-| Game | Horizon for Minecraft 26.3, **Nightly 2026-12-13 · 7ec3f5b** only (pick it in the launcher; the Dec 6 build and older are not supported) |
+| Game | Horizon for Minecraft 26.3, **Nightly 2026-12-20 · c666da0** only (pick it in the launcher; the Dec 13 build and older are not supported) |
 | Type | native mod (compiled on your machine by the Horizon launcher) |
 | Side | client and server; on a server, every player needs the mod |
 | Languages | English and French (items, blocks, title screen, HUD, notebook, tooltips, messages and `/survie` command) |
-| Version | 0.1.0-alpha.1 |
+| Version | 0.1.0-alpha.2 |
 
 ## Install
 
-Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-13 · 7ec3f5b** instance. The Horizon mod registry (*Mods* tab) will follow later.
+Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-20 · c666da0** instance. It is also listed in the Horizon mod registry (*Mods* tab).
 
 ## License
 
@@ -103,6 +103,6 @@ part, et de **nouvelles musiques** : un thème d'écran titre et 26 musiques d'a
 Les captures montrent le pack de textures 128 px de l'auteur (diffusé à part, pas encore publié) et le pack de
 shaders *Galaxie* de Hipped ; le mod marche avec n'importe quel pack de textures.
 
-Compatibilité : Horizon pour Minecraft 26.3, **Nightly 2026-12-13 · 7ec3f5b** seulement (les builds plus anciennes ne sont pas prises en charge) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
+Compatibilité : Horizon pour Minecraft 26.3, **Nightly 2026-12-20 · c666da0** seulement (les builds plus anciennes ne sont pas prises en charge) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
 
-Version `0.1.0-alpha.1` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-13 · 7ec3f5b**) ; le registre des mods d'Horizon suivra ensuite. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.
+Version `0.1.0-alpha.2` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-20 · c666da0**)  ; il figure aussi au registre des mods d'Horizon (onglet *Mods*). Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.

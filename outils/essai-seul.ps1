@@ -9,7 +9,7 @@
 $lanceur  = "$env:LOCALAPPDATA\Programs\Horizon Launcher\horizon-launcher.exe"
 $id       = "essai-realistic-survival"
 $instance = Join-Path $env:APPDATA "horizon\instances\$id"
-$version  = "nightly-2026-12-13-7ec3f5b"   # la build épinglée dans horizon-mod.toml
+$version  = "nightly-2026-12-20-c666da0"   # la build épinglée dans horizon-mod.toml
 $mod      = Split-Path -Parent $PSScriptRoot
 
 function Test-Etape($nom) {
