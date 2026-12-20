@@ -4,7 +4,7 @@
 |---|---|
 | **Projet** | Realistic Survival, mod natif pour Horizon |
 | **Dépôt** | `realistic-survival` (GitHub : `kolann-rusty/realistic-survival`) |
-| **Version décrite** | 0.1.0, construite contre la build Horizon `c666da0` (Nightly du 20/12/2026, Minecraft 26.3, API de mod 0.2 ; portage du 17/12, le reste du document date du 13/12) |
+| **Version décrite** | 0.1.0, construite contre la build Horizon `c666da0` (Nightly du 20/12/2026, Minecraft 26.3, API de mod 0.2 ; portage sur c666da0 le 20/12, le reste du document date du 13/12) |
 | **Date** | 2026-12-13 |
 | **Auteur** | Claude (Opus 5.5) pour Kolann |
 | **État du document** | brouillon, écrit avant le premier essai en jeu |
@@ -378,7 +378,7 @@ Le mod tourne dans le processus du jeu, chez le joueur (solo) ou sur le serveur 
   entrées du mod sans les lire (comportement d'Horizon) ; le lanceur refuse une build qui laisserait
   le mod de côté sans proposer de copie des mondes.
 - **Tester en jeu, mod seul** (règle de Kolann du 13/12/2026). Les essais se font **sans autre mod**,
-  dans l'instance `essai-realistic-survival` (Horizon `nightly-2026-12-13-7ec3f5b`, monde `essai-seul`),
+  dans l'instance `essai-realistic-survival` (Horizon `nightly-2026-12-20-c666da0`, monde `essai-seul`),
   jamais dans l'instance principale.
   - `outils\essai-seul.ps1` empaquette le mod, ne laisse que lui dans l'instance et la construit.
   - Par `horizon-launcher mcp` : `play {instance: "essai-realistic-survival", offscreen: true}`, puis
