@@ -461,8 +461,8 @@ def blocs_b():
         "pools": [
             {"rolls": 1, "condition": {"type": "minecraft:survives_explosion"},
              "entries": [{"type": "minecraft:item", "name": f"{NS}:kettle"}]},
-            {"rolls": 1, "condition": {"type": "minecraft:block_state_property", "block": f"{NS}:kettle",
-                                       "properties": {"contenu": "sel"}},
+            {"rolls": 1, "condition": {"type": "minecraft:match_block", "blocks": f"{NS}:kettle",
+                                       "state": {"contenu": "sel"}},
              "entries": [{"type": "minecraft:item", "name": f"{NS}:salt"}]},
         ],
         "random_sequence": f"{NS}:blocks/kettle",

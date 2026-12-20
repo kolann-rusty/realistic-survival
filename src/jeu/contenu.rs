@@ -782,6 +782,17 @@ mod tests {
 
 #[cfg(test)]
 mod tests_solide {
+    /// Depuis c666da0, une ancienne condition de butin fait planter l'ouverture du monde.
+    #[test]
+    fn aucun_butin_a_l_ancienne_condition() {
+        let dossier = concat!(env!("CARGO_MANIFEST_DIR"), "/data/realistic_survival/loot_table/blocks");
+        for f in std::fs::read_dir(dossier).expect("butins") {
+            let chemin = f.expect("fichier").path();
+            let texte = std::fs::read_to_string(&chemin).expect("lecture");
+            assert!(!texte.contains("minecraft:block_state_property"), "{}", chemin.display());
+        }
+    }
+
     #[test]
     fn la_bouilloire_reste_solide() {
         let blocs = super::blocs();

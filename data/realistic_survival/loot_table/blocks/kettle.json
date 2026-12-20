@@ -16,9 +16,9 @@
     {
       "rolls": 1,
       "condition": {
-        "type": "minecraft:block_state_property",
-        "block": "realistic_survival:kettle",
-        "properties": {
+        "type": "minecraft:match_block",
+        "blocks": "realistic_survival:kettle",
+        "state": {
           "contenu": "sel"
         }
       },
