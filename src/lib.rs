@@ -971,6 +971,14 @@ impl Hooks for RealisticSurvival {
         client::nuages(host, event.color);
     }
 
+    fn render_weather(&self, _host: &mut dyn ClientHost, event: &mut mod_api::RenderWeatherEvent<'_>) -> Flow {
+        if client::masquer_meteo(event.dimension) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    fn tick_weather_effects(&self, _host: &mut dyn ClientHost, event: &mut mod_api::TickWeatherEffectsEvent<'_>) -> Flow {
+        if client::masquer_meteo(event.dimension) { Flow::Cancel } else { Flow::Continue }
+    }
+
     fn biome_colors(&self, _host: &dyn ClientHost, event: &mut BiomeColorsEvent<'_>) {
         client::couleurs_biome(event.biome, event.colors);
     }

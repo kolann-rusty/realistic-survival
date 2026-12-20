@@ -300,6 +300,25 @@ pub fn brume(host: &dyn ClientHost, type_brouillard: mod_api::client::fog::FogTy
     fog.environmental_end = ambiance::fin_voile(fog.environmental_start, fog.environmental_end, part);
 }
 
+/// Annule les colonnes de pluie/neige et les éclaboussures/son de pluie du jeu (`render_weather`,
+/// `tick_weather_effects`, Horizon c666da0) là où le mod remplace la pluie par ses flocons, sous
+/// terre, ou sur une zone sèche (rivière/plage de désert, heure sèche des tropiques).
+pub fn masquer_meteo(dimension: &str) -> bool {
+    if dimension != "minecraft:overworld" {
+        return false;
+    }
+    let v = etat::vue_client();
+    if !v.pret {
+        return false;
+    }
+    ambiance::masquer_meteo_jeu(
+        v.etat.neige_dessinee,
+        v.sous_terre,
+        lire(&POIDS_TROPIQUES),
+        lire(&PLUIE_TROPIQUES),
+    )
+}
+
 /// Couleur des nuages (`compute_cloud_color`, Horizon c666da0) : suit l'étalonnage de saison, la
 /// brume d'hiver et la pluie/l'orage (météo du monde ou des tropiques).
 pub fn nuages(host: &dyn ClientHost, color: &mut [f32; 4]) {
