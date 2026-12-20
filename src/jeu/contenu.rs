@@ -799,8 +799,8 @@ mod tests_solide {
         let bouilloire = blocs.iter().find(|b| b.id == crate::jeu::bouilloire::BOUILLOIRE).expect("bouilloire");
         let boites = bouilloire.shapes.as_ref().and_then(|s| s.default.as_ref()).expect("forme");
         // La règle du jeu : solide si l'emprise atteint un bloc de haut.
-        let bas = boites.iter().map(|b| b[1]).fold(f64::INFINITY, |a, v| a.min(v as f64));
-        let haut = boites.iter().map(|b| b[4]).fold(0.0, |a: f64, v| a.max(v as f64));
+        let bas = boites.iter().map(|b| b[1]).fold(f64::INFINITY, |a, v| a.min(v));
+        let haut = boites.iter().map(|b| b[4]).fold(0.0, |a: f64, v| a.max(v));
         assert!(haut - bas >= 1.0);
     }
 }
