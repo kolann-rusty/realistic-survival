@@ -317,7 +317,10 @@ pub fn blocs() -> Vec<mod_api::Block> {
     };
     // Corps, couvercle et anse (les boîtes de la planche, en blocs).
     let corps = [3.0 / 16.0, 0.0, 3.0 / 16.0, 13.0 / 16.0, 13.0 / 16.0, 13.0 / 16.0];
-    bouilloire.shapes = Some(BlockShapes { properties: Vec::new(), values: BTreeMap::new(), default: Some(vec![corps]) });
+    // Le bouton du couvercle monte la forme à un bloc de haut. Depuis c666da0, le bit « solide » se
+    // calcule sur la forme, et un seau d'eau détruit un bloc non solide.
+    let bouton = [7.0 / 16.0, 13.0 / 16.0, 7.0 / 16.0, 9.0 / 16.0, 1.0, 9.0 / 16.0];
+    bouilloire.shapes = Some(BlockShapes { properties: Vec::new(), values: BTreeMap::new(), default: Some(vec![corps, bouton]) });
     let (contenus, niveaux) = crate::domaine::eau::Bouilloire::valeurs_des_proprietes();
     bouilloire.state_properties = BTreeMap::from([
         ("contenu".to_string(), BlockStateProperty::Enum { values: contenus.iter().map(|s| s.to_string()).collect() }),
@@ -774,5 +777,19 @@ mod tests {
         // l'ancien format est bien repéré
         assert!(ancien_format(&json!({"pools": [{"conditions": []}]}), "x").is_some());
         assert!(ancien_format(&json!({"condition": "minecraft:survives_explosion"}), "x").is_some());
+    }
+}
+
+#[cfg(test)]
+mod tests_solide {
+    #[test]
+    fn la_bouilloire_reste_solide() {
+        let blocs = super::blocs();
+        let bouilloire = blocs.iter().find(|b| b.id == crate::jeu::bouilloire::BOUILLOIRE).expect("bouilloire");
+        let boites = bouilloire.shapes.as_ref().and_then(|s| s.default.as_ref()).expect("forme");
+        // La règle du jeu : solide si l'emprise atteint un bloc de haut.
+        let bas = boites.iter().map(|b| b[1]).fold(f64::INFINITY, |a, v| a.min(v as f64));
+        let haut = boites.iter().map(|b| b[4]).fold(0.0, |a: f64, v| a.max(v as f64));
+        assert!(haut - bas >= 1.0);
     }
 }
