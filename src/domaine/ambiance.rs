@@ -588,6 +588,55 @@ pub fn masquer_meteo_jeu(neige_dessinee: bool, sous_terre: bool, poids_tropiques
     poids > 0.5 && pluie < 0.05
 }
 
+/// Paramètres purs de filtrage et de réverbération audio pour les sons météo et le vent
+/// (`play_sound` / `SoundEffects`, Horizon c666da0).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReglageSon {
+    pub gain: f32,
+    pub direct: f32,
+    pub lowpass: f32,
+    pub highpass: f32,
+    pub room: f32,
+    pub hall: f32,
+    pub cavern: f32,
+    pub reverb_lowpass: f32,
+}
+
+/// Filtre et réverbération à appliquer aux sons météo (pluie, tonnerre) et au vent (`elytra.flying`)
+/// quand le joueur est à l'abri ou sous terre. Laisse les autres sons (musique, interface, pas…)
+/// et l'extérieur intacts.
+pub fn effets_son_meteo(id: &str, source_meteo: bool, sous_terre: bool, abri: bool) -> Option<ReglageSon> {
+    let concerne = source_meteo
+        || id.starts_with("minecraft:weather.")
+        || id == "minecraft:item.elytra.flying";
+    if !concerne || (!sous_terre && !abri) {
+        return None;
+    }
+    if sous_terre {
+        Some(ReglageSon {
+            gain: 0.30,
+            direct: 0.85,
+            lowpass: 450.0,
+            highpass: 0.0,
+            room: 0.0,
+            hall: 0.0,
+            cavern: 0.55,
+            reverb_lowpass: 2_500.0,
+        })
+    } else {
+        Some(ReglageSon {
+            gain: 0.55,
+            direct: 0.90,
+            lowpass: 900.0,
+            highpass: 0.0,
+            room: 0.25,
+            hall: 0.0,
+            cavern: 0.0,
+            reverb_lowpass: 3_500.0,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -931,5 +980,22 @@ mod tests {
         // Lisière hors tropiques ou NaN : on laisse le jeu dessiner.
         assert!(!masquer_meteo_jeu(false, false, 0.2, 0.0));
         assert!(!masquer_meteo_jeu(false, false, f32::NAN, f32::NAN));
+    }
+
+    #[test]
+    fn les_filtres_audio_etouffent_pluie_et_vent_selon_l_abri() {
+        // Dehors : aucun filtre.
+        assert_eq!(effets_son_meteo("minecraft:weather.rain", true, false, false), None);
+        // Musique ou interface : jamais touchées, même en grotte.
+        assert_eq!(effets_son_meteo("realistic_survival:music.grotte", false, true, true), None);
+        assert_eq!(effets_son_meteo("minecraft:ui.button.click", false, true, true), None);
+        // À l'abri : pluie et vent étouffés avec réverbération de pièce.
+        let int = effets_son_meteo("minecraft:weather.rain", true, false, true).unwrap();
+        let vent = effets_son_meteo("minecraft:item.elytra.flying", false, false, true).unwrap();
+        assert_eq!(int, vent);
+        assert!(int.lowpass < 1_500.0 && int.room > 0.0 && int.cavern == 0.0);
+        // Sous terre : plus étouffé encore, avec réverbération de caverne (prioritaire sur abri).
+        let grotte = effets_son_meteo("minecraft:weather.rain.above", false, true, true).unwrap();
+        assert!(grotte.lowpass < int.lowpass && grotte.gain < int.gain && grotte.cavern > 0.0);
     }
 }

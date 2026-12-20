@@ -46,12 +46,15 @@ pub fn tick(host: &mut dyn ClientHost) {
     noter_le_cout_du_bouleau();
     let Some(e) = recu else {
         etat::verrou(&PARTAGE.client).pret = false;
+        ETAT_SON.store(0, Ordering::Relaxed);
         couper_la_pluie();
         rendre_les_couleurs_du_jeu(host);
         return;
     };
     // Le client ne lit pas les biomes : la famille de climat et « sous terre » viennent du serveur (G-F1).
     let (famille, sous_terre) = (etat::famille_depuis(e.famille), e.sous_terre);
+    let masque_son = 1 | if sous_terre { 2 } else { 0 } | if e.abri { 4 } else { 0 };
+    ETAT_SON.store(masque_son, Ordering::Relaxed);
     {
         let mut v = etat::verrou(&PARTAGE.client);
         *v = VueClient {
@@ -298,6 +301,38 @@ pub fn brume(host: &dyn ClientHost, type_brouillard: mod_api::client::fog::FogTy
     let part = brume_courante();
     fog.render_distance_start = ambiance::debut_brume(fog.render_distance_start, fog.render_distance_end, part);
     fog.environmental_end = ambiance::fin_voile(fog.environmental_start, fog.environmental_end, part);
+}
+
+/// Cache atomique sans verrou pour `play_sound` (bit 0 : prêt, bit 1 : sous terre, bit 2 : abri).
+static ETAT_SON: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Applique les filtres et la réverbération (`SoundEffects`, Horizon c666da0) aux sons météo et au
+/// vent lorsque le joueur est à l'abri ou sous terre. Ne touche ni aux musiques ni aux sons déjà
+/// filtrés par un autre mod.
+pub fn filtrer_son(event: &mut mod_api::PlaySoundEvent<'_>) {
+    let masque = ETAT_SON.load(Ordering::Relaxed);
+    if masque & 1 == 0 {
+        return;
+    }
+    let Some(sound) = event.sound.as_mut() else {
+        return;
+    };
+    if sound.effects != mod_api::SoundEffects::NONE {
+        return;
+    }
+    let source_meteo = sound.source == mod_api::SoundSource::Weather;
+    if let Some(r) = ambiance::effets_son_meteo(&sound.identifier, source_meteo, masque & 2 != 0, masque & 4 != 0) {
+        sound.effects = mod_api::SoundEffects {
+            gain: r.gain,
+            direct: r.direct,
+            lowpass: r.lowpass,
+            highpass: r.highpass,
+            room: r.room,
+            hall: r.hall,
+            cavern: r.cavern,
+            reverb_lowpass: r.reverb_lowpass,
+        };
+    }
 }
 
 /// Annule les colonnes de pluie/neige et les éclaboussures/son de pluie du jeu (`render_weather`,

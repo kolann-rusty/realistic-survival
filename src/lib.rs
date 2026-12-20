@@ -979,6 +979,10 @@ impl Hooks for RealisticSurvival {
         if client::masquer_meteo(event.dimension) { Flow::Cancel } else { Flow::Continue }
     }
 
+    fn play_sound(&self, _context: &dyn LoopContext, event: &mut mod_api::PlaySoundEvent<'_>) {
+        client::filtrer_son(event);
+    }
+
     fn biome_colors(&self, _host: &dyn ClientHost, event: &mut BiomeColorsEvent<'_>) {
         client::couleurs_biome(event.biome, event.colors);
     }
