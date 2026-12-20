@@ -578,6 +578,7 @@ pub fn teinte_nuages(
 /// - `neige_dessinee` : le mod dessine ses flocons à la place de la pluie tiède du biome ;
 /// - `poids_tropiques > 0.5 && pluie_tropiques < 0.05` : rivière ou plage de désert (`PLUIE_MASQUEE`),
 ///   ou heure sèche sous les tropiques hors averse de 18 h / mousson.
+///
 /// Une pièce close sans fenêtre (`sous_terre`) ne masque pas la météo : le jeu coupe déjà les
 /// colonnes au toit, et le son de pluie reste joué pour être étouffé par `effets_son_meteo`.
 pub fn masquer_meteo_jeu(neige_dessinee: bool, poids_tropiques: f32, pluie_tropiques: f32) -> bool {
