@@ -25,6 +25,7 @@ pub fn tick(host: &mut dyn ClientHost) {
         retenir_dossier_instance(host.instance_dir());
     }
     let Some(joueur) = host.local_player() else {
+        ETAT_SON.store(0, Ordering::Relaxed);
         return;
     };
     let uuid = joueur.uuid();
@@ -53,7 +54,9 @@ pub fn tick(host: &mut dyn ClientHost) {
     };
     // Le client ne lit pas les biomes : la famille de climat et « sous terre » viennent du serveur (G-F1).
     let (famille, sous_terre) = (etat::famille_depuis(e.famille), e.sous_terre);
-    let masque_son = 1 | if sous_terre { 2 } else { 0 } | if e.abri { 4 } else { 0 };
+    let en_grotte = est_en_grotte(host, sous_terre, p);
+    let a_l_abri = e.abri || (sous_terre && !en_grotte);
+    let masque_son = 1 | if en_grotte { 2 } else { 0 } | if a_l_abri { 4 } else { 0 };
     ETAT_SON.store(masque_son, Ordering::Relaxed);
     {
         let mut v = etat::verrou(&PARTAGE.client);
@@ -303,12 +306,41 @@ pub fn brume(host: &dyn ClientHost, type_brouillard: mod_api::client::fog::FogTy
     fog.environmental_end = ambiance::fin_voile(fog.environmental_start, fog.environmental_end, part);
 }
 
-/// Cache atomique sans verrou pour `play_sound` (bit 0 : prêt, bit 1 : sous terre, bit 2 : abri).
+/// Cache atomique sans verrou pour `play_sound` (bit 0 : prêt, bit 1 : en grotte profonde, bit 2 : abri).
 static ETAT_SON: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// Dernière colonne et profondeur lues pour distinguer une grotte (>= 12 blocs sous la surface)
+/// d'une maison sans fenêtre en surface (évite d'interroger `client_surface_heights` à 20 Hz).
+static CACHE_GROTTE: std::sync::Mutex<Option<(i32, i32, u32, f32)>> = std::sync::Mutex::new(None);
+static TIC_SON: AtomicU32 = AtomicU32::new(0);
+const SEUIL_GROTTE_SON: f32 = 12.0;
+
+fn est_en_grotte(host: &dyn ClientHost, sous_terre: bool, pos: [f64; 3]) -> bool {
+    if !sous_terre {
+        return false;
+    }
+    let tic = TIC_SON.fetch_add(1, Ordering::Relaxed);
+    let col = (pos[0].floor() as i32, pos[2].floor() as i32);
+    let mut cache = etat::verrou(&CACHE_GROTTE);
+    let surface_y = match *cache {
+        Some((cx, cz, t, sy)) if cx == col.0 && cz == col.1 && tic.wrapping_sub(t) < 20 => Some(sy),
+        _ => {
+            let lu = host
+                .client_surface_heights(&[col], mod_api::Heightmap::MotionBlocking)
+                .ok()
+                .and_then(|v| v.first().copied().flatten())
+                .map(|y| y as f32);
+            if let Some(sy) = lu {
+                *cache = Some((col.0, col.1, tic, sy));
+            }
+            lu
+        }
+    };
+    surface_y.is_some_and(|sy| (sy - pos[1] as f32) >= SEUIL_GROTTE_SON)
+}
 
 /// Applique les filtres et la réverbération (`SoundEffects`, Horizon c666da0) aux sons météo et au
-/// vent lorsque le joueur est à l'abri ou sous terre. Ne touche ni aux musiques ni aux sons déjà
-/// filtrés par un autre mod.
+/// vent lorsque le joueur est à l'abri ou en grotte profonde. Ne touche ni aux musiques ni aux sons
+/// déjà filtrés par un autre mod.
 pub fn filtrer_son(event: &mut mod_api::PlaySoundEvent<'_>) {
     let masque = ETAT_SON.load(Ordering::Relaxed);
     if masque & 1 == 0 {
@@ -336,8 +368,8 @@ pub fn filtrer_son(event: &mut mod_api::PlaySoundEvent<'_>) {
 }
 
 /// Annule les colonnes de pluie/neige et les éclaboussures/son de pluie du jeu (`render_weather`,
-/// `tick_weather_effects`, Horizon c666da0) là où le mod remplace la pluie par ses flocons, sous
-/// terre, ou sur une zone sèche (rivière/plage de désert, heure sèche des tropiques).
+/// `tick_weather_effects`, Horizon c666da0) là où le mod remplace la pluie par ses flocons, ou sur
+/// une zone sèche (rivière/plage de désert, heure sèche des tropiques).
 pub fn masquer_meteo(dimension: &str) -> bool {
     if dimension != "minecraft:overworld" {
         return false;
@@ -348,7 +380,6 @@ pub fn masquer_meteo(dimension: &str) -> bool {
     }
     ambiance::masquer_meteo_jeu(
         v.etat.neige_dessinee,
-        v.sous_terre,
         lire(&POIDS_TROPIQUES),
         lire(&PLUIE_TROPIQUES),
     )
@@ -442,6 +473,8 @@ pub fn oublier_les_couleurs() {
     *etat::verrou(&DERNIERE_TEINTE) = None;
     DEPUIS_REPEINT.store(u32::MAX, std::sync::atomic::Ordering::Relaxed);
     FORMAT_INCONNU.store(false, std::sync::atomic::Ordering::Relaxed);
+    ETAT_SON.store(0, Ordering::Relaxed);
+    *etat::verrou(&CACHE_GROTTE) = None;
     poser_les_feuillus(None);
     oublier_la_pluie_et_la_brume();
 }

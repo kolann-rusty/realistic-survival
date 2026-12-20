@@ -576,11 +576,12 @@ pub fn teinte_nuages(
 /// Faut-il annuler les colonnes de pluie/neige, les éclaboussures et le son de pluie du jeu
 /// (`render_weather` / `tick_weather_effects`, Horizon c666da0) ?
 /// - `neige_dessinee` : le mod dessine ses flocons à la place de la pluie tiède du biome ;
-/// - `sous_terre` : pas de météo du jeu dans les grottes ;
 /// - `poids_tropiques > 0.5 && pluie_tropiques < 0.05` : rivière ou plage de désert (`PLUIE_MASQUEE`),
 ///   ou heure sèche sous les tropiques hors averse de 18 h / mousson.
-pub fn masquer_meteo_jeu(neige_dessinee: bool, sous_terre: bool, poids_tropiques: f32, pluie_tropiques: f32) -> bool {
-    if neige_dessinee || sous_terre {
+/// Une pièce close sans fenêtre (`sous_terre`) ne masque pas la météo : le jeu coupe déjà les
+/// colonnes au toit, et le son de pluie reste joué pour être étouffé par `effets_son_meteo`.
+pub fn masquer_meteo_jeu(neige_dessinee: bool, poids_tropiques: f32, pluie_tropiques: f32) -> bool {
+    if neige_dessinee {
         return true;
     }
     let poids = if poids_tropiques.is_finite() { poids_tropiques.clamp(0.0, 1.0) } else { 0.0 };
@@ -969,17 +970,16 @@ mod tests {
     }
 
     #[test]
-    fn le_masquage_meteo_suit_neige_grotte_et_tropiques() {
-        assert!(!masquer_meteo_jeu(false, false, 0.0, 0.0));
-        assert!(masquer_meteo_jeu(true, false, 0.0, 0.0));
-        assert!(masquer_meteo_jeu(false, true, 0.0, 0.0));
+    fn le_masquage_meteo_suit_neige_et_tropiques() {
+        assert!(!masquer_meteo_jeu(false, 0.0, 0.0));
+        assert!(masquer_meteo_jeu(true, 0.0, 0.0));
         // Tropiques / rivière de désert sans pluie : pluie du jeu masquée.
-        assert!(masquer_meteo_jeu(false, false, 1.0, 0.0));
+        assert!(masquer_meteo_jeu(false, 1.0, 0.0));
         // Mousson ou averse tropicale active : pluie du jeu visible.
-        assert!(!masquer_meteo_jeu(false, false, 1.0, 0.8));
+        assert!(!masquer_meteo_jeu(false, 1.0, 0.8));
         // Lisière hors tropiques ou NaN : on laisse le jeu dessiner.
-        assert!(!masquer_meteo_jeu(false, false, 0.2, 0.0));
-        assert!(!masquer_meteo_jeu(false, false, f32::NAN, f32::NAN));
+        assert!(!masquer_meteo_jeu(false, 0.2, 0.0));
+        assert!(!masquer_meteo_jeu(false, f32::NAN, f32::NAN));
     }
 
     #[test]
