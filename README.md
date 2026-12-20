@@ -62,7 +62,7 @@ pack by Hipped. The mod works with any texture pack. The title screen above is d
 
 ## Install
 
-Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-20 · c666da0** instance. It is also listed in the Horizon mod registry (*Mods* tab).
+Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-20 · c666da0** instance. The Horizon mod registry (*Mods* tab) still lists 0.1.0-alpha.1, for Nightly 2026-12-13 only.
 
 ## License
 
@@ -105,4 +105,4 @@ shaders *Galaxie* de Hipped ; le mod marche avec n'importe quel pack de textures
 
 Compatibilité : Horizon pour Minecraft 26.3, **Nightly 2026-12-20 · c666da0** seulement (les builds plus anciennes ne sont pas prises en charge) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
 
-Version `0.1.0-alpha.2` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-20 · c666da0**)  ; il figure aussi au registre des mods d'Horizon (onglet *Mods*). Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.
+Version `0.1.0-alpha.2` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-20 · c666da0**) ; le registre des mods d'Horizon (onglet *Mods*) propose encore la 0.1.0-alpha.1, pour la Nightly du 13/12 seulement. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.
