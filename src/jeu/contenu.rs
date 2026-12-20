@@ -344,15 +344,30 @@ pub fn blocs() -> Vec<mod_api::Block> {
         (crate::domaine::chauffage::POELE, "minecraft:iron_block"),
     ] {
         let mut f = Block::new(id, "minecraft:white_glazed_terracotta");
+        let est_poele = id == crate::domaine::chauffage::POELE;
         f.properties = BlockProperties {
             hardness: Some(2.0),
             explosion_resistance: Some(6.0),
             requires_tool: Some(false),
             sounds: Some(son.into()),
+            // La cheminée est un cube plein ; le poêle laisse voir les faces des blocs voisins.
+            occludes: est_poele.then_some(false),
             // Un piston ne pousse pas un foyer : il perdrait le suivi de son bois (revue S5).
             push_reaction: Some(mod_api::PushReaction::Immoveable),
             ..BlockProperties::default()
         };
+        if est_poele {
+            // Les trois boîtes de `stove.json` / `stove_off.json`, symétriques en X/Z pour chaque
+            // orientation ; la buse monte à y = 1.0 pour garder le bit solide sous c666da0.
+            let corps_poele = [3.0 / 16.0, 0.0, 3.0 / 16.0, 13.0 / 16.0, 11.0 / 16.0, 13.0 / 16.0];
+            let plateau_poele = [2.0 / 16.0, 11.0 / 16.0, 2.0 / 16.0, 14.0 / 16.0, 12.0 / 16.0, 14.0 / 16.0];
+            let buse_poele = [6.0 / 16.0, 12.0 / 16.0, 6.0 / 16.0, 10.0 / 16.0, 1.0, 10.0 / 16.0];
+            f.shapes = Some(BlockShapes {
+                properties: Vec::new(),
+                values: BTreeMap::new(),
+                default: Some(vec![corps_poele, plateau_poele, buse_poele]),
+            });
+        }
         f.state_properties = BTreeMap::from([
             ("lit".to_string(), BlockStateProperty::Enum { values: vec!["false".into(), "true".into()] }),
             ("charge".to_string(), BlockStateProperty::Enum { values: crate::domaine::chauffage::valeurs_de_charge() }),
@@ -802,5 +817,20 @@ mod tests_solide {
         let bas = boites.iter().map(|b| b[1]).fold(f64::INFINITY, |a, v| a.min(v));
         let haut = boites.iter().map(|b| b[4]).fold(0.0, |a: f64, v| a.max(v));
         assert!(haut - bas >= 1.0);
+    }
+
+    #[test]
+    fn le_poele_n_occulte_pas_et_reste_solide() {
+        let blocs = super::blocs();
+        let poele = blocs.iter().find(|b| b.id == crate::domaine::chauffage::POELE).expect("poêle");
+        assert_eq!(poele.properties.occludes, Some(false));
+        let boites = poele.shapes.as_ref().and_then(|s| s.default.as_ref()).expect("forme du poêle");
+        assert!(!boites.is_empty());
+        let bas = boites.iter().map(|b| b[1]).fold(f64::INFINITY, |a, v| a.min(v));
+        let haut = boites.iter().map(|b| b[4]).fold(0.0, |a: f64, v| a.max(v));
+        assert!(haut - bas >= 1.0);
+
+        let cheminee = blocs.iter().find(|b| b.id == crate::domaine::chauffage::CHEMINEE).expect("cheminée");
+        assert_ne!(cheminee.properties.occludes, Some(false));
     }
 }
