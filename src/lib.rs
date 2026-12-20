@@ -967,6 +967,10 @@ impl Hooks for RealisticSurvival {
         client::brume(host, event.fog_type, event.fog);
     }
 
+    fn compute_cloud_color(&self, host: &dyn ClientHost, event: &mut mod_api::ComputeCloudColorEvent<'_>) {
+        client::nuages(host, event.color);
+    }
+
     fn biome_colors(&self, _host: &dyn ClientHost, event: &mut BiomeColorsEvent<'_>) {
         client::couleurs_biome(event.biome, event.colors);
     }

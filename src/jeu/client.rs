@@ -300,6 +300,21 @@ pub fn brume(host: &dyn ClientHost, type_brouillard: mod_api::client::fog::FogTy
     fog.environmental_end = ambiance::fin_voile(fog.environmental_start, fog.environmental_end, part);
 }
 
+/// Couleur des nuages (`compute_cloud_color`, Horizon c666da0) : suit l'étalonnage de saison, la
+/// brume d'hiver et la pluie/l'orage (météo du monde ou des tropiques).
+pub fn nuages(host: &dyn ClientHost, color: &mut [f32; 4]) {
+    let Some((v, r)) = ambiance_active() else {
+        return;
+    };
+    let day_time = jour_client(host);
+    let etal = etalonnage(&v, &r, day_time);
+    let poids = lire(&POIDS_TROPIQUES).clamp(0.0, 1.0);
+    let (pluie_monde, orage_monde) = (lire(&PLUIE_MONDE), lire(&ORAGE_MONDE));
+    let pluie = pluie_monde + (lire(&PLUIE_TROPIQUES) - pluie_monde) * poids;
+    let orage = (orage_monde + (lire(&ORAGE_TROPIQUES) - orage_monde) * poids).max(orage_monde);
+    *color = ambiance::teinte_nuages(*color, &etal, v.famille, pluie, orage, brume_courante());
+}
+
 pub(crate) fn jour_client(host: &dyn ClientHost) -> i64 {
     host.local_player()
         .and_then(|p| p.level(host))

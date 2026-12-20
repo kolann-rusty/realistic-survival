@@ -522,6 +522,57 @@ pub fn couches(date: &Date, heure: f32, famille: Famille, e: &Ecoute) -> Vec<Cou
     v
 }
 
+/// Couleur des nuages du ciel (`compute_cloud_color`, Horizon c666da0) : suit la température de
+/// lumière de la saison, pâlit légèrement dans la brume d'hiver, et s'assombrit en gris ardoise sous
+/// la pluie ou l'orage (y compris l'averse et la mousson tropicales). Toutes les composantes rendues
+/// sont finies et bornées dans `0.0..=1.0` (une valeur hors borne ferait ignorer la couleur entière
+/// par le jeu).
+pub fn teinte_nuages(
+    couleur: [f32; 4],
+    etal: &Etalonnage,
+    famille: Famille,
+    pluie: f32,
+    orage: f32,
+    brume_hiver: f32,
+) -> [f32; 4] {
+    if !couleur.iter().all(|c| c.is_finite())
+        || matches!(famille, Famille::Nether | Famille::End)
+    {
+        return couleur;
+    }
+    let rgb = [
+        couleur[0].clamp(0.0, 1.0),
+        couleur[1].clamp(0.0, 1.0),
+        couleur[2].clamp(0.0, 1.0),
+    ];
+    let alpha = couleur[3].clamp(0.0, 1.0);
+    // Teinte douce de saison (même logique que le brouillard atmosphérique).
+    let mut c = teinter(rgb, etal);
+    // Brume d'hiver : nuages un peu plus pâles et bleutés.
+    let bh = if brume_hiver.is_finite() { brume_hiver.clamp(0.0, 1.0) } else { 0.0 };
+    if bh > 0.0 {
+        c = palir(c, bh * 0.5);
+    }
+    // Pluie / orage : assombrissement ardoise doux et continu (sans saut à 0).
+    let p = if pluie.is_finite() { pluie.clamp(0.0, 1.0) } else { 0.0 };
+    let o = if orage.is_finite() { orage.clamp(0.0, 1.0) } else { 0.0 };
+    let sombre = (p * 0.35 + o * 0.25).clamp(0.0, 0.55);
+    if sombre > 0.0 {
+        let gris = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114;
+        let facteur = 1.0 - sombre;
+        let melange = sombre * 0.7;
+        for v in &mut c {
+            *v = (*v * (1.0 - melange) + gris * melange) * facteur;
+        }
+    }
+    [
+        c[0].clamp(0.0, 1.0),
+        c[1].clamp(0.0, 1.0),
+        c[2].clamp(0.0, 1.0),
+        alpha,
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -832,5 +883,24 @@ mod tests {
         let jaune = |c: u32| ((c >> 16) & 0xFF) as i32 + ((c >> 8) & 0xFF) as i32 - 2 * (c & 0xFF) as i32;
         assert!(jaune(tempere) > jaune(froid) + 60, "{tempere:06x} {froid:06x}");
         assert_eq!(vegetation(&date(42, 0.0, 28), Famille::Temperee).1, 0.0);
+    }
+
+    #[test]
+    fn les_nuages_suivent_l_hiver_et_l_orage_dans_les_bornes() {
+        let base = [0.95, 0.96, 1.0, 0.85];
+        // Nether et End : intacts.
+        assert_eq!(teinte_nuages(base, &Etalonnage::NEUTRE, Famille::Nether, 1.0, 1.0, 1.0), base);
+        assert_eq!(teinte_nuages(base, &Etalonnage::NEUTRE, Famille::End, 1.0, 1.0, 1.0), base);
+        // Pluie et orage : assombrissement progressif, alpha conservé.
+        let clair = teinte_nuages(base, &Etalonnage::NEUTRE, Famille::Temperee, 0.0, 0.0, 0.0);
+        let pluie = teinte_nuages(base, &Etalonnage::NEUTRE, Famille::Temperee, 1.0, 0.0, 0.0);
+        let orage = teinte_nuages(base, &Etalonnage::NEUTRE, Famille::Temperee, 1.0, 1.0, 0.0);
+        let lum = |c: [f32; 4]| c[0] + c[1] + c[2];
+        assert!(lum(pluie) < lum(clair), "pluie {pluie:?} vs clair {clair:?}");
+        assert!(lum(orage) < lum(pluie), "orage {orage:?} vs pluie {pluie:?}");
+        assert_eq!(orage[3], base[3]);
+        // Composantes finies et bornées même avec entrées NaN.
+        let nan = teinte_nuages(base, &Etalonnage::NEUTRE, Famille::Temperee, f32::NAN, f32::INFINITY, f32::NEG_INFINITY);
+        assert!(nan.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
     }
 }
