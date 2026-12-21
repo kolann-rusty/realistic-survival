@@ -659,7 +659,7 @@ impl Hooks for RealisticSurvival {
 
     /// Un aliment ramassé sans marque de fraîcheur est marqué frais (lot E, F6).
     fn item_picked_up(&self, host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent<'_>) {
-        fraicheur::ramasse(host, event.item);
+        fraicheur::ramasse(host, event.player, event.item);
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
