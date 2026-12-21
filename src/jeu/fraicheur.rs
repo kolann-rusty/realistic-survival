@@ -698,13 +698,20 @@ fn marque_au_ramassage(
 type Sac = Vec<(String, Marque)>;
 static SACS: LazyLock<Mutex<HashMap<u128, (i64, Sac)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn sac_du_joueur(host: &mut dyn ServerHost, joueur: u128) -> Sac {
+/// Les marques des piles de l'aliment `id` dans le sac du joueur, filtrées sous le verrou : rien
+/// n'est copié que ces marques (revue Opus du 21/12/2026, constat 4).
+fn piles_du_sac(host: &mut dyn ServerHost, joueur: u128, id: &str) -> Vec<Marque> {
     let tic = etat::game_time();
     if let Some((vu, sac)) = etat::verrou(&SACS).get(&joueur)
         && *vu == tic
     {
-        return sac.clone();
+        return sac.iter().filter(|(i, _)| i == id).map(|(_, m)| *m).collect();
     }
+    let sac = sac_du_joueur(host, joueur, tic);
+    sac.iter().filter(|(i, _)| i == id).map(|(_, m)| *m).collect()
+}
+
+fn sac_du_joueur(host: &mut dyn ServerHost, joueur: u128, tic: i64) -> Sac {
     let mut sac = Sac::new();
     for slot in SAC {
         let Some(p) = (ItemPlace::PlayerSlot { player: joueur, slot }).stack(host) else { continue };
@@ -712,8 +719,9 @@ fn sac_du_joueur(host: &mut dyn ServerHost, joueur: u128) -> Sac {
             sac.push((p.item().id(host).to_string(), m));
         }
     }
-    etat::verrou(&SACS).insert(joueur, (tic, sac.clone()));
-    sac
+    let mut sacs = etat::verrou(&SACS);
+    sacs.insert(joueur, (tic, sac));
+    sacs.get(&joueur).map(|(_, s)| s.clone()).unwrap_or_default()
 }
 
 /// Un aliment ramassé est marqué frais s'il ne l'était pas (F6) : sans cela, tenu en main, il ne
@@ -731,7 +739,7 @@ pub fn ramasse(host: &mut dyn ServerHost, joueur: u128, item: ItemEntityRef) {
     }
     let ici = lu(&s);
     let t_joueur = if ici.is_some_and(|m| m.filiation.conteneur) { temperature_du_joueur(host, joueur) } else { None };
-    let piles: Vec<Marque> = sac_du_joueur(host, joueur).into_iter().filter(|(i, _)| *i == id).map(|(_, m)| m).collect();
+    let piles = piles_du_sac(host, joueur, &id);
     let voulue = marque_au_ramassage(&id, ici, &piles, maintenant, t_joueur);
     if ici == Some(voulue) && !sans_lot(&s) {
         return;
