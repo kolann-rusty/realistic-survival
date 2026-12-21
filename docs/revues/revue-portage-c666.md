@@ -12,6 +12,7 @@ Trois relectures indépendantes de `main..lot-nightly-c666`, puis un essai en je
 | Ergonomie 4 (mineur) : double espace dans le README | Corrigé (`dffa5c8`) |
 | Fonctionnel 1 : la bouilloire n'était plus « solide » ; un seau d'eau l'aurait détruite | Corrigé (`cb387ad`, `1814b90`), avec un test |
 | En jeu 1 (bloquant) : le monde plantait à l'ouverture sur la condition de butin `block_state_property` | Corrigé (`0334fc2`), avec un test |
+| En jeu 2 (rendu) : le poêle (`realistic_survival:stove`) occultait les murs et le sol adjacents (cube plein hérité de la terre cuite émaillée) | Corrigé (`7402933`) : `occludes: Some(false)` et 3 boîtes `shapes` alignées sur `stove.json`, avec un test ; cheminée inchangée |
 | Cybersécurité | Conforme |
 | Six éléments du SDK signalés par le lanceur | Sans effet sur le code (relecture fonctionnelle) |
 
@@ -40,6 +41,7 @@ Non retenus sur ce lot (vérifiés dans le SDK `c666da0`) :
     - pièce fermée sans fenêtre en surface sous pluie d'été (`y = 95`, 103 tics, `abri = 12 °C`, tempête `130 km/h`) : `rain_heard = +34` (le son reste actif pour être étouffé par `lowpass 900 Hz + room 0.25`) ;
     - grotte profonde (`y = 30`, 69 blocs sous la surface, 83 tics) : `rain_heard = 0`, musique `grotte` déclenchée, `30,0 fps` stables.
   - **`logs/latest.log`** : aucune erreur, aucun panic, aucun refus des hooks ni de `SoundEffects`.
+- **Essai visuel du poêle (`7402933`)** (build `native-c666da0-aaa8665abbb5`, monde `essai-hooks-c666`, hors écran, son coupé) : deux poêles posés contre des murs en terre cuite sur plancher de chêne (un éteint dans l'angle `[-353, 111, -289]`, un allumé `[-351, 111, -289]`). Capture d'écran vérifiée : les faces des murs et du sol derrière et sous les deux poêles restent totalement opaques (plus d'effet X-ray). `logs/latest.log` : aucune erreur ni panic du mod.
 
 ## Non essayé
 
