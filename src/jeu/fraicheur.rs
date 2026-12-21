@@ -17,9 +17,10 @@
 //!
 //! Empilement (retour du 21/12/2026) : deux piles d'un même aliment ne s'empilent que si leurs marques
 //! sont identiques, donc seulement si elles ont la même filiation (`Filiation` : le jour de prise, le
-//! nombre de changements de lieu depuis, le lieu de la dernière passe). Les piles d'un même groupe
-//! prennent l'âge de la plus vieille, la durée de conservation la plus courte. Une pile qui passe
-//! par un autre lieu (un coffre, puis le sac) ouvre une branche et ne rejoint plus ses sœurs. Au
+//! nombre de changements de régime de conservation depuis, en conteneur ou non). Les piles d'un même
+//! groupe prennent l'âge de la plus vieille, la durée de conservation la plus courte. Une pile qui
+//! passe du sac à un conteneur d'un autre régime (un frigo), ou l'inverse, ouvre une branche et ne
+//! rejoint plus ses sœurs ; un coffre à la température du sac ne sépare rien. Au
 //! ramassage, l'aliment prend la marque de la pile du sac de même filiation et s'y empile aussitôt.
 //! Les deux mains ne sont pas réécrites : leur pile ne se réunit qu'une fois rangée dans le sac.
 //!
