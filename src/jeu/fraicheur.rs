@@ -319,6 +319,7 @@ fn mettre_a_jour(
     places: &[ItemPlace],
     maintenant: i64,
     lieu: Lieu,
+    t_joueur: Option<f32>,
     actif: bool,
 ) -> Vec<usize> {
     // (indice, identifiant, objet, marque d'avant, âge et gel d'après, filiation d'après)
@@ -333,7 +334,7 @@ fn mettre_a_jour(
         if let Some(v) = passe(host, &s, maintenant, lieu) {
             let avant = lu(&s);
             let filiation = match avant {
-                Some(m) => filiation_apres(&id, &m, lieu),
+                Some(m) => filiation_apres(&id, &m, lieu, t_joueur),
                 None => {
                     sans_marque.push(vivres.len());
                     Filiation { conteneur: lieu.conteneur, ..Filiation::du_jour(maintenant) }
@@ -413,8 +414,11 @@ fn mettre_a_jour(
 
 /// La filiation d'une pile marquée après une passe en `lieu` : un changement entre l'inventaire et un
 /// conteneur ouvre une branche si le régime de conservation de l'aliment n'est plus le même.
-fn filiation_apres(id: &str, m: &Marque, lieu: Lieu) -> Filiation {
-    let change = lieu.conteneur != m.filiation.conteneur && m.t.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t));
+/// Une marque sans température (posée au ramassage, tenue en main) vient du joueur : elle se compare à
+/// `t_joueur`, la température du joueur qui ouvre le conteneur (revue Opus du 21/12/2026, constat 3).
+fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> Filiation {
+    let avant = m.t.or(if m.filiation.conteneur { None } else { t_joueur });
+    let change = lieu.conteneur != m.filiation.conteneur && avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t));
     m.filiation.apres_passage(lieu.conteneur, change)
 }
 
@@ -569,7 +573,7 @@ pub fn inventaire(host: &mut dyn ServerHost, player: PlayerRef) {
         .map(|slot| ItemPlace::PlayerSlot { player: uuid, slot })
         .collect();
     let lieu = lieu_du_joueur(uuid, t);
-    let ecrits = mettre_a_jour(host, &places, maintenant, lieu, actif);
+    let ecrits = mettre_a_jour(host, &places, maintenant, lieu, None, actif);
     passer_les_mains(host, player, maintenant, lieu, actif);
     if !ecrits.is_empty() {
         let parmi = de_meme_sorte(host, &places, &ecrits);
@@ -761,7 +765,8 @@ pub fn conteneur(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) {
     let Some(t) = temperature_du_conteneur(host, player, pos) else { return };
     let Some(taille) = level.capability(host, &mod_api::ITEMS, pos, None).map(|h| h.size(host)) else { return };
     let places = emplacements(level, pos, taille);
-    let ecrits = mettre_a_jour(host, &places, maintenant, Lieu::conteneur(t), actif);
+    let t_joueur = temperature_du_joueur(host, player.uuid());
+    let ecrits = mettre_a_jour(host, &places, maintenant, Lieu::conteneur(t), t_joueur, actif);
     if !ecrits.is_empty() {
         let parmi = de_meme_sorte(host, &places, &ecrits);
         reunir_les_piles(host, &places, &parmi);
@@ -1132,11 +1137,15 @@ mod tests {
     #[test]
     fn un_coffre_chaud_ne_separe_pas_un_frigo_oui() {
         let m = Marque { t: Some(20.0), ..pile(0, 0.2, 0) };
-        let coffre = |t| filiation_apres("minecraft:beef", &m, Lieu::conteneur(t));
+        let coffre = |t| filiation_apres("minecraft:beef", &m, Lieu::conteneur(t), None);
         assert_eq!(coffre(21.0).branche, 0);
         assert_eq!(coffre(4.0).branche, 1);
         // Dans l'inventaire, un air plus froid n'ouvre jamais de branche.
-        assert_eq!(filiation_apres("minecraft:beef", &m, Lieu::inventaire(-5.0)).branche, 0);
+        assert_eq!(filiation_apres("minecraft:beef", &m, Lieu::inventaire(-5.0), None).branche, 0);
+        // Sans température (ramassé, tenu en main) : celle du joueur décide, comme pour sa sœur.
+        let sans_t = Marque { t: None, ..m };
+        assert_eq!(filiation_apres("minecraft:beef", &sans_t, Lieu::conteneur(4.0), Some(20.0)).branche, 1);
+        assert_eq!(filiation_apres("minecraft:beef", &sans_t, Lieu::conteneur(21.0), Some(20.0)).branche, 0);
     }
 
     #[test]
