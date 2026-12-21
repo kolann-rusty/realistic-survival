@@ -881,5 +881,6 @@
   "message.realistic_survival.musique_motif_balade_0": "walking outdoors by day (%s blocks in %s s)",
   "message.realistic_survival.filtre_use_1": "The filter is too worn for that much water: only 1 use left.",
   "message.realistic_survival.sechoir_seche_1": "%s piece, %s%% dry: %s more of dry weather.",
-  "message.realistic_survival.filtre_use_0": "The filter is too worn for that much water: 0 uses left."
+  "message.realistic_survival.filtre_use_0": "The filter is too worn for that much water: 0 uses left.",
+  "infobulle.realistic_survival.fraicheur_a_part": "Kept apart: no longer stacks with piles left elsewhere."
 }

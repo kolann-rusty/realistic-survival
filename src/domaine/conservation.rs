@@ -310,78 +310,35 @@ pub fn jours_restants(id: &str, age: f32) -> Option<f32> {
 /// `maladie::GRAVITE_AVARIE`).
 pub const PART_AVARIE: f32 = 0.5;
 
-/// Deux piles du même aliment se réunissent quand leurs âges diffèrent de moins d'un jour ; la plus
-/// vieille l'emporte (comme deux eaux mêlées, lot B). Au-delà, elles restent à part : une viande
-/// fraîche ne se gâte pas d'un coup au contact d'une vieille.
-pub const ECART_FUSION: f32 = 1.0;
-
-/// L'âge de deux piles réunies, ou `None` si elles restent à part.
-pub fn reunir(a: f32, b: f32) -> Option<f32> {
-    let (a, b) = (age_lu(a), age_lu(b));
-    ((a - b).abs() <= ECART_FUSION).then_some(a.max(b))
-}
-
-/// Les âges de plusieurs piles d'un même aliment, rapprochés : chaque pile prend l'âge de la plus
-/// vieille dont elle est à moins de `ECART_FUSION` jours, pour que les piles se réunissent. Rendu
-/// dans l'ordre reçu.
-pub fn harmoniser(ages: &[f32]) -> Vec<f32> {
-    let mut ordre: Vec<usize> = (0..ages.len()).collect();
-    ordre.sort_by(|a, b| age_lu(ages[*b]).total_cmp(&age_lu(ages[*a])));
-    let mut rendu: Vec<f32> = ages.iter().map(|a| age_lu(*a)).collect();
-    let mut chef: Option<f32> = None;
-    for i in ordre {
-        let a = age_lu(ages[i]);
-        match chef.and_then(|c| reunir(c, a).map(|_| c)) {
-            Some(c) => rendu[i] = c,
-            None => chef = Some(a),
-        }
-    }
-    rendu
-}
-
-/// D'où vient une pile : le jour où elle a été prise (`lot`), le nombre de fois où elle a changé de
-/// lieu depuis (`branche`) et le lieu où elle se trouvait à la dernière passe (`lieu` : 0 pour
-/// l'inventaire du joueur, sinon `lieu_de_conteneur`). Deux piles d'un même aliment ne s'empilent que
-/// si elles ont la même filiation : prises le même jour et suivi le même chemin. Une pile séparée de
-/// ses sœurs, qui est restée dans un autre lieu, ne les rejoint plus jamais (retour du 21/12/2026).
+/// D'où vient une pile : le jour où elle a été marquée (`lot`), le nombre de fois où elle a changé de
+/// régime de conservation depuis (`branche`) et si elle était dans un conteneur à la dernière
+/// passe. Deux piles d'un même aliment ne s'empilent que si elles ont la même filiation : prises le
+/// même jour et passées par les mêmes régimes. Une pile qui a passé du temps au frigo ne rejoint plus
+/// celles restées sur le joueur (retour du 21/12/2026).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Filiation {
     pub lot: i64,
     pub branche: i32,
-    pub lieu: i64,
+    pub conteneur: bool,
 }
 
 impl Filiation {
-    /// Une pile prise au tic `maintenant` du calendrier, en `lieu`.
-    pub fn du_jour(maintenant: i64, lieu: i64) -> Filiation {
-        Filiation { lot: jour_du(maintenant), branche: 0, lieu }
+    /// Une pile marquée au tic `maintenant` du calendrier, dans l'inventaire du joueur.
+    pub fn du_jour(maintenant: i64) -> Filiation {
+        Filiation { lot: crate::domaine::jour::jour_de(maintenant), branche: 0, conteneur: false }
     }
 
-    /// La filiation après une passe en `lieu` : changer de lieu ouvre une nouvelle branche.
-    pub fn apres_passage(self, lieu: i64) -> Filiation {
-        if self.lieu == lieu {
+    /// La filiation après une passe dans l'inventaire (`conteneur` faux) ou un conteneur : passer de
+    /// l'un à l'autre ouvre une branche si le régime de conservation n'est plus le même (`regime_change`),
+    /// et seulement alors ; l'air du temps qui varie dans l'inventaire n'en ouvre jamais.
+    pub fn apres_passage(self, conteneur: bool, regime_change: bool) -> Filiation {
+        if self.conteneur == conteneur {
             self
         } else {
-            Filiation { branche: self.branche.saturating_add(1), lieu, ..self }
+            let branche = if regime_change { self.branche.saturating_add(1) } else { self.branche };
+            Filiation { branche, conteneur, ..self }
         }
     }
-}
-
-/// Le numéro du jour du calendrier du mod à ce tic.
-pub fn jour_du(tic: i64) -> i64 {
-    tic.div_euclid(TICS_PAR_JOUR as i64)
-}
-
-/// Le lieu d'un conteneur, stable d'une session à l'autre (jamais 0, qui est l'inventaire du joueur).
-pub fn lieu_de_conteneur(dimension: &str, pos: [i32; 3]) -> i64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut octet = |b: u8| {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    };
-    dimension.bytes().for_each(&mut octet);
-    pos.iter().flat_map(|c| c.to_le_bytes()).for_each(&mut octet);
-    ((h >> 1) as i64).max(1)
 }
 
 /// L'âge que prennent des piles réunies : celui de la plus vieille, donc la durée de conservation
@@ -395,23 +352,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_filiation_suit_le_jour_et_le_chemin() {
+    fn la_filiation_suit_le_jour_et_le_regime() {
         let jour = TICS_PAR_JOUR as i64;
-        let a = Filiation::du_jour(5 * jour + 100, 0);
-        assert_eq!(a, Filiation::du_jour(5 * jour + 23_000, 0), "même jour : même lot");
-        assert_ne!(a, Filiation::du_jour(6 * jour, 0), "autre jour : autre lot");
-        let frigo = lieu_de_conteneur("minecraft:overworld", [1, 64, 2]);
-        assert_ne!(frigo, 0);
-        assert_eq!(frigo, lieu_de_conteneur("minecraft:overworld", [1, 64, 2]));
-        assert_ne!(frigo, lieu_de_conteneur("minecraft:overworld", [1, 64, 3]));
-        // Une pile au frigo, puis reprise : elle ne rejoint plus celle qui est restée sur le joueur.
-        let au_frigo = a.apres_passage(frigo);
-        let reprise = au_frigo.apres_passage(0);
+        let a = Filiation::du_jour(5 * jour + 100);
+        assert_eq!(a, Filiation::du_jour(5 * jour + 23_000), "même jour : même lot");
+        assert_ne!(a, Filiation::du_jour(6 * jour), "autre jour : autre lot");
+        // Au frigo (régime différent) : une branche de plus ; revenue au chaud : encore une.
+        let au_frigo = a.apres_passage(true, true);
+        assert_eq!((au_frigo.branche, au_frigo.conteneur), (1, true));
+        let reprise = au_frigo.apres_passage(false, true);
         assert_eq!(reprise.branche, 2);
         assert_ne!(reprise, a);
-        // Deux piles qui font le même chemin s'empilent ; rester sur place ne change rien.
-        assert_eq!(a.apres_passage(frigo), a.apres_passage(frigo));
-        assert_eq!(a.apres_passage(0), a);
+        // Un coffre à la même température ne sépare rien ; rester sur place non plus.
+        let coffre = a.apres_passage(true, false);
+        assert_eq!(coffre.branche, 0);
+        assert_eq!(a.apres_passage(false, true), a);
+        // Deux piles qui font le même chemin restent identiques.
+        assert_eq!(a.apres_passage(true, true), a.apres_passage(true, true));
     }
 
     #[test]
@@ -419,13 +376,6 @@ mod tests {
         assert_eq!(plus_vieux(&[0.2, 0.9, 0.4]), 0.9);
         assert_eq!(plus_vieux(&[]), 0.0);
         assert_eq!(plus_vieux(&[f32::NAN, 0.5]), 0.5);
-    }
-
-    #[test]
-    fn les_piles_proches_prennent_l_age_de_la_plus_vieille() {
-        assert_eq!(harmoniser(&[0.2, 3.0, 0.9, 2.5, 6.0]), vec![0.9, 3.0, 0.9, 3.0, 6.0]);
-        assert_eq!(harmoniser(&[]), Vec::<f32>::new());
-        assert_eq!(harmoniser(&[f32::NAN, 0.5]), vec![0.5, 0.5]);
     }
 
     #[test]
@@ -635,12 +585,5 @@ mod tests {
         assert!(avarie("minecraft:beef", 3.0));
         assert_eq!(jours_restants("minecraft:beef", 1.0), Some(2.0));
         assert_eq!(jours_restants("minecraft:beef", 7.0), Some(0.0));
-    }
-
-    #[test]
-    fn deux_piles_proches_se_reunissent_la_plus_vieille_l_emporte() {
-        assert_eq!(reunir(0.2, 0.9), Some(0.9));
-        assert_eq!(reunir(1.5, 0.5), Some(1.5));
-        assert_eq!(reunir(0.0, 2.5), None);
     }
 }

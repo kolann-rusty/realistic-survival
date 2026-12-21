@@ -909,6 +909,7 @@ impl Hooks for RealisticSurvival {
         jeu::vetements::nom_cousu(host, event.stack, event.lines);
         // Les jours de fraîcheur d'un aliment (lot E).
         hud::carnet::infobulle_objet(fraicheur::infobulle(host, event.stack), event.lines);
+        hud::carnet::infobulle_objet(fraicheur::infobulle_a_part(event.stack), event.lines);
         // « Congelé » au-dessus, une fois les deux lignes posées (règles du froid, 17/12/2026).
         hud::carnet::infobulle_objet(fraicheur::infobulle_congele(host, event.stack), event.lines);
     }
