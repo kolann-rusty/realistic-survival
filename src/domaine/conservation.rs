@@ -328,6 +328,14 @@ impl Filiation {
         Filiation { lot: crate::domaine::jour::jour_de(maintenant), branche: 0, conteneur: false }
     }
 
+    /// Le lot d'un aliment d'âge `age` (en jours) vu au tic `vu` : le jour où il a été pris, d'après
+    /// son âge. Pour une marque d'avant les lots et pour un aliment rendu par une réserve : deux
+    /// piles d'âges différents ne tombent pas dans le même lot (revue Opus du 21/12/2026).
+    pub fn de_naissance(vu: i64, age: f32) -> Filiation {
+        let recul = (age_lu(age) * TICS_PAR_JOUR) as i64;
+        Filiation::du_jour(vu.saturating_sub(recul))
+    }
+
     /// La filiation après une passe dans l'inventaire (`conteneur` faux) ou un conteneur : passer de
     /// l'un à l'autre ouvre une branche si le régime de conservation n'est plus le même (`regime_change`),
     /// et seulement alors ; l'air du temps qui varie dans l'inventaire n'en ouvre jamais.
@@ -369,6 +377,17 @@ mod tests {
         assert_eq!(a.apres_passage(false, true), a);
         // Deux piles qui font le même chemin restent identiques.
         assert_eq!(a.apres_passage(true, true), a.apres_passage(true, true));
+    }
+
+    #[test]
+    fn le_lot_de_naissance_recule_de_l_age() {
+        let jour = TICS_PAR_JOUR as i64;
+        let vu = 10 * jour + 1_000;
+        assert_eq!(Filiation::de_naissance(vu, 0.0).lot, 10);
+        assert_eq!(Filiation::de_naissance(vu, 0.5).lot, 9);
+        assert_eq!(Filiation::de_naissance(vu, 1.5).lot, 8);
+        assert_eq!(Filiation::de_naissance(vu, f32::NAN).lot, 10);
+        assert_eq!(Filiation::de_naissance(i64::MIN, 3.0).lot, Filiation::du_jour(i64::MIN).lot);
     }
 
     #[test]

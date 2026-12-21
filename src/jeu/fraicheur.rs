@@ -160,7 +160,7 @@ fn marque_lue(m: &Compound) -> Option<Marque> {
             lot: match m.get(&"lot".into()) {
                 Some(Tag::Long(v)) => *v,
                 Some(Tag::Int(v)) => i64::from(*v),
-                _ => crate::domaine::jour::jour_de(vu),
+                _ => Filiation::de_naissance(vu, nombre(m, "age").unwrap_or(0.0)).lot,
             },
             branche: match m.get(&"br".into()) {
                 Some(Tag::Int(v)) => *v,
@@ -281,7 +281,8 @@ pub fn avec_age(host: &dyn Host, stack: ItemStack, age: f32) -> ItemStack {
     if !module_actif() || conservation::duree(&stack.item().id(host)).is_none() {
         return stack;
     }
-    marque(&stack, &Marque { age, ..Marque::fraiche(maintenant) }).unwrap_or(stack)
+    let filiation = Filiation::de_naissance(maintenant, age);
+    marque(&stack, &Marque { age, filiation, ..Marque::fraiche(maintenant) }).unwrap_or(stack)
 }
 
 /// L'aliment est-il congelé, d'après sa marque et son reflet, que seul le serveur pose (et ôte
@@ -1112,11 +1113,18 @@ mod tests {
             filiation: Filiation { lot: 7, branche: 2, conteneur: true },
         };
         assert_eq!(marque_lue(&donnees_de(&m)), Some(m));
-        // Une marque d'avant : le lot est le jour de `vu`, sans branche, dans l'inventaire ; un lot
-        // écrit à la main en entier est lu aussi.
+        // Une marque d'avant : le lot est le jour de naissance (jour de `vu` moins l'âge), sans
+        // branche, dans l'inventaire ; un lot écrit à la main en entier est lu aussi.
         let mut ancienne = Compound::new();
         ancienne.insert("vu".into(), Tag::Long(3 * 24_000 + 5));
         assert_eq!(marque_lue(&ancienne).map(|m| m.filiation), Some(Filiation { lot: 3, branche: 0, conteneur: false }));
+        // Deux piles d'avant d'âges 1,5 et 0,1 jour, rafraîchies à la même minute : deux lots.
+        let mut vieille = ancienne.clone();
+        vieille.insert("age".into(), Tag::Float(1.5f32.to_bits()));
+        let mut fraiche = ancienne.clone();
+        fraiche.insert("age".into(), Tag::Float(0f32.to_bits()));
+        let lot = |c: &Compound| marque_lue(c).map(|m| m.filiation.lot);
+        assert_ne!(lot(&vieille), lot(&fraiche));
         ancienne.insert("lot".into(), Tag::Int(9));
         assert_eq!(marque_lue(&ancienne).map(|m| m.filiation.lot), Some(9));
     }
