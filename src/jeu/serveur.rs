@@ -1953,6 +1953,7 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     b.stress = elevage::stress(&espece, b.stress, &conditions, jours);
     // Une étable close à l'air vicié stresse ses bêtes (§8.4, lot C).
     b.stress = (b.stress + stress_air * jours).clamp(0.0, 100.0);
+    crate::jeu::produits::retenir_detresse(id, kind, b.stress);
     let effets = elevage::effets(b.stress);
     // Hors de la plage de survie, la bête meurt en quelques heures (Kolann, 15/12/2026).
     let par_jour = effets.degats_par_jour + elevage::degats_hors_survie(&espece, elevage::temperature_sentie(&espece, &conditions));

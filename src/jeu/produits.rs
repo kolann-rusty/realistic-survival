@@ -1,6 +1,9 @@
 //! Ce que donnent les bêtes, selon la saison et leur stress (§10 B) : lait, œufs, laine. Les règles
 //! sont dans `domaine::elevage` ; ici, les accroches du jeu.
 
+use std::collections::HashSet;
+use std::sync::{LazyLock, Mutex};
+
 use mod_api::{EntityRef, Holder, ItemStack, LightLayer, LootDrops, PlayerRef, ServerHost, Text};
 
 use crate::domaine::elevage;
@@ -112,6 +115,45 @@ pub fn tonte_permise(host: &mut dyn ServerHost, joueur: u128, id: i32) -> bool {
         }
     }
     !refuse
+}
+
+/// Les moutons trop stressés pour la tonte, tenus à jour par `serveur::tick_bete` : la question du
+/// distributeur (`is_shearable`) se pose sans accès à l'état des bêtes.
+static SANS_LAINE: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+
+pub fn retenir_detresse(id: u32, kind: &str, stress: f32) {
+    if kind != MOUTON {
+        return;
+    }
+    let mut s = etat::verrou(&SANS_LAINE);
+    if elevage::effets(stress).produits <= 0.0 {
+        s.insert(id);
+    } else {
+        s.remove(&id);
+    }
+}
+
+pub fn oublier_le_monde() {
+    etat::verrou(&SANS_LAINE).clear();
+}
+
+/// Un distributeur ne tond pas un mouton trop stressé ; la main passe par `tonte_permise`, qui dit
+/// la raison.
+pub struct Mouton;
+
+#[mod_api::horizon_part]
+impl mod_api::EntityPart for Mouton {
+    fn is_shearable(&self, _: &dyn mod_api::Host, entity: EntityRef, player: Option<PlayerRef>, _: &ItemStack) -> Option<bool> {
+        let refuse = player.is_none()
+            && etat::reglages().modules.elevage
+            && etat::verrou(&SANS_LAINE).contains(&entity.id());
+        refuse.then_some(false)
+    }
+}
+
+pub fn declarer(registrar: &mut dyn mod_api::Registrar) {
+    let mouton = registrar.entity_type_key(MOUTON);
+    registrar.entity_part(mouton, Mouton);
 }
 
 /// Hook `loot_drops` : la laine d'un mouton stressé est réduite, jamais sous un bloc.

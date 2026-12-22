@@ -111,6 +111,7 @@ impl Hooks for RealisticSurvival {
             let objet = registrar.item_key(nom);
             registrar.item_part(objet, air::NonReparable);
         }
+        produits::declarer(registrar);
         // Lot D : la terre paillée porte les cultures, le voile se pose sur elles, l'ombrière tient
         // sur ses piquets, la culture morte sur sa terre.
         cultures::retenir(registrar);
@@ -444,6 +445,7 @@ impl Hooks for RealisticSurvival {
         jeu::thermique::oublier_le_monde();
         foyer::oublier_le_monde();
         air::oublier_le_monde();
+        produits::oublier_le_monde();
         reserves::oublier_le_monde();
         fraicheur::oublier_le_monde();
         jeu::vent::oublier_le_monde();
