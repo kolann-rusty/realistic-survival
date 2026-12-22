@@ -17,7 +17,7 @@
 //!
 //! Empilement (retour du 21/12/2026) : deux piles d'un même aliment ne s'empilent que si leurs marques
 //! sont identiques, donc seulement si elles ont la même filiation (`Filiation` : le jour de prise, le
-//! nombre de changements de régime de conservation depuis, en conteneur ou non) et des âges voisins
+//! chemin des régimes de conservation traversés depuis, en conteneur ou non) et des âges voisins
 //! (`se_reunissent` : un jour d'écart au plus, jamais une bonne avec une avariée). Les piles d'un même
 //! groupe prennent l'âge de la plus vieille, la durée de conservation la plus courte. Une pile qui
 //! passe du sac à un conteneur d'un autre régime (un frigo), ou l'inverse, ouvre une branche et ne
@@ -327,8 +327,8 @@ fn mettre_a_jour(
     // (indice, identifiant, objet, marque d'avant, âge et gel d'après, filiation d'après)
     type Vivre = (usize, String, ItemStack, Option<Marque>, Vieilli, Filiation);
     let mut vivres: Vec<Vivre> = Vec::new();
-    // Un aliment marqué pour la première fois prend la branche de ses sœurs du même jour : il est
-    // dans le même lieu qu'elles.
+    // Un aliment marqué pour la première fois dans un conteneur prend la branche de ses sœurs du même
+    // jour : il est dans le même lieu qu'elles. Dans le sac, il n'a encore rien traversé.
     let mut sans_marque: Vec<usize> = Vec::new();
     for (i, place) in places.iter().enumerate() {
         let Some(s) = place.stack(host) else { continue };
@@ -338,7 +338,9 @@ fn mettre_a_jour(
             let filiation = match avant {
                 Some(m) => filiation_apres(&id, &m, lieu, t_joueur),
                 None => {
-                    sans_marque.push(vivres.len());
+                    if lieu.conteneur {
+                        sans_marque.push(vivres.len());
+                    }
                     Filiation { conteneur: lieu.conteneur, ..Filiation::du_jour(maintenant) }
                 }
             };
@@ -435,7 +437,7 @@ fn mettre_a_jour(
 fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> Filiation {
     let avant = if m.filiation.conteneur { m.t } else { t_joueur.or(m.t) };
     let change = lieu.conteneur != m.filiation.conteneur && avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t));
-    m.filiation.apres_passage(lieu.conteneur, change)
+    m.filiation.apres_passage(lieu.conteneur, change.then(|| conservation::regime(lieu.t)))
 }
 
 /// La marque d'une pile écrite avant la filiation (sans clé `lot`) : à réécrire une fois.
@@ -701,8 +703,8 @@ fn rattraper(id: &str, m: Marque, depart: Option<(i64, Option<f32>)>) -> Marque 
 }
 
 /// La marque que doit porter l'aliment ramassé pour s'empiler tout de suite avec une pile du joueur.
-/// - Sans marque : frais, avec celle de la pile du jour qui a le moins changé de régime (il prend son
-///   âge : la plus vieille l'emporte), sinon neuve.
+/// - Sans marque : frais, avec celle de la pile du jour qui n'a pas changé de régime (il prend son âge :
+///   la plus vieille l'emporte), sinon neuve.
 /// - Avec une marque (lâché par le joueur, tombé d'un conteneur) : tombé d'un conteneur, il ouvre une
 ///   branche si le régime de conservation d'ici n'est plus le sien ; il prend la marque de la première
 ///   pile de même filiation et d'âge voisin qui n'est pas plus jeune que lui. Congelé, ou laissé longtemps à terre
@@ -718,14 +720,20 @@ fn marque_au_ramassage(
         let neuf = Marque::fraiche(maintenant);
         return piles
             .iter()
-            .filter(|p| p.filiation.lot == neuf.filiation.lot && !gele(p.gel) && !conservation::avarie(id, p.age))
-            .min_by_key(|p| p.filiation.branche)
+            .find(|p| {
+                p.filiation.lot == neuf.filiation.lot
+                    && p.filiation.branche == 0
+                    && !gele(p.gel)
+                    && !conservation::avarie(id, p.age)
+            })
             .copied()
             .unwrap_or(neuf);
     };
-    let change = m.filiation.conteneur
-        && m.t.is_some_and(|a| t_joueur.is_some_and(|t| !meme_regime(id, gele(m.gel), Some(a), t)));
-    let propre = Marque { filiation: m.filiation.apres_passage(false, change), ..m };
+    let filiation = match t_joueur {
+        Some(t) => filiation_apres(id, &m, Lieu::inventaire(t), None),
+        None => m.filiation.apres_passage(false, None),
+    };
+    let propre = Marque { filiation, ..m };
     if gele(propre.gel) || maintenant.saturating_sub(m.vu) > 2 * PERIODE {
         return propre;
     }
@@ -1121,10 +1129,11 @@ mod tests {
         // Sans marque, la veille : il reste frais, à part.
         let veille = pile(4 * jour, 0.3, maintenant - 600);
         assert_eq!(marque(None, &[veille]), Marque::fraiche(maintenant));
-        // Deux piles du jour : il prend celle qui a le moins changé de régime.
+        // Deux piles du jour : il prend celle qui n'a pas changé de régime, jamais l'autre.
         let mut du_frigo = du_jour;
         du_frigo.filiation.branche = 2;
         assert_eq!(marque(None, &[du_frigo, du_jour]), du_jour);
+        assert_eq!(marque(None, &[du_frigo]), Marque::fraiche(maintenant));
         // Marqué, de même filiation : il s'y empile ; d'une autre branche : non.
         let sien = Marque { age: 0.1, ..du_jour };
         assert_eq!(marque(Some(sien), &[du_jour]), du_jour);
@@ -1160,7 +1169,7 @@ mod tests {
         tombe.t = Some(4.0);
         tombe.filiation.conteneur = true;
         let m = marque_au_ramassage("minecraft:beef", Some(tombe), &[], maintenant, Some(20.0));
-        assert_eq!((m.filiation.branche, m.filiation.conteneur), (1, false));
+        assert!(m.filiation.branche > 0 && !m.filiation.conteneur);
         // Tombé d'un coffre à la température d'ici : rien ne change que le lieu.
         tombe.t = Some(19.0);
         let m = marque_au_ramassage("minecraft:beef", Some(tombe), &[], maintenant, Some(20.0));
@@ -1199,22 +1208,22 @@ mod tests {
         let m = Marque { t: Some(20.0), ..pile(0, 0.2, 0) };
         let coffre = |t| filiation_apres("minecraft:beef", &m, Lieu::conteneur(t), None);
         assert_eq!(coffre(21.0).branche, 0);
-        assert_eq!(coffre(4.0).branche, 1);
+        assert!(coffre(4.0).branche > 0 && coffre(4.0) != coffre(12.0));
         // Dans l'inventaire, un air plus froid n'ouvre jamais de branche.
         assert_eq!(filiation_apres("minecraft:beef", &m, Lieu::inventaire(-5.0), None).branche, 0);
         // Sans température (ramassé, tenu en main) : celle du joueur décide, comme pour sa sœur.
         let sans_t = Marque { t: None, ..m };
-        assert_eq!(filiation_apres("minecraft:beef", &sans_t, Lieu::conteneur(4.0), Some(20.0)).branche, 1);
+        assert_eq!(filiation_apres("minecraft:beef", &sans_t, Lieu::conteneur(4.0), Some(20.0)), coffre(4.0));
         assert_eq!(filiation_apres("minecraft:beef", &sans_t, Lieu::conteneur(21.0), Some(20.0)).branche, 0);
         // Notée dehors à 5 °C, rangée au chaud à peine rentré : l'air de la pièce compte, pas celui de dehors.
         let de_dehors = Marque { t: Some(5.0), ..m };
         assert_eq!(filiation_apres("minecraft:beef", &de_dehors, Lieu::conteneur(20.0), Some(20.0)).branche, 0);
-        assert_eq!(filiation_apres("minecraft:beef", &de_dehors, Lieu::conteneur(4.0), Some(20.0)).branche, 1);
+        assert_eq!(filiation_apres("minecraft:beef", &de_dehors, Lieu::conteneur(4.0), Some(20.0)), coffre(4.0));
         // Du frigo à la cave en passant par le sac : deux changements, le passage au sac étant noté.
         let au_frigo = Marque { t: Some(4.0), filiation: coffre(4.0), ..m };
         let sorti = Marque { filiation: filiation_apres("minecraft:beef", &au_frigo, Lieu::inventaire(20.0), None), ..au_frigo };
-        assert_eq!((sorti.filiation.branche, sorti.filiation.conteneur), (2, false));
-        assert_eq!(filiation_apres("minecraft:beef", &sorti, Lieu::conteneur(12.0), Some(20.0)).branche, 3);
+        assert!(sorti.filiation.branche != au_frigo.filiation.branche && !sorti.filiation.conteneur);
+        assert_ne!(filiation_apres("minecraft:beef", &sorti, Lieu::conteneur(12.0), Some(20.0)), coffre(12.0));
     }
 
     #[test]
@@ -1271,7 +1280,7 @@ mod tests {
         // sorti d'un frigo et tenu jusqu'au départ : la sortie ouvre sa branche
         let du_frigo = Marque { t: Some(4.0), filiation: Filiation { lot: 0, branche: 1, conteneur: true }, ..tenu };
         let r = rattraper("minecraft:beef", du_frigo, depart);
-        assert_eq!((r.filiation.branche, r.filiation.conteneur), (2, false));
+        assert!(r.filiation.branche > 1 && !r.filiation.conteneur);
     }
 
     #[test]

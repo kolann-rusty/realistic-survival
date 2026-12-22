@@ -310,10 +310,10 @@ pub fn jours_restants(id: &str, age: f32) -> Option<f32> {
 /// `maladie::GRAVITE_AVARIE`).
 pub const PART_AVARIE: f32 = 0.5;
 
-/// D'où vient une pile : le jour où elle a été marquée (`lot`), le nombre de fois où elle a changé de
-/// régime de conservation depuis (`branche`) et si elle était dans un conteneur à la dernière
+/// D'où vient une pile : le jour où elle a été marquée (`lot`), les régimes de conservation qu'elle a
+/// traversés depuis, dans l'ordre (`branche` : une signature, 0 si elle n'en a pas changé) et si elle était dans un conteneur à la dernière
 /// passe. Deux piles d'un même aliment ne s'empilent que si elles ont la même filiation : prises le
-/// même jour et passées par autant de régimes, et si leurs âges sont voisins (`se_reunissent`). Une pile qui a passé du temps au frigo ne rejoint plus
+/// même jour et passées par les mêmes régimes, et si leurs âges sont voisins (`se_reunissent`). Une pile qui a passé du temps au frigo ne rejoint plus
 /// celles restées sur le joueur (retour du 21/12/2026).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Filiation {
@@ -337,21 +337,23 @@ impl Filiation {
     }
 
     /// La filiation après une passe dans l'inventaire (`conteneur` faux) ou un conteneur : passer de
-    /// l'un à l'autre ouvre une branche si le régime de conservation n'est plus le même (`regime_change`),
-    /// et seulement alors ; l'air du temps qui varie dans l'inventaire n'en ouvre jamais.
-    pub fn apres_passage(self, conteneur: bool, regime_change: bool) -> Filiation {
+    /// l'un à l'autre ouvre une branche si le régime de conservation n'est plus le même (`nouveau` : celui
+    /// d'ici), et seulement alors ; l'air du temps qui varie dans l'inventaire n'en ouvre jamais.
+    pub fn apres_passage(self, conteneur: bool, nouveau: Option<Regime>) -> Filiation {
         if self.conteneur == conteneur {
             self
         } else {
-            let branche = if regime_change { self.branche.saturating_add(1) } else { self.branche };
+            // Le chemin entier compte : un frigo et une cave ne se valent pas. Jamais 0 ni négatif.
+            let branche = nouveau.map_or(self.branche, |r| {
+                (self.branche.wrapping_mul(31).wrapping_add(r as i32 + 1) & i32::MAX).max(1)
+            });
             Filiation { branche, conteneur, ..self }
         }
     }
 }
 
-/// Écart d'âge, en jours, au-delà duquel deux piles de même filiation restent à part : la filiation
-/// compte les changements de régime sans dire lesquels (un frigo et une cave se valent), l'âge les
-/// départage (revue de l'alpha.3, constat 1).
+/// Écart d'âge, en jours, au-delà duquel deux piles de même filiation restent à part : elle
+/// ne dit pas combien de temps elles ont passé dans chaque lieu (revue de l'alpha.3, constat 1).
 pub const ECART_FUSION: f32 = 1.0;
 
 /// Deux piles de l'aliment `id`, d'âges `a` et `b`, peuvent-elles se réunir ? Pas au-delà
@@ -393,17 +395,23 @@ mod tests {
         assert_eq!(a, Filiation::du_jour(5 * jour + 23_000), "même jour : même lot");
         assert_ne!(a, Filiation::du_jour(6 * jour), "autre jour : autre lot");
         // Au frigo (régime différent) : une branche de plus ; revenue au chaud : encore une.
-        let au_frigo = a.apres_passage(true, true);
-        assert_eq!((au_frigo.branche, au_frigo.conteneur), (1, true));
-        let reprise = au_frigo.apres_passage(false, true);
-        assert_eq!(reprise.branche, 2);
+        let (frigo, chaud) = (Some(Regime::Refrigerateur), Some(Regime::Tempere));
+        let au_frigo = a.apres_passage(true, frigo);
+        assert!(au_frigo.branche > 0 && au_frigo.conteneur);
+        let reprise = au_frigo.apres_passage(false, chaud);
+        assert!(reprise.branche > 0 && reprise.branche != au_frigo.branche);
         assert_ne!(reprise, a);
+        // Autant de changements, mais par la cave : un autre chemin.
+        assert_ne!(reprise, a.apres_passage(true, Some(Regime::Cave)).apres_passage(false, chaud));
+        // Un long chemin ne déborde pas.
+        let long = (0..200).fold(a, |f, k| f.apres_passage(k % 2 == 0, chaud));
+        assert!(long.branche > 0);
         // Un coffre à la même température ne sépare rien ; rester sur place non plus.
-        let coffre = a.apres_passage(true, false);
+        let coffre = a.apres_passage(true, None);
         assert_eq!(coffre.branche, 0);
-        assert_eq!(a.apres_passage(false, true), a);
+        assert_eq!(a.apres_passage(false, frigo), a);
         // Deux piles qui font le même chemin restent identiques.
-        assert_eq!(a.apres_passage(true, true), a.apres_passage(true, true));
+        assert_eq!(a.apres_passage(true, frigo), a.apres_passage(true, frigo));
     }
 
     #[test]
