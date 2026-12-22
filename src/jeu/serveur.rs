@@ -644,7 +644,12 @@ fn envoyer_calendrier(host: &mut dyn ServerHost, player: PlayerRef, r: &Reglages
     let (d, _) = date_et_meteo(&m, r);
     // `e.famille` est celle du lieu (`climat::famille_du_lieu` : une rivière de jungle est tropicale).
     let vue = meteo_vue(&meteo_jour, etat::famille_depuis(e.famille), &d, horloge, r);
-    if caler_calendrier(&mut e, &m, &vue, vent) {
+    // L'air montré aussi : sans température, soif ni nutrition, ou après une coupure de ces
+    // modules, les bulles et le souffle doivent suivre l'air, ou revenir à 100.
+    let air = crate::jeu::air::air_montre(uuid);
+    let air_change = e.air != air;
+    e.air = air;
+    if caler_calendrier(&mut e, &m, &vue, vent) || air_change {
         ecrire_si_change(host, &JOUEUR, holder, e);
     }
 }
