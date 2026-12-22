@@ -58,13 +58,13 @@ pack by Hipped. The mod works with any texture pack. The title screen above is d
 | Type | native mod (compiled on your machine by the Horizon launcher) |
 | Side | client and server; on a server, every player needs the mod |
 | Languages | English and French (items, blocks, title screen, HUD, notebook, tooltips, messages and `/survie` command) |
-| Version | 0.1.0-alpha.2 |
+| Version | 0.1.0-alpha.3 |
 
 ## Install
 
 Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-20 · c666da0** instance. The Horizon mod registry (*Mods* tab) still lists 0.1.0-alpha.1, for Nightly 2026-12-13 only.
 
-Which version? Nightly 2026-12-20: 0.1.0-alpha.2. Nightly 2026-12-13: keep 0.1.0-alpha.1 (GitHub release `v0.1.0-alpha.1`). Pin your instance so the launcher does not update the game on its own, and back up your worlds before moving them to a new build.
+Which version? Nightly 2026-12-20: 0.1.0-alpha.3. Nightly 2026-12-13: keep 0.1.0-alpha.1 (GitHub release `v0.1.0-alpha.1`). Pin your instance so the launcher does not update the game on its own, and back up your worlds before moving them to a new build.
 
 ## License
 
@@ -107,6 +107,6 @@ shaders *Galaxie* de Hipped ; le mod marche avec n'importe quel pack de textures
 
 Compatibilité : Horizon pour Minecraft 26.3, **Nightly 2026-12-20 · c666da0** seulement (pour la Nightly du 13/12, gardez la 0.1.0-alpha.1) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
 
-Quelle version prendre ? Nightly du 20/12 : 0.1.0-alpha.2. Nightly du 13/12 : gardez la 0.1.0-alpha.1 (release GitHub `v0.1.0-alpha.1`). Épinglez votre instance pour que le lanceur ne change pas la version du jeu tout seul, et sauvegardez vos mondes avant de les passer à une nouvelle build.
+Quelle version prendre ? Nightly du 20/12 : 0.1.0-alpha.3. Nightly du 13/12 : gardez la 0.1.0-alpha.1 (release GitHub `v0.1.0-alpha.1`). Épinglez votre instance pour que le lanceur ne change pas la version du jeu tout seul, et sauvegardez vos mondes avant de les passer à une nouvelle build.
 
-Version `0.1.0-alpha.2` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-20 · c666da0**) ; le registre des mods d'Horizon (onglet *Mods*) propose encore la 0.1.0-alpha.1, pour la Nightly du 13/12 seulement. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.
+Version `0.1.0-alpha.3` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-20 · c666da0**) ; le registre des mods d'Horizon (onglet *Mods*) propose encore la 0.1.0-alpha.1, pour la Nightly du 13/12 seulement. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.

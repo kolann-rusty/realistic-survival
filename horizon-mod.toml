@@ -1,6 +1,6 @@
 id = "realistic_survival"
 name = "Realistic Survival"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 description = "Realistic Survival: body temperature, seasons, thirst and sickness, nutrition, farming, husbandry and shelter heat."
 authors = ["Kolann"]
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
