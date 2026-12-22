@@ -354,12 +354,18 @@ impl Filiation {
 
 /// Écart d'âge, en jours, au-delà duquel deux piles de même filiation restent à part : elle
 /// ne dit pas combien de temps elles ont passé dans chaque lieu (revue de l'alpha.3, constat 1).
-pub const ECART_FUSION: f32 = 1.0;
+/// Un jour à la vitesse la plus forte (×1,5, au-dessus de 26 °C) : deux aliments pris le même jour et
+/// gardés ensemble n'ont jamais plus d'écart.
+pub const ECART_FUSION: f32 = 1.5;
 
 /// Deux piles de l'aliment `id`, d'âges `a` et `b`, peuvent-elles se réunir ? Pas au-delà
-/// d'`ECART_FUSION`, et jamais un aliment encore bon avec un avarié.
+/// d'`ECART_FUSION`, et jamais un aliment encore bon avec un avarié ; deux avariés, toujours.
 pub fn se_reunissent(id: &str, a: f32, b: f32) -> bool {
-    (age_lu(a) - age_lu(b)).abs() <= ECART_FUSION && avarie(id, a) == avarie(id, b)
+    match (avarie(id, a), avarie(id, b)) {
+        (true, true) => true,
+        (false, false) => (age_lu(a) - age_lu(b)).abs() <= ECART_FUSION,
+        _ => false,
+    }
 }
 
 /// Les piles d'âges `ages` d'un même aliment, rangées par groupes qui se réunissent, de la plus vieille
@@ -429,10 +435,14 @@ mod tests {
     fn des_ages_trop_differents_ne_se_reunissent_pas() {
         // Six jours au frigo (1,2) et à la cave (3,0) : la viande encore bonne le reste.
         assert_eq!(par_ages_voisins("minecraft:beef", &[1.2, 3.0]), vec![vec![1], vec![0]]);
-        // À moins d'un jour, mais l'une est avariée : à part aussi.
+        // Âges proches, mais l'une est avariée : à part aussi.
         assert_eq!(par_ages_voisins("minecraft:beef", &[2.9, 3.1]), vec![vec![1], vec![0]]);
         // Proches et bonnes : ensemble, la plus vieille en tête ; l'écart se compte depuis elle.
-        assert_eq!(par_ages_voisins("minecraft:carrot", &[0.2, 3.0, 0.9, 2.5, 1.9]), vec![vec![1, 3], vec![4, 2], vec![0]]);
+        assert_eq!(par_ages_voisins("minecraft:carrot", &[0.2, 3.0, 0.9, 2.5, 1.2]), vec![vec![1, 3], vec![4, 2, 0]]);
+        // Une journée à 30 °C (×1,5) entre deux prises du même jour : ensemble.
+        assert!(se_reunissent("minecraft:beef", 1.5, 0.0));
+        // Deux avariées, quel que soit l'écart.
+        assert!(se_reunissent("minecraft:beef", 9.0, 3.5));
         assert_eq!(par_ages_voisins("minecraft:beef", &[f32::NAN, 0.5]), vec![vec![1, 0]]);
         assert!(par_ages_voisins("minecraft:beef", &[]).is_empty());
     }
