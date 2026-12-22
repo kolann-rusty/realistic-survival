@@ -53,3 +53,11 @@ de l'alpha.3 (`f5d719e..f969a52`). Aucun constat bloquant.
 
 Laissés : deux vieilles piles sans `lot`, de part et d'autre d'un changement de jour, restent à part (P4) ; des piles
 rangées avant et après la mise à jour de l'alpha.3 ne se rejoignent pas (P5). Aucune perte de vivres.
+
+## Essai en jeu de la seconde relecture
+
+Nightly c666da0, hors écran, son à 0, build `native-c666da0-aaf651f22ac1` : four ouvert en cours de cuisson, la cuisson
+continue ; rangée d'air et bulles crevées lisibles à 31 et 44 % ; vertige de 4 s sur 10 à 43 % après une longue exposition ;
+nuit à 44 %, réveil avec 2 min de nausée et de faiblesse ; aucune erreur au journal du jeu. Dans une petite pièce à
+trois feux, l'air ne reste vicié que 50 s environ avant l'asphyxie : le vertige n'a pas le temps d'y venir. Non essayés
+en jeu : l'air sous 20 %, les sons, P1 et P2 (tests unitaires seulement).
