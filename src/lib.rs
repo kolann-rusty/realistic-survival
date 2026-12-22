@@ -636,6 +636,10 @@ impl Hooks for RealisticSurvival {
         if produits::tonte_permise(host, event.player, event.entity_id) { Flow::Continue } else { Flow::Cancel }
     }
 
+    fn block_shear_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::BlockShearEntityEvent<'_>) {
+        produits::laine_du_distributeur(host, event.entity, event.kind);
+    }
+
     fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> Flow {
         if !event.loaded_from_disk && event.kind == "minecraft:item" && produits::oeuf_retenu(host, event.entity, event.pos) {
             Flow::Cancel

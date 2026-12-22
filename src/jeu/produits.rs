@@ -203,6 +203,43 @@ pub fn laine_tondue(host: &mut dyn ServerHost, contexte: &LootDrops<'_>, chute: 
     *chute = garde;
 }
 
+/// Un distributeur vient de tondre un mouton : `loot_drops` ne l'annonce pas (vu en jeu le
+/// 22/12/2026), la laine est donc réduite sur les objets qu'il vient de poser au-dessus de la bête.
+pub fn laine_du_distributeur(host: &mut dyn ServerHost, id: u32, kind: &str) {
+    if kind != MOUTON || !etat::reglages().modules.elevage {
+        return;
+    }
+    let part = part_du_stress(host, id);
+    let Some(ent) = host.entity(id).filter(|_| part < 1.0) else { return };
+    let (Some(level), Some(p)) = (ent.level(host), ent.position(host)) else { return };
+    let zone = level.entities_in(host, [p[0] - 1.0, p[1], p[2] - 1.0], [p[0] + 1.0, p[1] + 2.0, p[2] + 1.0]);
+    let laines: Vec<(EntityRef, ItemStack)> = zone
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|e| {
+            let objet = mod_api::ItemEntityRef::new(e);
+            let neuf = objet.age(host).is_some_and(|a| a <= 0);
+            let pile = objet.stack(host).filter(|s| neuf && s.item().id(host).ends_with("_wool"))?;
+            Some((e, pile))
+        })
+        .collect();
+    let mut reste = elevage::laine_gardee(laines.iter().map(|(_, s)| s.count()).sum(), part, tirage(id));
+    for (e, pile) in laines {
+        let n = pile.count().min(reste);
+        reste -= n;
+        let trop = pile.count() - n;
+        match pile.shrink(trop) {
+            Some(s) if trop > 0 => {
+                let _ = mod_api::ItemEntityRef::new(e).set_stack(host, s);
+            }
+            Some(_) => {}
+            None => {
+                let _ = e.discard(host);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- œufs
 
 /// Un objet apparaît : est-ce un œuf qui vient d'être pondu ? Le jeu n'annonce pas la ponte
