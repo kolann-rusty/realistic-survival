@@ -71,7 +71,7 @@ pub fn tick(host: &mut dyn ClientHost) {
     // Hors du verrou : le jeu peut redemander les couleurs (`couleurs_biome`) pendant l'appel.
     let vue = etat::vue_client();
     super::hud::tick(&vue);
-    respirer(host, &vue, p);
+    respirer(host, &vue);
     rafraichir_couleurs(host, &vue);
     if vue.etat.neige_dessinee && !vue.sous_terre {
         flocons(host, p);
@@ -86,7 +86,7 @@ static SOUFFLE_DANS: AtomicU32 = AtomicU32::new(0);
 
 /// Fait entendre au seul joueur sa respiration quand l'air manque (`domaine::air::souffle`). Sous
 /// l'eau, en créatif, en spectateur ou mort, rien.
-fn respirer(host: &mut dyn ClientHost, v: &VueClient, position: [f64; 3]) {
+fn respirer(host: &mut dyn ClientHost, v: &VueClient) {
     // Jeu en pause (solo) : le souffle se tait et reprend où il en était.
     if host.is_paused() {
         return;
@@ -115,8 +115,9 @@ fn respirer(host: &mut dyn ClientHost, v: &VueClient, position: [f64; 3]) {
         SOUFFLE_DANS.store(reste.min(ticks) - 1, Ordering::Relaxed);
         return;
     }
-    let mut s = mod_api::SoundPlay::at(son, mod_api::SoundSource::Players, position);
-    s.volume = volume;
+    // Le souffle est celui du joueur : il le suit, au lieu de rester derrière lui.
+    let mut s = mod_api::SoundPlay::ui(son).with_volume(volume);
+    s.source = mod_api::SoundSource::Players;
     let _ = host.play_local_sound(&s, 0);
     SOUFFLE_DANS.store(ticks, Ordering::Relaxed);
 }
