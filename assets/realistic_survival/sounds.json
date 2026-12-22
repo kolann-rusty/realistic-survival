@@ -388,20 +388,23 @@
       {
         "name": "realistic_survival:air/souffle-lourd"
       }
-    ]
+    ],
+    "subtitle": "subtitles.realistic_survival.souffle"
   },
   "air.souffle_vicie": {
     "sounds": [
       {
         "name": "realistic_survival:air/souffle-vicie"
       }
-    ]
+    ],
+    "subtitle": "subtitles.realistic_survival.souffle"
   },
   "air.souffle_asphyxie": {
     "sounds": [
       {
         "name": "realistic_survival:air/souffle-asphyxie"
       }
-    ]
+    ],
+    "subtitle": "subtitles.realistic_survival.souffle"
   }
 }

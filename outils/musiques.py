@@ -196,7 +196,8 @@ def construire_sounds_json() -> dict[str, dict[str, list[dict[str, object]]]]:
             }
     # La respiration dans un air vicié : des bruitages, hors des musiques.
     for palier in ("lourd", "vicie", "asphyxie"):
-        donnees[f"air.souffle_{palier}"] = {"sounds": [{"name": f"realistic_survival:air/souffle-{palier}"}]}
+        donnees[f"air.souffle_{palier}"] = {"sounds": [{"name": f"realistic_survival:air/souffle-{palier}"}],
+                                           "subtitle": "subtitles.realistic_survival.souffle"}
     return donnees
 
 

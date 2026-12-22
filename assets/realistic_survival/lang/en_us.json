@@ -883,5 +883,6 @@
   "message.realistic_survival.sechoir_seche_1": "%s piece, %s%% dry: %s more of dry weather.",
   "message.realistic_survival.filtre_use_0": "The filter is too worn for that much water: 0 uses left.",
   "infobulle.realistic_survival.fraicheur_a_part": "Stored elsewhere since: only stacks with piles kept the same way.",
-  "message.realistic_survival.reveil_lourd": "A restless night: the bedroom air was stale. Air it out before sleeping."
+  "message.realistic_survival.reveil_lourd": "A restless night: the bedroom air was stale. Air it out before sleeping.",
+  "subtitles.realistic_survival.souffle": "Wheezing breath"
 }

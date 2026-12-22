@@ -737,6 +737,7 @@ def blocs_c():
         "en_us": {f"block.{NS}.{b}": en for b, (_, en) in noms.items()},
     }
     for lang, k in (("fr_fr", 0), ("en_us", 1)):
+        langues[lang][f"subtitles.{NS}.souffle"] = ("Respiration sifflante", "Wheezing breath")[k]
         langues[lang][f"death.attack.{NS}.asphyxie"] = MORT_ASPHYXIE[k]
         langues[lang][f"death.attack.{NS}.asphyxie.player"] = MORT_ASPHYXIE_JOUEUR[k]
         langues[lang][f"death.attack.{NS}.tempete"] = MORT_TEMPETE[k]
