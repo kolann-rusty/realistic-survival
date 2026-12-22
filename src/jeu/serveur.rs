@@ -1857,7 +1857,7 @@ fn est_d_elevage(host: &dyn mod_api::Host, ent: mod_api::EntityRef, level: Level
 }
 
 /// Les causes de stress, en mots (« froid, pas de fourrage »), pour l'état et l'avertissement (E1).
-fn causes_en_mots(causes: u8) -> Text {
+pub fn causes_en_mots(causes: u8) -> Text {
     let mots: Vec<Text> = [
         (elevage::CAUSE_FROID, "cause_froid"),
         (elevage::CAUSE_CHALEUR, "cause_chaleur"),

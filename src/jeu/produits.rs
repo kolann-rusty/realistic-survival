@@ -11,7 +11,7 @@ use crate::domaine::meteo::Hasard;
 use crate::domaine::saisons::Saison;
 use crate::jeu::etat::{self, BETE};
 use crate::jeu::lecture::OVERWORLD;
-use crate::jeu::serveur::{date_du_jour, ecrire, lire};
+use crate::jeu::serveur::{causes_en_mots, date_du_jour, ecrire, lire};
 use crate::jeu::{eau, reserves, thermique};
 
 const MOUTON: &str = "minecraft:sheep";
@@ -43,6 +43,11 @@ pub fn tondu_l_hiver(host: &mut dyn ServerHost, ent: EntityRef, kind: &str) -> b
         && ent
             .nbt(host)
             .is_some_and(|n| matches!(n.get(&"Sheared".into()), Some(mod_api::Tag::Byte(b)) if *b != 0))
+}
+
+/// Pourquoi la bête est stressée, en mots ; sans cause au dernier calcul, elle se remet.
+fn raison(causes: u8) -> Text {
+    if causes == 0 { eau::message("stress_en_baisse", vec![]) } else { causes_en_mots(causes) }
 }
 
 /// Ce que son stress laisse à une bête de ses produits.
@@ -77,7 +82,7 @@ pub fn traite_refusee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kin
             let heures = (reste + 999) / 1000;
             eau::dire(host, player, "lait_attente", vec![Text::literal(heures.to_string())]);
         }
-        None => eau::dire(host, player, "lait_stress", vec![]),
+        None => eau::dire(host, player, "lait_stress", vec![raison(b.causes)]),
     }
     true
 }
@@ -107,11 +112,12 @@ pub fn tonte_permise(host: &mut dyn ServerHost, joueur: u128, id: i32) -> bool {
     if ent.kind(host).is_none_or(|k| k.id(host) != MOUTON) {
         return true;
     }
-    let refuse = part_du_stress(host, id) <= 0.0;
+    let (stress, causes) = lire(host, &BETE, Holder::Entity(id)).map_or((0.0, 0), |b| (b.stress, b.causes));
+    let refuse = elevage::effets(stress).produits <= 0.0;
     let hiver = saison_ici(host, ent) == Some(Saison::Hiver);
     if let Some(p) = host.player(joueur) {
         if refuse {
-            eau::dire(host, p, "laine_stress", vec![]);
+            eau::dire(host, p, "laine_stress", vec![raison(causes)]);
         } else if hiver && let Some(e) = elevage::espece(MOUTON) {
             let bas = elevage::confort_bas(&e, Saison::Hiver, true);
             eau::dire(host, p, "tonte_hiver", vec![Text::literal(format!("{bas:.0}"))]);
