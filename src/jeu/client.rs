@@ -97,11 +97,13 @@ fn respirer(host: &mut dyn ClientHost, v: &VueClient, position: [f64; 3]) {
         || joueur.is_spectator(host).unwrap_or(false)
         || entite.is_under_water(host).unwrap_or(false)
         || mod_api::LivingRef::new(entite).health(host).is_some_and(|h| h <= 0.0);
+    let reste = SOUFFLE_DANS.load(Ordering::Relaxed);
+    // Un air redevenu bon laisse l'attente s'écouler : aller et venir au seuil ne fait pas siffler à
+    // chaque passage.
     let Some((son, ticks, volume)) = crate::domaine::air::souffle(v.etat.air) else {
-        SOUFFLE_DANS.store(0, Ordering::Relaxed);
+        SOUFFLE_DANS.store(reste.saturating_sub(1), Ordering::Relaxed);
         return;
     };
-    let reste = SOUFFLE_DANS.load(Ordering::Relaxed);
     // Muet (sous l'eau) : l'attente s'écoule sans repartir de zéro, deux râles ne se chevauchent pas
     // à la surface.
     if muet {
