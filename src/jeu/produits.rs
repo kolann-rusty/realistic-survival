@@ -165,8 +165,7 @@ impl mod_api::EntityPart for Mouton {
 }
 
 pub fn declarer(registrar: &mut dyn mod_api::Registrar) {
-    let mouton = registrar.entity_type_key(MOUTON);
-    registrar.entity_part(mouton, Mouton);
+    registrar.entity_part(MOUTON, Mouton);
 }
 
 /// Hook `loot_drops` : la laine d'un mouton stressé est réduite, jamais sous un bloc.
