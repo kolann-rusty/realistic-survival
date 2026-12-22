@@ -46,6 +46,14 @@ pub fn palette(c: char) -> Option<(u32, f32)> {
         'h' => (GIVRE, 0.5),
         'n' => (0xBFC4C8, 0.55),
         'k' => (0x1F1F1F, 1.0),
+        // Bulles d'air vicié : jaunies, brunes, goudron.
+        'j' => (0xD8C99A, 1.0),
+        'J' => (0x5A5340, 0.85),
+        'u' => (0xA9763F, 1.0),
+        'U' => (0x5C3D1E, 0.95),
+        't' => (0x14100C, 1.0),
+        'T' => (0x5A3D22, 1.0),
+        'v' => (0x4A4038, 1.0),
         _ => return None,
     })
 }
@@ -57,6 +65,25 @@ pub const GOUTTE: Glyphe = &[
     "....o....", "...owo...", "..owggo..", ".owggggo.", ".ogggggo.", ".ogggGGo.", ".oggGGGo.",
     "..oGGGo..", "...ooo...",
 ];
+/// La rangée d'air (lot « air », hors maquette) : une bulle jaunie, brune et tachée, engluée de
+/// goudron, puis la bulle vide. 9 × 9, à la place des bulles de noyade du jeu.
+pub const BULLE_LOURDE: Glyphe = &[
+    "..jjjjj..", ".jJJJJJj.", "jJwJJJJJj", "jJJJJJJJj", "jJJJJJJJj", "jJJJJJJJj", "jJJJJJJJj",
+    ".jJJJJJj.", "..jjjjj..",
+];
+pub const BULLE_VICIEE: Glyphe = &[
+    "..uuuuu..", ".uUUUUUu.", "uUjUUUUUu", "uUUUUUUUu", "uUUUUttUu", "uUUUUttUu", "uUtUUUUUu",
+    ".uUUUUUu.", "..uuuuu..",
+];
+pub const BULLE_GOUDRON: Glyphe = &[
+    "..TTTTT..", ".TtttttT.", "TtTttttTt", "TtttttttT", "TtttttttT", "TtttttttT", "ttttttttT",
+    ".tttTtTt.", "..t...t..",
+];
+pub const BULLE_VIDE: Glyphe = &[
+    "..v.v.v..", ".........", "v.......v", ".........", "v.......v", ".........", "v.......v",
+    ".........", "..v.v.v..",
+];
+
 pub const GERME: Glyphe = &[
     "....w....", ".w.waw.w.", "..waAaw..", ".waAAaaw.", "waaaaAaaw", ".waaaaaw.", "..waaAw..",
     ".w.waw.w.", "....w....",

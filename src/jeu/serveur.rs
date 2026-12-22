@@ -722,6 +722,8 @@ fn montrer_le_lieu(
 ) {
     e.famille = env.famille as u8;
     e.sous_terre = env.sous_terre;
+    // L'air de la seconde d'avant (la respiration passe après ce calcul).
+    e.air = crate::jeu::air::air_montre(uuid);
     // La neige autour du joueur, comptée par le sol des saisons : le client en éclaire l'image. Hors
     // de l'Overworld, aucune (F11).
     e.neige_sol = crate::jeu::sol::couverture_de(uuid, dimension);

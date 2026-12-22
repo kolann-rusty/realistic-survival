@@ -411,12 +411,65 @@ pub fn respire(type_id: &str) -> bool {
         || matches!(nom, "husk" | "drowned" | "zoglin" | "stray" | "bogged" | "phantom" | "wither" | "giant" | "parched"))
 }
 
+// ---------------------------------------------------------------- les vertiges
+
+/// Secondes d'air vicié avant le premier vertige, puis avant les vertiges fréquents (retour en jeu
+/// du 22/12/2026 : ils venaient trop vite).
+pub const VERTIGE_APRES_S: u32 = 90;
+pub const VERTIGE_FREQUENT_APRES_S: u32 = 180;
+
+/// Secondes passées dans un air vicié ou pire. L'air redevenu bon ou lourd l'efface deux fois plus
+/// vite qu'il ne s'est accumulé : passer une porte une seconde ne remet pas tout à zéro.
+pub fn exposition_apres(exposition: u32, stade: Stade) -> u32 {
+    if stade >= Stade::Vicie {
+        exposition.saturating_add(1).min(VERTIGE_FREQUENT_APRES_S)
+    } else {
+        exposition.saturating_sub(2)
+    }
+}
+
+/// Le vertige se montre-t-il à cette seconde ? Rien d'abord, puis 4 s sur 20, puis 4 s sur 10.
+pub fn vertige(exposition: u32, secondes: u32) -> bool {
+    let periode = match exposition {
+        e if e < VERTIGE_APRES_S => return false,
+        e if e < VERTIGE_FREQUENT_APRES_S => 20,
+        _ => 10,
+    };
+    secondes % periode < 4
+}
+
+// ---------------------------------------------------------------- les bulles et le souffle
+
+/// Sous cet air, les bulles se montrent et le souffle siffle.
+pub const AIR_SIGNALE: u8 = 80;
+
+/// Bulles pleines sur 10 pour cet air ; `None` : l'air est bon, rien ne se montre. Sous 20 % (plus
+/// d'air), la rangée est vide.
+pub fn bulles(air: u8) -> Option<u8> {
+    if air >= AIR_SIGNALE {
+        return None;
+    }
+    Some(if air < 20 { 0 } else { air.div_ceil(10) })
+}
+
+/// Le souffle d'un air donné : son, ticks entre deux respirations, volume.
+pub fn souffle(air: u8) -> Option<(&'static str, u32, f32)> {
+    match Stade::de(air as f32) {
+        Stade::Bon => None,
+        Stade::Lourd => Some(("realistic_survival:air.souffle_lourd", 240, 0.35)),
+        Stade::Vicie => Some(("realistic_survival:air.souffle_vicie", 130, 0.6)),
+        Stade::Asphyxie | Stade::PlusDAir => Some(("realistic_survival:air.souffle_asphyxie", 130, 0.9)),
+    }
+}
+
 // ---------------------------------------------------------------- le sommeil et les bêtes
 
 /// Ce que vaut le réveil après une nuit dans une pièce enfumée (§8.4, « la fumée endort »).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reveil {
     Bon,
+    /// Sous 80 % : une courte nausée, sans blessure.
+    Lourd,
     /// Sous 60 % : Nausée et Faiblesse pendant 2 min, et 2 cœurs de moins.
     Mal,
     /// Sous 40 % : réveil à un demi-cœur. En difficulté exigeante, on peut en mourir : le mod
@@ -432,6 +485,8 @@ pub fn reveil(air: f32, exigeante: bool) -> Reveil {
         Reveil::Grave { mortel: exigeante && air < 20.0 }
     } else if air < 60.0 {
         Reveil::Mal
+    } else if air < 80.0 {
+        Reveil::Lourd
     } else {
         Reveil::Bon
     }
@@ -445,6 +500,27 @@ pub fn stress_par_jour(air: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_vertige_attend_puis_se_rapproche() {
+        assert!(!(0..40).any(|s| vertige(VERTIGE_APRES_S - 1, s)));
+        assert_eq!((0..40).filter(|&s| vertige(VERTIGE_APRES_S, s)).count(), 8);
+        assert_eq!((0..40).filter(|&s| vertige(VERTIGE_FREQUENT_APRES_S, s)).count(), 16);
+        assert_eq!(exposition_apres(10, Stade::Vicie), 11);
+        assert_eq!(exposition_apres(10, Stade::Lourd), 8);
+        assert_eq!(exposition_apres(1, Stade::Bon), 0);
+        assert_eq!(exposition_apres(VERTIGE_FREQUENT_APRES_S, Stade::Asphyxie), VERTIGE_FREQUENT_APRES_S);
+    }
+
+    #[test]
+    fn les_bulles_et_le_souffle_suivent_l_air() {
+        assert_eq!((bulles(100), bulles(80)), (None, None));
+        assert_eq!((bulles(79), bulles(50), bulles(20), bulles(19)), (Some(8), Some(5), Some(2), Some(0)));
+        assert!(souffle(80).is_none());
+        assert_eq!(souffle(70).unwrap().0, "realistic_survival:air.souffle_lourd");
+        assert_eq!(souffle(50).unwrap().0, "realistic_survival:air.souffle_vicie");
+        assert_eq!(souffle(10).unwrap().0, "realistic_survival:air.souffle_asphyxie");
+    }
 
     #[test]
     fn l_air_du_lieu_suit_la_profondeur_les_plantes_et_les_mondes() {
@@ -673,7 +749,8 @@ mod tests {
 
     #[test]
     fn la_fumee_endort_et_stresse_les_betes() {
-        assert_eq!(reveil(70.0, false), Reveil::Bon);
+        assert_eq!(reveil(80.0, false), Reveil::Bon);
+        assert_eq!(reveil(70.0, false), Reveil::Lourd);
         assert_eq!(reveil(55.0, true), Reveil::Mal);
         assert_eq!(reveil(30.0, false), Reveil::Grave { mortel: false });
         assert_eq!(reveil(30.0, true), Reveil::Grave { mortel: false });

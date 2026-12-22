@@ -132,6 +132,11 @@ pub fn dessiner(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     let tendance = etat::verrou(&SUIVI).tendance();
     let etat_corps = e.etat_corps(&r);
     let danger = places::danger(etat_corps);
+    // La rangée d'air vicié prend la place des bulles du jeu et les couvre quand il les vide.
+    let air = crate::domaine::air::bulles(e.air).filter(|_| !entite.is_under_water(host).unwrap_or(false));
+    if let Some(pleines) = air {
+        elements::air(draw, &ecran, places::y_air(&ecran, rangs_monture(host, entite)), e.air, pleines);
+    }
     let bas_cartes = gh - 64.0;
     // Les cartes du bas (température, soif, nutrition), rangées ensemble à la fin.
     let mut cartes: Vec<elements::CarteMise> = Vec::new();
@@ -160,7 +165,7 @@ pub fn dessiner(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
         elements::thermique(draw, &t, x, gh, &l);
     }
     if r.modules.hydratation {
-        let y = places::y_soif(&ecran, sous_l_eau, rangs_monture(host, entite));
+        let y = places::y_soif(&ecran, sous_l_eau || air.is_some(), rangs_monture(host, entite));
         let stade = places::stade_germe(e.maladie.stade());
         elements::soif(draw, &ecran, y, e.soif.niveau, stade, horloge::secousse());
         if detail {

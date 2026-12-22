@@ -71,11 +71,42 @@ pub fn tick(host: &mut dyn ClientHost) {
     // Hors du verrou : le jeu peut redemander les couleurs (`couleurs_biome`) pendant l'appel.
     let vue = etat::vue_client();
     super::hud::tick(&vue);
+    respirer(host, &vue, p);
     rafraichir_couleurs(host, &vue);
     if vue.etat.neige_dessinee && !vue.sous_terre {
         flocons(host, p);
     }
     calculer_la_pluie(host, &vue);
+}
+
+// ---------------------------------------------------------------- le souffle dans un air vicié
+
+/// Ticks avant la prochaine respiration.
+static SOUFFLE_DANS: AtomicU32 = AtomicU32::new(0);
+
+/// Fait entendre au seul joueur sa respiration quand l'air manque (`domaine::air::souffle`). Sous
+/// l'eau, en créatif, en spectateur ou mort, rien.
+fn respirer(host: &mut dyn ClientHost, v: &VueClient, position: [f64; 3]) {
+    let Some(joueur) = host.local_player() else { return };
+    let entite = joueur.entity();
+    let muet = joueur.is_creative(host).unwrap_or(false)
+        || joueur.is_spectator(host).unwrap_or(false)
+        || entite.is_under_water(host).unwrap_or(false)
+        || mod_api::LivingRef::new(entite).health(host).is_some_and(|h| h <= 0.0);
+    let Some((son, ticks, volume)) = crate::domaine::air::souffle(v.etat.air).filter(|_| !muet) else {
+        SOUFFLE_DANS.store(0, Ordering::Relaxed);
+        return;
+    };
+    let reste = SOUFFLE_DANS.load(Ordering::Relaxed);
+    if reste > 0 {
+        // Un air qui empire ne fait pas attendre la fin du long intervalle d'avant.
+        SOUFFLE_DANS.store(reste.min(ticks) - 1, Ordering::Relaxed);
+        return;
+    }
+    let mut s = mod_api::SoundPlay::at(son, mod_api::SoundSource::Players, position);
+    s.volume = volume;
+    let _ = host.play_local_sound(&s, 0);
+    SOUFFLE_DANS.store(ticks, Ordering::Relaxed);
 }
 
 // ---------------------------------------------------------------- neige dessinée (lot « sol », C1)

@@ -114,6 +114,20 @@ pub fn germe(draw: &mut dyn DrawContext, x: f32, y: f32, stade: u8) {
     texte(draw, &format!("{stade}/4"), x + 11.0, y + 1.0, g::PARCHEMIN, true, true);
 }
 
+/// La rangée d'air vicié : dix bulles calées à droite comme celles du jeu, jaunies, brunes puis
+/// engluées de goudron ; les pleines à droite.
+pub fn air(draw: &mut dyn DrawContext, e: &Ecran, y: f32, air: u8, pleines: u8) {
+    let pleine = match air {
+        60.. => g::BULLE_LOURDE,
+        40.. => g::BULLE_VICIEE,
+        _ => g::BULLE_GOUDRON,
+    };
+    for i in 0..10u8 {
+        let x = e.hb_x + places::BARRE_L - 9.0 - f32::from(i) * 8.0;
+        sprite(draw, if i < pleines { pleine } else { g::BULLE_VIDE }, x, y, &[]);
+    }
+}
+
 /// Soif et maladie au-dessus de la faim (ou des bulles, `y` le dit).
 pub fn soif(draw: &mut dyn DrawContext, e: &Ecran, y: f32, niveau: f32, stade: Option<u8>, secousse: u8) {
     gouttes(draw, e.hb_x + places::BARRE_L, y, niveau, secousse);

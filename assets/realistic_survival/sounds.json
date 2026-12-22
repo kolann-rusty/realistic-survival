@@ -382,5 +382,26 @@
         "stream": true
       }
     ]
+  },
+  "air.souffle_lourd": {
+    "sounds": [
+      {
+        "name": "realistic_survival:air/souffle-lourd"
+      }
+    ]
+  },
+  "air.souffle_vicie": {
+    "sounds": [
+      {
+        "name": "realistic_survival:air/souffle-vicie"
+      }
+    ]
+  },
+  "air.souffle_asphyxie": {
+    "sounds": [
+      {
+        "name": "realistic_survival:air/souffle-asphyxie"
+      }
+    ]
   }
 }

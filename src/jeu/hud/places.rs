@@ -270,6 +270,10 @@ pub fn rangs_monture(vie_max: Option<f32>) -> u32 {
 
 /// Ordonnée des gouttes : au-dessus de la faim, ou des bulles sous l'eau ; sur une monture, au-dessus
 /// de ses rangées de cœurs.
+pub fn y_air(e: &Ecran, rangs_monture: u32) -> f32 {
+    y_soif(e, false, rangs_monture)
+}
+
 pub fn y_soif(e: &Ecran, sous_l_eau: bool, rangs_monture: u32) -> f32 {
     let monture = rangs_monture.saturating_sub(1) as f32 * 10.0;
     e.gh - 49.0 - if sous_l_eau { 10.0 } else { 0.0 } - monture

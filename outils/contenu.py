@@ -623,6 +623,8 @@ MESSAGES_C = {
                         "The pump only draws fresh surface air: outdoors, above Y 0, outside a closed room."),
     "pompe_tenir_bouteille": ("Tenez une bouteille d'air pour la remplir.", "Hold an air tank to fill it."),
     "pompe_coup": ("Bouteille pleine à %s %%.", "Tank %s%% full."),
+    "reveil_lourd": ("Nuit agitée : l'air de la chambre était lourd.",
+                     "A restless night: the bedroom air was stale."),
     "reveil_fumee": ("La fumée vous a donné une mauvaise nuit.", "The smoke gave you a bad night."),
     "reveil_asphyxie": ("Vous vous réveillez à demi asphyxié : un feu brûlait l'air de la chambre.",
                         "You wake up half suffocated: a fire was burning the bedroom's air."),

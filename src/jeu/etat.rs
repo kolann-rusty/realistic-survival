@@ -89,6 +89,9 @@ pub struct EtatJoueur {
     pub ciel: u8,
     pub vent: f32,
     pub vague: f32,
+    /// Air que le corps sent, en % (100 : rien à montrer) : le client en tire les bulles et le
+    /// souffle.
+    pub air: u8,
     /// Famille de climat et « sous terre » du lieu du joueur, calculés par le serveur : le client ne
     /// lit pas les biomes (G-F1).
     pub famille: u8,
@@ -218,6 +221,7 @@ impl Default for EtatJoueur {
             famille: 0,
             sous_terre: false,
             conseil_pioche: false,
+            air: 100,
             neige_sol: 0,
             neige_dessinee: false,
             conseil_neige: false,
@@ -323,6 +327,7 @@ fn encoder_joueur(e: &EtatJoueur) -> Result<Compound, AttachmentError> {
     c.insert("famille".into(), Tag::Byte(e.famille as i8));
     c.insert("sous_terre".into(), Tag::Byte(e.sous_terre as i8));
     c.insert("conseil_pioche".into(), Tag::Byte(e.conseil_pioche as i8));
+    c.insert("air".into(), Tag::Byte(e.air.min(100) as i8));
     c.insert("neige_sol".into(), Tag::Byte(e.neige_sol.min(100) as i8));
     c.insert("neige_dessinee".into(), Tag::Byte(e.neige_dessinee as i8));
     c.insert("conseil_neige".into(), Tag::Byte(e.conseil_neige as i8));
@@ -393,6 +398,8 @@ fn decoder_joueur(c: &Compound) -> Result<EtatJoueur, AttachmentError> {
         famille: famille_connue(octet("famille")).map_or(0, |f| f as u8),
         sous_terre: octet("sous_terre") != 0,
         conseil_pioche: octet("conseil_pioche") != 0,
+        // Absent d'un état d'avant ce champ : un air bon, pas une asphyxie.
+        air: if c.contains_key(&"air".into()) { octet("air").min(100) } else { 100 },
         neige_sol: octet("neige_sol").min(100),
         neige_dessinee: octet("neige_dessinee") != 0,
         conseil_neige: octet("conseil_neige") != 0,

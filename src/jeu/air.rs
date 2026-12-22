@@ -56,6 +56,8 @@ struct Souffle {
     close: bool,
     stade: Stade,
     cause: Cause,
+    /// Secondes d'air vicié accumulées, pour les vertiges.
+    exposition: u32,
     /// Plantes autour de la tête, comptées toutes les 10 s.
     plantes: u32,
     /// Secondes de filtrage du masque depuis son dernier point d'usure ; `None` : à relire dans
@@ -86,6 +88,7 @@ impl Default for Souffle {
             close: false,
             stade: Stade::Bon,
             cause: Cause::Oxygene,
+            exposition: 0,
             plantes: 0,
             filtrage: None,
             reste_puisage: 0.0,
@@ -277,6 +280,7 @@ pub fn seconde(host: &mut dyn ServerHost, player: PlayerRef) {
     }
     let ancien = s.stade;
     s.stade = stade;
+    s.exposition = regles::exposition_apres(s.exposition, stade);
 
     // Les bulles : pleines sous l'eau avec le scaphandre ; vidées comme sous l'eau quand il n'y a
     // plus d'air, puis l'asphyxie (2 points par seconde, comme la noyade du jeu).
@@ -294,7 +298,7 @@ pub fn seconde(host: &mut dyn ServerHost, player: PlayerRef) {
         None
     };
 
-    appliquer_effets(host, player, living, stade, cause, s.secondes, &r);
+    appliquer_effets(host, player, living, stade, cause, s.secondes, s.exposition, &r);
     tenir_la_lanterne(host, player, living, &mut s, ancien);
     remplir_a_la_pompe(host, player, living, level, tete, pieds);
     souffles().insert(uuid, s);
@@ -323,6 +327,7 @@ fn appliquer_effets(
     stade: Stade,
     cause: Cause,
     secondes: u32,
+    exposition: u32,
     r: &Reglages,
 ) {
     let e = regles::effets(stade, cause);
@@ -338,7 +343,7 @@ fn appliquer_effets(
     }
     // « Par moments » : 4 secondes sur 10.
     let moment = secondes % 10 < 4;
-    if e.nausee && moment {
+    if e.nausee && regles::vertige(exposition, secondes) {
         effet(host, living, "minecraft:nausea", 0);
     }
     if e.obscurite && moment {
@@ -767,8 +772,13 @@ pub fn reveil(host: &mut dyn ServerHost, uuid: u128) {
     let Some(air) = jeu_thermique::air_du_dormeur(uuid, &dimension, tete, pieds) else { return };
     let r = etat::reglages();
     const DEUX_MINUTES: i32 = 2 * 60 * 20;
+    const TRENTE_SECONDES: i32 = 30 * 20;
     match regles::reveil(air, r.difficulte == Difficulte::Exigeante) {
         Reveil::Bon => {}
+        Reveil::Lourd => {
+            effet_pour(host, living, "minecraft:nausea", 0, TRENTE_SECONDES);
+            dire(host, player, "reveil_lourd", vec![]);
+        }
         Reveil::Mal => {
             effet_pour(host, living, "minecraft:nausea", 0, DEUX_MINUTES);
             effet_pour(host, living, "minecraft:weakness", 0, DEUX_MINUTES);
@@ -844,6 +854,12 @@ pub fn infobulle(id: &str) -> Option<&'static str> {
         "minecraft:ender_eye" if module_actif() => "ender_eye",
         _ => return None,
     })
+}
+
+/// L'air que le corps du joueur sent, en %, pour ses bulles et son souffle : 100 s'il ne compte pas
+/// (module coupé, créatif, spectateur, joueur pas encore relevé).
+pub fn air_montre(uuid: u128) -> u8 {
+    souffles().get(&uuid).map_or(100, |s| s.senti.clamp(0.0, 100.0).floor() as u8)
 }
 
 /// Le joueur part ou réapparaît : sa respiration repart à neuf (le compteur du masque est dans le
