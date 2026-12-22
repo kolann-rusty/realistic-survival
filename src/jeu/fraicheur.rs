@@ -558,7 +558,7 @@ fn passer_les_mains(host: &mut dyn ServerHost, player: PlayerRef, maintenant: i6
                 if !a_reecrire(&id, &m, &v, lieu.t, a_le_reflet(&s), false) {
                     continue;
                 }
-                Marque::apres(v, m.filiation, maintenant, Some(lieu.t))
+                Marque::apres(v, filiation_apres(&id, &m, lieu, None), maintenant, Some(lieu.t))
             }
             Some(_) => continue,
         };
@@ -667,8 +667,12 @@ pub fn deconnexion(host: &mut dyn ServerHost, joueur: u128) {
         let place = ItemPlace::PlayerSlot { player: joueur, slot };
         let Some(s) = place.stack(host) else { continue };
         let Some(m) = lu(&s) else { continue };
-        let Some(v) = passe(host, &s, maintenant, lieu_du_joueur(joueur, t)) else { continue };
-        let nouvelle = Marque::apres(v, m.filiation, maintenant, Some(t));
+        let lieu = lieu_du_joueur(joueur, t);
+        let Some(v) = passe(host, &s, maintenant, lieu) else { continue };
+        // La température notée va changer : la filiation se règle avant, sinon une sortie de frigo
+        // serait oubliée (revue de l'alpha.3, constat 3).
+        let filiation = filiation_apres(&s.item().id(host), &m, lieu, None);
+        let nouvelle = Marque::apres(v, filiation, maintenant, Some(t));
         if nouvelle != m
             && let Some(n) = marque(&s, &nouvelle)
         {
@@ -688,7 +692,10 @@ fn rattraper(id: &str, m: Marque, depart: Option<(i64, Option<f32>)>) -> Marque 
     let Some((fin, t_depart)) = depart.filter(|(fin, _)| *fin > m.vu) else { return m };
     let t = temperature_du_passage(m.t, t_depart.unwrap_or(f32::NAN));
     match vieillir(id, m.etat(), fin.saturating_sub(m.vu), Lieu::inventaire(t)) {
-        Some(v) => Marque::apres(v, m.filiation, fin, t.is_finite().then_some(t)),
+        Some(v) => {
+            let filiation = t_depart.map_or(m.filiation, |ici| filiation_apres(id, &m, Lieu::inventaire(ici), None));
+            Marque::apres(v, filiation, fin, t.is_finite().then_some(t))
+        }
         None => m,
     }
 }
@@ -1261,6 +1268,10 @@ mod tests {
         // un aliment sans température notée prend celle du départ
         let sans_t = Marque { t: None, ..tenu };
         assert_eq!(rattraper("minecraft:beef", sans_t, depart).t, Some(20.0));
+        // sorti d'un frigo et tenu jusqu'au départ : la sortie ouvre sa branche
+        let du_frigo = Marque { t: Some(4.0), filiation: Filiation { lot: 0, branche: 1, conteneur: true }, ..tenu };
+        let r = rattraper("minecraft:beef", du_frigo, depart);
+        assert_eq!((r.filiation.branche, r.filiation.conteneur), (2, false));
     }
 
     #[test]
