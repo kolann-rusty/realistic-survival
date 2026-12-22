@@ -1707,6 +1707,9 @@ mod tests {
         assert_eq!(d.t_corps, 35.2);
         assert_eq!((d.famille, d.sous_terre), (3, true), "la famille et « sous terre » vont au client (G-F1)");
         assert_eq!(d.neige_sol, 64, "la neige au sol va au client (lot « sol »)");
+        assert_eq!(decoder_joueur(&Compound::new()).unwrap().air, 100, "un état sans air n'est pas une asphyxie");
+        let vicie = encoder_joueur(&EtatJoueur { air: 42, ..EtatJoueur::default() }).unwrap();
+        assert_eq!(decoder_joueur(&vicie).unwrap().air, 42, "l'air montré va au client");
         let mut abime = c.clone();
         abime.insert("neige_sol".into(), Tag::Byte(-1));
         assert_eq!(decoder_joueur(&abime).unwrap().neige_sol, 100, "une part hors bornes est ramenée à 100");
