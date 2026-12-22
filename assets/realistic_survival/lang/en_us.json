@@ -884,5 +884,9 @@
   "message.realistic_survival.filtre_use_0": "The filter is too worn for that much water: 0 uses left.",
   "infobulle.realistic_survival.fraicheur_a_part": "Stored elsewhere since: only stacks with piles kept the same way.",
   "message.realistic_survival.reveil_lourd": "A restless night: the bedroom air was stale. Air it out, or sleep less deep underground.",
-  "subtitles.realistic_survival.souffle": "Wheezing breath"
+  "subtitles.realistic_survival.souffle": "Wheezing breath",
+  "message.realistic_survival.lait_stress": "Too stressed to give milk (cold, heat or hunger).",
+  "message.realistic_survival.lait_attente": "No milk yet: ready in about %s in-game h.",
+  "message.realistic_survival.laine_stress": "Too stressed for its wool to be worth shearing (cold, heat or hunger).",
+  "message.realistic_survival.tonte_hiver": "Sheared in winter, this sheep suffers from cold below %s °C."
 }

@@ -23,6 +23,7 @@ pub mod lave;
 pub mod lecture;
 pub mod mer;
 pub mod musique;
+pub mod produits;
 pub mod reserves;
 pub mod serveur;
 pub mod sol;

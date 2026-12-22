@@ -27,7 +27,7 @@ use domaine::reglages::{Reglages, TEXTE_PAR_DEFAUT};
 use jeu::etat::{self, MOD_ID, PARTAGE};
 use jeu::{
     air, bouilloire, client, commandes, contenu, cultures, eau, ecran_titre, foyer, fraicheur, glace, gourde, hud, lave, mer,
-    reserves, serveur, sol,
+    produits, reserves, serveur, sol,
 };
 
 const FICHIER_REGLAGES: &str = "realistic_survival.toml";
@@ -444,6 +444,7 @@ impl Hooks for RealisticSurvival {
         jeu::thermique::oublier_le_monde();
         foyer::oublier_le_monde();
         air::oublier_le_monde();
+        produits::oublier_le_monde();
         reserves::oublier_le_monde();
         fraicheur::oublier_le_monde();
         jeu::vent::oublier_le_monde();
@@ -467,6 +468,7 @@ impl Hooks for RealisticSurvival {
     fn loot_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LootDropsEvent<'_>) {
         // Graines de lin : seulement l'herbe des plaines (le filtre de biome des tables est ignoré).
         contenu::filtrer_chute(host, event.context, event.drops);
+        produits::laine_tondue(host, event.context, event.drops);
     }
 
     fn loot_table_load(&self, _context: &dyn DataLoadContext, event: &mut mod_api::LootTableLoadEvent<'_>) {
@@ -619,8 +621,30 @@ impl Hooks for RealisticSurvival {
     fn entity_interact(&self, host: HostSide, event: &mut EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
         let HostSide::Server(h) = host else { return None };
         let joueur = h.players().acting_player()?;
-        serveur::bete_cliquee(h, joueur, event.entity, event.kind, event.hand, event.stack)
-            .then_some(mod_api::InteractionResult::Success)
+        let arrete = produits::traite_refusee(h, joueur, event.entity, event.kind, event.stack)
+            || serveur::bete_cliquee(h, joueur, event.entity, event.kind, event.hand, event.stack);
+        arrete.then_some(mod_api::InteractionResult::Success)
+    }
+
+    /// Le lait, les œufs et la laine suivent la saison et le stress (§10 B).
+    fn player_milk_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerMilkEntityEvent<'_>) {
+        produits::traite_faite(host, event.entity_id, event.entity);
+    }
+
+    fn player_shear_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerShearEntityEvent<'_>) -> Flow {
+        if produits::tonte_permise(host, event.player, event.entity_id) { Flow::Continue } else { Flow::Cancel }
+    }
+
+    fn entity_drop_item(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityDropItemEvent<'_>) {
+        produits::oeuf_pondu(host, event.entity, event.item);
+    }
+
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> Flow {
+        if !event.loaded_from_disk && event.kind == "minecraft:item" && produits::oeuf_retenu(host, event.entity, event.pos) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
     }
 
     /// Une bête de la table n'apparaît pas d'elle-même là où il fait trop froid ou trop chaud pour

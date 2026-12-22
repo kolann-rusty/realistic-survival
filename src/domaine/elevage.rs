@@ -234,7 +234,12 @@ pub fn temperature_sentie(e: &Espece, c: &Conditions) -> f32 {
 }
 
 fn bas_du_confort(e: &Espece, c: &Conditions) -> f32 {
-    if c.tondu && c.saison == Saison::Hiver { e.confort_bas + 10.0 } else { e.confort_bas }
+    confort_bas(e, c.saison, c.tondu)
+}
+
+/// Le bas du confort d'une bête : un mouton tondu perd 10 °C l'hiver (§10 B).
+pub fn confort_bas(e: &Espece, saison: Saison, tondu: bool) -> f32 {
+    if tondu && saison == Saison::Hiver { e.confort_bas + 10.0 } else { e.confort_bas }
 }
 
 /// Ce qui stresse une bête : un bit par cause (pour son état au clic, E1 du lot E).
@@ -403,6 +408,29 @@ pub fn lait(saison: Saison) -> f32 {
         Saison::Automne => 0.7,
         Saison::Hiver => 0.5,
     }
+}
+
+/// Une bête donne un seau par jour de jeu quand rien ne joue sur elle (×1).
+pub const REPOS_TRAITE: f32 = 24_000.0;
+
+/// Tics du calendrier avant la prochaine traite, `ecoules` après la dernière ; 0 : elle peut être
+/// traite. `production` : le multiplicateur du moment ; à zéro, il n'y a pas de lait (`None`). Une
+/// date dans le futur (calendrier reculé) ne bloque pas la bête.
+pub fn attente_traite(ecoules: i64, production: f32) -> Option<i64> {
+    if production.is_nan() || production <= 0.0 {
+        return None;
+    }
+    let repos = (REPOS_TRAITE / production) as i64;
+    Some(if ecoules < 0 { 0 } else { (repos - ecoules).max(0) })
+}
+
+/// Combien garder de `n` objets à `production` : la part entière, et le reste au tirage `alea`
+/// (0 à 1). En moyenne, `n` × `production`.
+pub fn recolte(n: u32, production: f32, alea: f32) -> u32 {
+    if !production.is_finite() || production <= 0.0 {
+        return 0;
+    }
+    (n as f32 * production + alea) as u32
 }
 
 #[cfg(test)]
@@ -820,6 +848,37 @@ mod tests {
         assert_eq!(effets(95.0).degats_par_jour, 20.0);
         assert_eq!(reproduction_saison("minecraft:cow", Saison::Automne, false), 0.0);
         assert_eq!(reproduction_saison("minecraft:sheep", Saison::Automne, false), 1.0);
+    }
+
+    #[test]
+    fn la_traite_attend_selon_la_saison_et_le_stress() {
+        assert_eq!(attente_traite(0, lait(Saison::Ete)), Some(24_000));
+        assert_eq!(attente_traite(24_000, lait(Saison::Ete)), Some(0));
+        assert_eq!(attente_traite(20_000, lait(Saison::Printemps)), Some(0));
+        assert_eq!(attente_traite(24_000, lait(Saison::Hiver)), Some(24_000));
+        assert_eq!(attente_traite(48_000, lait(Saison::Hiver) * effets(45.0).produits), Some(48_000));
+        assert_eq!(attente_traite(i64::MAX, effets(70.0).produits), None, "trop stressée : pas de lait");
+        assert_eq!(attente_traite(-5, 1.0), Some(0), "un calendrier reculé ne bloque pas la bête");
+        assert_eq!(attente_traite(0, f32::NAN), None);
+    }
+
+    #[test]
+    fn la_recolte_suit_la_production_en_moyenne() {
+        for (n, p) in [(1, ponte(Saison::Hiver, false)), (1, ponte(Saison::Printemps, false)), (3, 0.5)] {
+            let total: u32 = (0..1000).map(|i| recolte(n, p, i as f32 / 1000.0)).sum();
+            assert!((total as f32 / 1000.0 - n as f32 * p).abs() < 0.01, "{n} × {p} : {total}");
+        }
+        assert_eq!(recolte(3, 0.0, 0.99), 0);
+        assert_eq!(recolte(3, 1.0, 0.99), 3, "×1 ne change rien");
+        assert_eq!(recolte(3, f32::NAN, 0.5), 0);
+    }
+
+    #[test]
+    fn un_mouton_tondu_craint_le_froid_l_hiver_seulement() {
+        let mouton = espece("minecraft:sheep").unwrap();
+        assert_eq!(confort_bas(&mouton, Saison::Hiver, true), mouton.confort_bas + 10.0);
+        assert_eq!(confort_bas(&mouton, Saison::Hiver, false), mouton.confort_bas);
+        assert_eq!(confort_bas(&mouton, Saison::Printemps, true), mouton.confort_bas);
     }
 
     #[test]

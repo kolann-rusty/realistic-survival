@@ -171,7 +171,7 @@ fn garder(level: LevelRef, pos: [i32; 3], r: Option<Reserve>) -> Result<(), &'st
 // ---------------------------------------------------------------- objets rendus
 
 /// Un objet du jeu ou du mod, par son nom.
-fn objet(host: &dyn Host, id: &str, n: u32) -> Option<ItemStack> {
+pub fn objet(host: &dyn Host, id: &str, n: u32) -> Option<ItemStack> {
     let cle = mod_api::Identifier::parse(id).ok().and_then(|i| host.item_key(&i))?;
     ItemStack::new(cle, n.max(1))
 }

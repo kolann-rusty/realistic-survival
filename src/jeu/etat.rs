@@ -533,9 +533,13 @@ pub struct EtatBete {
     pub causes: u8,
     /// Jour du calendrier où son éleveur a été prévenu de sa souffrance (E1) ; `i64::MIN` : jamais.
     pub dit_jour: i64,
+    /// Tic du calendrier de sa dernière traite ; `None` : jamais traite.
+    pub traite: Option<i64>,
 }
 
-/// Version du format de `EtatBete` (2 : nourriture, causes et avertissement, lot E après revue).
+/// Version du format de `EtatBete` (2 : nourriture, causes et avertissement, lot E après revue). La
+/// traite s'y ajoute sans changer de version : absente, la bête n'a jamais été traite, et une
+/// version plus ancienne du mod relit le reste.
 const VERSION_BETE: i64 = 2;
 
 pub static BETE: AttachmentType<EtatBete> = AttachmentType {
@@ -552,6 +556,9 @@ pub static BETE: AttachmentType<EtatBete> = AttachmentType {
             ecrire_i64(&mut m, "nourrie", b.nourrie_jusqua);
             ecrire_i64(&mut m, "causes", b.causes as i64);
             ecrire_i64(&mut m, "dit", b.dit_jour);
+            if let Some(t) = b.traite {
+                ecrire_i64(&mut m, "traite", t);
+            }
             Ok(m)
         },
         decode: |m| {
@@ -567,6 +574,7 @@ pub static BETE: AttachmentType<EtatBete> = AttachmentType {
                 nourrie_jusqua: lire_i64(m, "nourrie", 0),
                 causes: lire_i64(m, "causes", 0).clamp(0, u8::MAX as i64) as u8,
                 dit_jour: lire_i64(m, "dit", i64::MIN),
+                traite: Some(lire_i64(m, "traite", i64::MIN)).filter(|t| *t != i64::MIN),
             })
         },
     }),
@@ -1865,8 +1873,8 @@ mod tests {
         ecrire_i64(&mut m, "v", 1);
         ecrire_f32(&mut m, "stress", 40.0);
         let b = (BETE.codec.as_ref().unwrap().decode)(&m).unwrap();
-        assert_eq!((b.stress, b.nourrie_jusqua, b.dit_jour), (40.0, 0, i64::MIN));
-        let b = EtatBete { stress: 12.0, dernier: 5, degats: 1.0, nourrie_jusqua: 48_000, causes: 5, dit_jour: 3 };
+        assert_eq!((b.stress, b.nourrie_jusqua, b.dit_jour, b.traite), (40.0, 0, i64::MIN, None));
+        let b = EtatBete { stress: 12.0, dernier: 5, degats: 1.0, nourrie_jusqua: 48_000, causes: 5, dit_jour: 3, traite: Some(24_000) };
         let c = BETE.codec.as_ref().unwrap();
         assert_eq!((c.decode)(&(c.encode)(&b).unwrap()).unwrap(), b);
     }
