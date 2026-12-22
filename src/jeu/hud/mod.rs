@@ -133,7 +133,12 @@ pub fn dessiner(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     let etat_corps = e.etat_corps(&r);
     let danger = places::danger(etat_corps);
     // La rangée d'air vicié prend la place des bulles du jeu et les couvre quand il les vide.
-    let air = crate::domaine::air::bulles(e.air).filter(|_| !entite.is_under_water(host).unwrap_or(false));
+    // Sans plus d'air du tout, elle montre le souffle qui reste, comme celle du jeu.
+    let reserve = match (entite.air_supply(host), entite.max_air_supply(host)) {
+        (Some(a), Some(m)) if m > 0 => a as f32 / m as f32,
+        _ => 0.0,
+    };
+    let air = crate::domaine::air::bulles(e.air, reserve).filter(|_| !entite.is_under_water(host).unwrap_or(false));
     if let Some(pleines) = air {
         elements::air(draw, &ecran, places::y_air(&ecran, rangs_monture(host, entite)), e.air, pleines, horloge::secousse());
     }

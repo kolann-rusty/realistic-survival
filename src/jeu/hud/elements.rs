@@ -126,7 +126,7 @@ pub fn air(draw: &mut dyn DrawContext, e: &Ecran, y: f32, air: u8, pleines: u8, 
     };
     for i in 0..10u8 {
         let x = e.hb_x + places::BARRE_L - 9.0 - f32::from(i) * 8.0;
-        let saut = if blesse && i < pleines && (i + secousse).is_multiple_of(2) { 1.0 } else { 0.0 };
+        let saut = if blesse && (i + secousse).is_multiple_of(2) { 1.0 } else { 0.0 };
         sprite(draw, if i < pleines { pleine } else { g::BULLE_VIDE }, x, y - saut, &[]);
     }
 }

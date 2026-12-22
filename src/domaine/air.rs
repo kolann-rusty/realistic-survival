@@ -441,11 +441,11 @@ pub fn vertige(exposition: u32, secondes: u32) -> bool {
 // ---------------------------------------------------------------- les bulles et le souffle
 
 /// Bulles pleines sur 10 pour cet air ; `None` : l'air est bon, rien ne se montre. Sous 20 % (plus
-/// d'air), la rangée est vide.
-pub fn bulles(air: u8) -> Option<u8> {
+/// d'air), la rangée dit ce qui reste de `reserve`, le souffle du joueur, de 0 à 1.
+pub fn bulles(air: u8, reserve: f32) -> Option<u8> {
     match Stade::de(f32::from(air)) {
         Stade::Bon => None,
-        Stade::PlusDAir => Some(0),
+        Stade::PlusDAir => Some((reserve.clamp(0.0, 1.0) * 10.0).ceil() as u8),
         _ => Some(air.div_ceil(10)),
     }
 }
@@ -513,8 +513,9 @@ mod tests {
 
     #[test]
     fn les_bulles_et_le_souffle_suivent_l_air() {
-        assert_eq!((bulles(100), bulles(80)), (None, None));
-        assert_eq!((bulles(79), bulles(50), bulles(20), bulles(19)), (Some(8), Some(5), Some(2), Some(0)));
+        assert_eq!((bulles(100, 1.0), bulles(80, 1.0)), (None, None));
+        assert_eq!((bulles(79, 1.0), bulles(50, 1.0), bulles(20, 1.0)), (Some(8), Some(5), Some(2)));
+        assert_eq!((bulles(19, 1.0), bulles(19, 0.41), bulles(5, -0.1)), (Some(10), Some(5), Some(0)));
         assert!(souffle(80).is_none());
         assert_eq!(souffle(70).unwrap().0, "realistic_survival:air.souffle_lourd");
         assert_eq!(souffle(50).unwrap().0, "realistic_survival:air.souffle_vicie");
