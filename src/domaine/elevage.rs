@@ -433,6 +433,11 @@ pub fn recolte(n: u32, production: f32, alea: f32) -> u32 {
     (n as f32 * production + alea) as u32
 }
 
+/// Les blocs de laine laissés par le stress : au moins un tant que la bête produit.
+pub fn laine_gardee(total: u32, production: f32, alea: f32) -> u32 {
+    if total == 0 || production.is_nan() || production <= 0.0 { 0 } else { recolte(total, production, alea).max(1) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -871,6 +876,16 @@ mod tests {
         assert_eq!(recolte(3, 0.0, 0.99), 0);
         assert_eq!(recolte(3, 1.0, 0.99), 3, "×1 ne change rien");
         assert_eq!(recolte(3, f32::NAN, 0.5), 0);
+    }
+
+    #[test]
+    fn la_laine_d_un_mouton_stresse() {
+        assert_eq!(laine_gardee(1, 0.5, 0.0), 1, "au moins un bloc");
+        assert_eq!(laine_gardee(3, 0.5, 0.0), 1);
+        assert_eq!(laine_gardee(3, 0.5, 0.6), 2);
+        assert_eq!(laine_gardee(3, 1.0, 0.9), 3);
+        assert_eq!(laine_gardee(3, effets(60.0).produits, 0.9), 0, "refusée dès 60");
+        assert_eq!(laine_gardee(0, 0.5, 0.9), 0);
     }
 
     #[test]

@@ -187,7 +187,7 @@ pub fn laine_tondue(host: &mut dyn ServerHost, contexte: &LootDrops<'_>, chute: 
     if total == 0 {
         return;
     }
-    let mut reste = elevage::recolte(total, part, tirage(id)).max(1);
+    let mut reste = elevage::laine_gardee(total, part, tirage(id));
     let garde = chute
         .drain(..)
         .filter_map(|s| {
