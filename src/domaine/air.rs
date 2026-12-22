@@ -440,16 +440,14 @@ pub fn vertige(exposition: u32, secondes: u32) -> bool {
 
 // ---------------------------------------------------------------- les bulles et le souffle
 
-/// Sous cet air, les bulles se montrent et le souffle siffle.
-pub const AIR_SIGNALE: u8 = 80;
-
 /// Bulles pleines sur 10 pour cet air ; `None` : l'air est bon, rien ne se montre. Sous 20 % (plus
 /// d'air), la rangée est vide.
 pub fn bulles(air: u8) -> Option<u8> {
-    if air >= AIR_SIGNALE {
-        return None;
+    match Stade::de(f32::from(air)) {
+        Stade::Bon => None,
+        Stade::PlusDAir => Some(0),
+        _ => Some(air.div_ceil(10)),
     }
-    Some(if air < 20 { 0 } else { air.div_ceil(10) })
 }
 
 /// Le souffle d'un air donné : son, ticks entre deux respirations, volume.
