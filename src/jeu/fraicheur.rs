@@ -908,13 +908,26 @@ pub fn conteneur(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) {
     }
     let Some(t) = temperature_du_conteneur(host, player, pos) else { return };
     let Some(taille) = level.capability(host, &mod_api::ITEMS, pos, None).map(|h| h.size(host)) else { return };
-    let places = emplacements(level, pos, taille);
+    let mut places = emplacements(level, pos, taille);
+    // La sortie d'un four n'est pas marquée : la cuisson suivante, sans marque, ne s'y empilerait plus
+    // et le four s'arrêterait. Le joueur qui prend le plat le marque.
+    if crate::jeu::lecture::bloc_a(host, level, pos).is_some_and(|b| est_un_four(&b.nom)) {
+        places.retain(|p| !matches!(p, ItemPlace::BlockEntity { slot: SORTIE_DU_FOUR, .. }));
+    }
     let t_joueur = temperature_du_joueur(host, player.uuid());
     let ecrits = mettre_a_jour(host, &places, maintenant, Lieu::conteneur(t), t_joueur, actif);
     if !ecrits.is_empty() {
         let parmi = de_meme_sorte(host, &places, &ecrits);
         reunir_les_piles(host, &places, &parmi);
     }
+}
+
+/// L'emplacement où un four pose ce qu'il a cuit.
+const SORTIE_DU_FOUR: usize = 2;
+
+/// Les blocs du jeu qui empilent leur cuisson en `SORTIE_DU_FOUR`.
+fn est_un_four(nom: &str) -> bool {
+    matches!(nom, "minecraft:furnace" | "minecraft:smoker" | "minecraft:blast_furnace")
 }
 
 /// La température du conteneur en `pos`, celle qui fait vieillir ce qu'il garde
@@ -1358,6 +1371,12 @@ mod tests {
         assert_eq!(sortie_apres(&dedans, sorti.filiation, sac, 700), Some((3, 4.0, 700)));
         assert_eq!(sortie_apres(&dedans, au_frigo, Lieu::conteneur(4.0), 700), None);
         assert_eq!(retour_au_meme_lieu("minecraft:beef", &sorti, Lieu::inventaire(5.0), 1_060), None);
+    }
+
+    #[test]
+    fn seuls_les_fours_gardent_leur_sortie_sans_marque() {
+        assert!(["furnace", "smoker", "blast_furnace"].iter().all(|n| est_un_four(&format!("minecraft:{n}"))));
+        assert!(!est_un_four("minecraft:chest") && !est_un_four("minecraft:barrel"));
     }
 
     #[test]
