@@ -437,8 +437,12 @@ fn mettre_a_jour(
 /// joueur y a la même température que le coffre.
 fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> Filiation {
     let avant = if m.filiation.conteneur { m.t } else { t_joueur.or(m.t) };
+    // Déjà passé par un autre régime et resté au froid de ce frigo : le reposer n'ouvre rien de plus,
+    // sinon chaque aller-retour de l'hiver séparerait les piles.
+    let reste_au_frais = m.filiation.branche != 0
+        && [m.t, avant].iter().all(|a| meme_regime(id, gele(m.gel), *a, lieu.t));
     let change = lieu.conteneur != m.filiation.conteneur
-        && ((lieu.conteneur && au_frais(lieu.t))
+        && ((lieu.conteneur && au_frais(lieu.t) && !reste_au_frais)
             || avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t) && !a_un_cheveu(a, lieu.t)));
     m.filiation.apres_passage(lieu.conteneur, change.then(|| conservation::regime(lieu.t)))
 }
@@ -1393,6 +1397,20 @@ mod tests {
         let v = vieillir(id, tenue.etat(), 2 * six_heures, Lieu::inventaire(-5.0)).unwrap();
         let soldee = Marque::apres(v, tenue.filiation, 2 * six_heures, Some(-5.0));
         assert!(!gelee(&soldee, 2 * six_heures + 60));
+    }
+
+    #[test]
+    fn l_hiver_un_aller_retour_au_coffre_froid_ne_separe_pas() {
+        let id = "minecraft:beef";
+        let frais = Marque { t: Some(5.0), ..Marque::fraiche(0) };
+        let range = Marque { filiation: filiation_apres(id, &frais, Lieu::conteneur(5.0), Some(5.0)), ..frais };
+        assert!(range.filiation.branche > 0, "la première fois compte");
+        let repris = Marque { filiation: filiation_apres(id, &range, Lieu::inventaire(5.0), None), ..range };
+        assert_eq!(filiation_apres(id, &repris, Lieu::conteneur(5.0), Some(5.0)), range.filiation);
+        // Repris et réchauffé en route : il a quitté le froid.
+        let chaud = Marque { t: Some(20.0), ..repris };
+        assert_ne!(filiation_apres(id, &chaud, Lieu::conteneur(5.0), Some(5.0)), range.filiation);
+        assert_ne!(filiation_apres(id, &repris, Lieu::conteneur(5.0), Some(20.0)), range.filiation);
     }
 
     #[test]
