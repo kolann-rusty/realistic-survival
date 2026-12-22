@@ -636,6 +636,8 @@ pub fn connexion(host: &mut dyn ServerHost, player: PlayerRef) {
     let actif = module_actif();
     let uuid = player.uuid();
     let tenu = player.selected_slot(host).map(|s| s as i32);
+    // Tout le sac est rattrapé, pas seulement les mains : une pile sortie de la main juste avant un
+    // arrêt brutal garde une date ancienne. Une pile déjà à jour ressort telle quelle.
     let mut lus: Vec<(ItemPlace, ItemStack, Marque, bool)> = Vec::new();
     for slot in SAC.chain([MAIN_GAUCHE]) {
         let place = ItemPlace::PlayerSlot { player: uuid, slot };
@@ -646,8 +648,8 @@ pub fn connexion(host: &mut dyn ServerHost, player: PlayerRef) {
         }
     }
     let depart = depart_du_sac(lus.iter().filter(|l| !l.3).map(|l| l.2));
-    for (place, s, m, en_main) in lus {
-        let rattrape = if en_main && actif { rattraper(&s.item().id(host), m, depart) } else { m };
+    for (place, s, m, _) in lus {
+        let rattrape = if actif { rattraper(&s.item().id(host), m, depart) } else { m };
         let nouvelle = Marque { vu: maintenant, ..rattrape };
         if nouvelle != m
             && let Some(n) = marque(&s, &nouvelle)
@@ -657,8 +659,8 @@ pub fn connexion(host: &mut dyn ServerHost, player: PlayerRef) {
     }
 }
 
-/// Le joueur s'en va : les aliments de ses deux mains, que la passe de chaque minute ne réécrit
-/// pas, vieillissent jusqu'à maintenant, à la température du joueur (revue de la passe 5, P5-E-M1).
+/// Le joueur s'en va : ses aliments, mains et sac (ce qui sort de la main n'a pas encore été repassé,
+/// et la reconnexion effacerait ce temps), vieillissent jusqu'à maintenant, à la température du joueur (revue de la passe 5, P5-E-M1).
 /// À appeler avant que l'état du joueur soit oublié. Sans cet appel (arrêt brutal), `connexion`
 /// prend la dernière passe du sac pour départ.
 pub fn deconnexion(host: &mut dyn ServerHost, joueur: u128) {
@@ -671,8 +673,7 @@ pub fn deconnexion(host: &mut dyn ServerHost, joueur: u128) {
     }
     let Some(maintenant) = etat::calendrier() else { return };
     let Some(t) = temperature_du_joueur(host, joueur) else { return };
-    let tenu = player.selected_slot(host).map(|s| s as i32);
-    for slot in tenu.into_iter().chain([MAIN_GAUCHE]) {
+    for slot in SAC.chain([MAIN_GAUCHE]) {
         let place = ItemPlace::PlayerSlot { player: joueur, slot };
         let Some(s) = place.stack(host) else { continue };
         let Some(m) = lu(&s) else { continue };
