@@ -240,8 +240,8 @@ impl Hooks for RealisticSurvival {
         }
     }
 
-    /// Le joueur s'en va mais est encore là (inventaire intact, sauvegardé ensuite) : les aliments
-    /// tenus vieillissent jusqu'au départ (P5-E-M1). `player_logged_out` vient trop tard : le joueur
+    /// Le joueur s'en va mais est encore là (inventaire intact, sauvegardé ensuite) : ses aliments,
+    /// mains et sac, vieillissent jusqu'au départ (P5-E-M1). `player_logged_out` vient trop tard : le joueur
     /// n'est déjà plus dans la liste.
     fn player_leaving(&self, host: &mut dyn ServerHost, event: &mut PlayerLeavingEvent<'_>) {
         fraicheur::deconnexion(host, event.player);
