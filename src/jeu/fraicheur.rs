@@ -339,9 +339,6 @@ fn mettre_a_jour(
     // (indice, identifiant, objet, marque d'avant, âge et gel d'après, filiation d'après)
     type Vivre = (usize, String, ItemStack, Option<Marque>, Vieilli, Filiation);
     let mut vivres: Vec<Vivre> = Vec::new();
-    // Un aliment marqué pour la première fois dans un conteneur prend la branche de ses sœurs du même
-    // jour : il est dans le même lieu qu'elles. Dans le sac, il n'a encore rien traversé.
-    let mut sans_marque: Vec<usize> = Vec::new();
     for (i, place) in places.iter().enumerate() {
         let Some(s) = place.stack(host) else { continue };
         let id = s.item().id(host).to_string();
@@ -350,25 +347,10 @@ fn mettre_a_jour(
             let filiation = match avant {
                 Some(m) => retour_au_meme_lieu(&id, &m, lieu, maintenant)
                     .unwrap_or_else(|| filiation_apres(&id, &m, lieu, t_joueur)),
-                None => {
-                    if lieu.conteneur {
-                        sans_marque.push(vivres.len());
-                    }
-                    Filiation { conteneur: lieu.conteneur, ..Filiation::du_jour(maintenant) }
-                }
+                // Sans marque (sorti du four, donné) : comme s'il venait du joueur.
+                None => filiation_apres(&id, &Marque::fraiche(maintenant), lieu, t_joueur),
             };
             vivres.push((i, id, s, avant, v, filiation));
-        }
-    }
-    for k in sans_marque {
-        let (id, lot) = (vivres[k].1.clone(), vivres[k].5.lot);
-        if let Some(branche) = vivres
-            .iter()
-            .filter(|v| v.3.is_some() && v.1 == id && v.5.lot == lot && !v.4.congele())
-            .map(|v| v.5.branche)
-            .min()
-        {
-            vivres[k].5.branche = branche;
         }
     }
     // Les piles se rapprochent par sorte et par filiation, les congelées à part : un aliment congelé
@@ -1278,6 +1260,8 @@ mod tests {
         assert!(coffre(4.0).branche > 0 && coffre(4.0) != coffre(12.0));
         // Dans la chambre froide avec le joueur : même air, mais c'est un frigo.
         let entre = Marque { t: Some(4.0), ..m };
+        let cuit = filiation_apres("minecraft:beef", &Marque::fraiche(0), Lieu::conteneur(4.0), Some(4.0));
+        assert_eq!(cuit, coffre(4.0), "sans marque, rangé au frigo");
         assert_eq!(filiation_apres("minecraft:beef", &entre, Lieu::conteneur(4.0), Some(4.0)), coffre(4.0));
         // De part et d'autre d'un seuil, à moins d'un degré : rien ; autour de 0 °C, si.
         let a_14 = Marque { t: Some(14.2), ..m };
