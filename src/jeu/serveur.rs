@@ -616,6 +616,18 @@ fn etat_ou_neuf(host: &mut dyn ServerHost, holder: Holder) -> Option<EtatJoueur>
     }
 }
 
+/// Le joueur s'en va : l'air montré repart à 100, sinon les bulles et le souffle de l'ancien lieu
+/// l'accueilleraient à son retour, avant le premier relevé.
+pub fn air_neuf(host: &mut dyn ServerHost, uuid: u128) {
+    let holder = Holder::Player(uuid);
+    if let Ok(Some(mut e)) = JOUEUR.get_existing(host.attachments(), holder)
+        && e.air != 100
+    {
+        e.air = 100;
+        ecrire_si_change(host, &JOUEUR, holder, e);
+    }
+}
+
 fn envoyer_calendrier(host: &mut dyn ServerHost, player: PlayerRef, r: &Reglages) {
     let uuid = player.uuid();
     let holder = Holder::Player(uuid);

@@ -245,6 +245,7 @@ impl Hooks for RealisticSurvival {
     /// n'est déjà plus dans la liste.
     fn player_leaving(&self, host: &mut dyn ServerHost, event: &mut PlayerLeavingEvent<'_>) {
         fraicheur::deconnexion(host, event.player);
+        serveur::air_neuf(host, event.player);
     }
 
     fn player_logged_out(&self, _host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
