@@ -52,7 +52,7 @@ pub fn palette(c: char) -> Option<(u32, f32)> {
         'u' => (0xA9763F, 1.0),
         'U' => (0x5C3D1E, 0.95),
         't' => (0x14100C, 1.0),
-        'T' => (0x5A3D22, 1.0),
+        'T' => (0x9C6B3C, 1.0),
         'v' => (0x4A4038, 1.0),
         _ => return None,
     })
@@ -76,8 +76,8 @@ pub const BULLE_VICIEE: Glyphe = &[
     ".uUUUUUu.", "..uuuuu..",
 ];
 pub const BULLE_GOUDRON: Glyphe = &[
-    "..TTTTT..", ".TtttttT.", "TtTttttTt", "TtttttttT", "TtttttttT", "TtttttttT", "ttttttttT",
-    ".tttTtTt.", "..t...t..",
+    "..TTTTT..", ".TtttttT.", "TtjttttTT", "TjtttttTT", "TtttttttT", "TtttttttT", "TtttttttT",
+    ".TttTtTT.", "..T...T..",
 ];
 pub const BULLE_VIDE: Glyphe = &[
     "..v.v.v..", ".........", "v.......v", ".........", "v.......v", ".........", "v.......v",
