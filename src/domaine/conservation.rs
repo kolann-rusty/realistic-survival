@@ -337,8 +337,8 @@ impl Filiation {
     }
 
     /// La filiation après une passe dans l'inventaire (`conteneur` faux) ou un conteneur : passer de
-    /// l'un à l'autre ouvre une branche si le régime de conservation n'est plus le même (`nouveau` : celui
-    /// d'ici), et seulement alors ; l'air du temps qui varie dans l'inventaire n'en ouvre jamais.
+    /// l'un à l'autre ouvre une branche si le régime de conservation change ou si on range au frigo (`nouveau` : le
+    /// régime d'ici ; l'appelant en décide) ; l'air du temps qui varie dans l'inventaire n'en ouvre jamais.
     pub fn apres_passage(self, conteneur: bool, nouveau: Option<Regime>) -> Filiation {
         if self.conteneur == conteneur {
             self

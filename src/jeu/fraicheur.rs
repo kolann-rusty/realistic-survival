@@ -89,9 +89,10 @@ pub struct Marque {
     /// D'où vient la pile (jour de marque, régimes traversés) : seules les piles de même filiation
     /// s'empilent (retour du 21/12/2026). Absente des marques d'avant : le jour de `vu`.
     pub filiation: Filiation,
-    /// Tout juste sorti d'un frigo, ou d'un conteneur d'un autre régime : la branche et la température qu'il y avait.
+    /// Tout juste sorti d'un frigo, ou d'un conteneur d'un autre régime : la branche et la température qu'il y avait,
+    /// et la date de la sortie (celle de la marque avance à chaque passe).
     /// Rangé au même froid dans la minute, il les reprend (`retour_au_meme_lieu`).
-    pub sortie: Option<(i32, f32)>,
+    pub sortie: Option<(i32, f32, i64)>,
 }
 
 impl Marque {
@@ -174,8 +175,8 @@ fn marque_lue(m: &Compound) -> Option<Marque> {
             },
             conteneur: matches!(m.get(&"cont".into()), Some(Tag::Byte(b)) if *b != 0),
         },
-        sortie: match (m.get(&"av".into()), nombre(m, "tav")) {
-            (Some(Tag::Int(b)), Some(t)) => Some((*b, t)),
+        sortie: match (m.get(&"av".into()), nombre(m, "tav"), m.get(&"vav".into())) {
+            (Some(Tag::Int(b)), Some(t), Some(Tag::Long(quand))) => Some((*b, t, *quand)),
             _ => None,
         },
     })
@@ -197,9 +198,10 @@ fn donnees_de(m: &Marque) -> Compound {
     if let Some(t) = m.t.filter(|t| t.is_finite()) {
         c.insert("t".into(), Tag::Float(t.to_bits()));
     }
-    if let Some((branche, t)) = m.sortie.filter(|s| s.1.is_finite()) {
+    if let Some((branche, t, quand)) = m.sortie.filter(|s| s.1.is_finite()) {
         c.insert("av".into(), Tag::Int(branche));
         c.insert("tav".into(), Tag::Float(t.to_bits()));
+        c.insert("vav".into(), Tag::Long(quand));
     }
     let gel = heures_lues(m.gel);
     if gel > 0.0 {
@@ -393,6 +395,9 @@ fn mettre_a_jour(
             } else {
                 marques_a_aligner(&du_groupe.iter().map(|v| v.3).collect::<Vec<_>>())
             };
+        // La sortie d'un frigo reste notée si tout le groupe a la même : ses marques restent identiques.
+        let sortie_de = |v: &Vivre| v.3.and_then(|m| sortie_apres(&m, filiation, lieu, maintenant));
+        let sortie = du_groupe.first().and_then(|v| sortie_de(v)).filter(|s| du_groupe.iter().all(|v| sortie_de(v) == Some(*s)));
         for v in du_groupe {
             let vieilli = vieilli_de(v);
             let nouvelle = match (actif, v.3) {
@@ -407,7 +412,7 @@ fn mettre_a_jour(
                 {
                     continue;
                 }
-                (true, _) => Marque::apres(vieilli, filiation, maintenant, Some(lieu.t)),
+                (true, _) => Marque { sortie, ..Marque::apres(vieilli, filiation, maintenant, Some(lieu.t)) },
             };
             if let Some(n) = marque(&v.2, &nouvelle) {
                 nouveaux.push((v.0, n));
@@ -441,10 +446,28 @@ fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> F
 /// Un aliment sorti d'un conteneur et rangé dans la minute au même régime reprend la filiation qu'il y
 /// avait : rouvrir un frigo pour y reposer un reste ne sépare pas les piles.
 fn retour_au_meme_lieu(id: &str, m: &Marque, lieu: Lieu, maintenant: i64) -> Option<Filiation> {
-    let (branche, t) = m.sortie?;
-    let recent = (0..=PERIODE).contains(&maintenant.saturating_sub(m.vu));
-    (lieu.conteneur && !m.filiation.conteneur && recent && meme_regime(id, gele(m.gel), Some(t), lieu.t))
+    let (branche, t, _) = m.sortie.filter(|s| recente(s.2, maintenant))?;
+    (lieu.conteneur && !m.filiation.conteneur && meme_regime(id, gele(m.gel), Some(t), lieu.t))
         .then_some(Filiation { branche, conteneur: true, ..m.filiation })
+}
+
+/// Une sortie de moins d'une minute.
+fn recente(quand: i64, maintenant: i64) -> bool {
+    (0..=PERIODE).contains(&maintenant.saturating_sub(quand))
+}
+
+/// La sortie que note un aliment revu en `lieu`, sa filiation réglée : celle d'à présent s'il vient de
+/// quitter un frigo ou un autre régime, sinon celle qu'il portait tant qu'elle est récente. Dans un
+/// conteneur, aucune.
+fn sortie_apres(m: &Marque, filiation: Filiation, lieu: Lieu, maintenant: i64) -> Option<(i32, f32, i64)> {
+    if lieu.conteneur {
+        None
+    } else if m.filiation.conteneur {
+        let ouverte = filiation.branche != m.filiation.branche;
+        m.t.filter(|t| ouverte || au_frais(*t)).map(|t| (m.filiation.branche, t, maintenant))
+    } else {
+        m.sortie.filter(|s| recente(s.2, maintenant))
+    }
 }
 
 /// L'aliment de marque `m` revu dans l'inventaire : son temps passé compte, puis sa filiation se règle
@@ -452,7 +475,8 @@ fn retour_au_meme_lieu(id: &str, m: &Marque, lieu: Lieu, maintenant: i64) -> Opt
 fn revoir(host: &dyn Host, stack: &ItemStack, m: &Marque, maintenant: i64, lieu: Lieu) -> Option<Marque> {
     let v = passe(host, stack, maintenant, lieu)?;
     let filiation = filiation_apres(&stack.item().id(host), m, lieu, None);
-    Some(Marque::apres(v, filiation, maintenant, Some(lieu.t)))
+    let sortie = sortie_apres(m, filiation, lieu, maintenant);
+    Some(Marque { sortie, ..Marque::apres(v, filiation, maintenant, Some(lieu.t)) })
 }
 
 /// Un frigo ou un congélateur : 8 °C ou moins.
@@ -637,9 +661,7 @@ fn noter_les_sorties(host: &mut dyn ServerHost, player: PlayerRef) {
         let Some(s) = place.stack(host) else { continue };
         let Some(m) = lu(&s).filter(|m| m.filiation.conteneur) else { continue };
         let Some(sorti) = revoir(host, &s, &m, maintenant, lieu) else { continue };
-        let ouverte = sorti.filiation.branche != m.filiation.branche;
-        let sortie = m.t.filter(|t| ouverte || au_frais(*t)).map(|t| (m.filiation.branche, t));
-        if let Some(n) = marque(&s, &Marque { sortie, ..sorti }) {
+        if let Some(n) = marque(&s, &sorti) {
             crate::jeu::eau::remplacer(host, &place, n);
         }
     }
@@ -1249,7 +1271,7 @@ mod tests {
             gel: 0.0,
             degel: 0.0,
             filiation: Filiation { lot: 7, branche: 2, conteneur: true },
-            sortie: Some((1, 4.0)),
+            sortie: Some((1, 4.0, 100)),
         };
         assert_eq!(marque_lue(&donnees_de(&m)), Some(m));
         // Une marque d'avant : le lot est le jour de naissance (jour de `vu` moins l'âge), sans
@@ -1319,7 +1341,7 @@ mod tests {
             t: Some(20.0),
             vu: 1_000,
             filiation: au_frigo.apres_passage(false, Some(conservation::Regime::Tempere)),
-            sortie: Some((3, 4.0)),
+            sortie: Some((3, 4.0, 1_000)),
             ..pile(0, 0.2, 0)
         };
         let retour = |t, quand| retour_au_meme_lieu("minecraft:beef", &sorti, Lieu::conteneur(t), quand);
@@ -1327,6 +1349,14 @@ mod tests {
         assert_eq!(retour(12.0, 1_060), None, "à la cave : un autre lieu");
         assert_eq!(retour(5.0, 1_000 + PERIODE + 1), None, "trop tard : il a vraiment quitté le froid");
         assert_eq!(retour(5.0, 900), None, "horloge reculée");
+        // La passe de la minute tombe entre les deux : la sortie garde sa date, puis s'oublie.
+        let sac = Lieu::inventaire(20.0);
+        assert_eq!(sortie_apres(&sorti, sorti.filiation, sac, 1_300), Some((3, 4.0, 1_000)));
+        assert_eq!(sortie_apres(&sorti, sorti.filiation, sac, 1_000 + PERIODE + 1), None);
+        // La passe tombe menu ouvert, avant la fermeture : elle note la sortie elle-même.
+        let dedans = Marque { t: Some(4.0), filiation: au_frigo, sortie: None, ..sorti };
+        assert_eq!(sortie_apres(&dedans, sorti.filiation, sac, 700), Some((3, 4.0, 700)));
+        assert_eq!(sortie_apres(&dedans, au_frigo, Lieu::conteneur(4.0), 700), None);
         assert_eq!(retour_au_meme_lieu("minecraft:beef", &sorti, Lieu::inventaire(5.0), 1_060), None);
     }
 
