@@ -17,7 +17,8 @@
 //!
 //! Empilement (retour du 21/12/2026) : deux piles d'un même aliment ne s'empilent que si leurs marques
 //! sont identiques, donc seulement si elles ont la même filiation (`Filiation` : le jour de prise, le
-//! nombre de changements de régime de conservation depuis, en conteneur ou non). Les piles d'un même
+//! nombre de changements de régime de conservation depuis, en conteneur ou non) et des âges voisins
+//! (`se_reunissent` : un jour d'écart au plus, jamais une bonne avec une avariée). Les piles d'un même
 //! groupe prennent l'âge de la plus vieille, la durée de conservation la plus courte. Une pile qui
 //! passe du sac à un conteneur d'un autre régime (un frigo), ou l'inverse, ouvre une branche et ne
 //! rejoint plus ses sœurs ; un coffre à la température du sac ne sépare rien. Au
@@ -42,7 +43,7 @@ use mod_api::{
 
 use crate::domaine::conservation::{
     self, ECART_REECRITURE, Filiation, Lieu, Vieilli, comestible, gele, heures_lues, jours_affiches, jours_restants,
-    plus_vieux, temperature_du_passage, vieillir,
+    par_ages_voisins, plus_vieux, se_reunissent, temperature_du_passage, vieillir,
 };
 use crate::jeu::eau::{composant, donnees_changees};
 use crate::jeu::etat::{self, EtatJoueur, JOUEUR};
@@ -360,10 +361,22 @@ fn mettre_a_jour(
     let mut groupes: Vec<(&str, bool, Filiation)> = vivres.iter().map(|v| (v.1.as_str(), v.4.congele(), v.5)).collect();
     groupes.sort_unstable();
     groupes.dedup();
-    let mut nouveaux: Vec<(usize, ItemStack)> = Vec::new();
+    // Les congelées gardent chacune son âge ; les autres se partagent encore par âges voisins.
+    let mut lots: Vec<(&str, bool, Filiation, Vec<&Vivre>)> = Vec::new();
     for (id, congele, filiation) in groupes {
         let du_groupe: Vec<&Vivre> =
             vivres.iter().filter(|v| v.1 == id && v.4.congele() == congele && v.5 == filiation).collect();
+        if congele {
+            lots.push((id, congele, filiation, du_groupe));
+            continue;
+        }
+        let ages: Vec<f32> = du_groupe.iter().map(|v| v.4.age).collect();
+        for g in par_ages_voisins(id, &ages) {
+            lots.push((id, congele, filiation, g.into_iter().map(|i| du_groupe[i]).collect()));
+        }
+    }
+    let mut nouveaux: Vec<(usize, ItemStack)> = Vec::new();
+    for (id, congele, filiation, du_groupe) in lots {
         let ages: Vec<f32> = du_groupe.iter().map(|v| v.4.age).collect();
         // Non congelées, les piles d'un groupe prennent l'âge de la plus vieille et le gel le plus
         // avancé, pour que leurs marques soient identiques.
@@ -662,7 +675,7 @@ fn rattraper(id: &str, m: Marque, depart: Option<(i64, Option<f32>)>) -> Marque 
 ///   âge : la plus vieille l'emporte), sinon neuve.
 /// - Avec une marque (lâché par le joueur, tombé d'un conteneur) : tombé d'un conteneur, il ouvre une
 ///   branche si le régime de conservation d'ici n'est plus le sien ; il prend la marque de la première
-///   pile de même filiation qui n'est pas plus jeune que lui. Congelé, ou laissé longtemps à terre
+///   pile de même filiation et d'âge voisin qui n'est pas plus jeune que lui. Congelé, ou laissé longtemps à terre
 ///   (le temps passé dehors compterait pour rien), il garde la sienne.
 fn marque_au_ramassage(
     id: &str,
@@ -675,7 +688,7 @@ fn marque_au_ramassage(
         let neuf = Marque::fraiche(maintenant);
         return piles
             .iter()
-            .filter(|p| p.filiation.lot == neuf.filiation.lot && !gele(p.gel))
+            .filter(|p| p.filiation.lot == neuf.filiation.lot && !gele(p.gel) && !conservation::avarie(id, p.age))
             .min_by_key(|p| p.filiation.branche)
             .copied()
             .unwrap_or(neuf);
@@ -688,7 +701,9 @@ fn marque_au_ramassage(
     }
     piles
         .iter()
-        .find(|p| !gele(p.gel) && p.filiation == propre.filiation && p.age >= propre.age)
+        .find(|p| {
+            !gele(p.gel) && p.filiation == propre.filiation && p.age >= propre.age && se_reunissent(id, p.age, propre.age)
+        })
         .copied()
         .unwrap_or(propre)
 }
@@ -1086,6 +1101,11 @@ mod tests {
         // Plus vieux que la pile : il garde son âge (la plus vieille l'emporte à la passe).
         let plus_vieil = Marque { age: 0.5, ..du_jour };
         assert_eq!(marque(Some(plus_vieil), &[du_jour]), plus_vieil);
+        // Même filiation, mais une pile bien plus vieille ou avariée : il garde sa marque.
+        let vieille = Marque { age: 2.5, ..du_jour };
+        assert_eq!(marque(Some(sien), &[vieille]), sien);
+        let avariee = Marque { age: 20.0, ..du_jour };
+        assert_eq!(marque(None, &[avariee]), Marque::fraiche(maintenant));
     }
 
     #[test]

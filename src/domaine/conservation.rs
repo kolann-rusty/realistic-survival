@@ -313,7 +313,7 @@ pub const PART_AVARIE: f32 = 0.5;
 /// D'où vient une pile : le jour où elle a été marquée (`lot`), le nombre de fois où elle a changé de
 /// régime de conservation depuis (`branche`) et si elle était dans un conteneur à la dernière
 /// passe. Deux piles d'un même aliment ne s'empilent que si elles ont la même filiation : prises le
-/// même jour et passées par les mêmes régimes. Une pile qui a passé du temps au frigo ne rejoint plus
+/// même jour et passées par autant de régimes, et si leurs âges sont voisins (`se_reunissent`). Une pile qui a passé du temps au frigo ne rejoint plus
 /// celles restées sur le joueur (retour du 21/12/2026).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Filiation {
@@ -347,6 +347,33 @@ impl Filiation {
             Filiation { branche, conteneur, ..self }
         }
     }
+}
+
+/// Écart d'âge, en jours, au-delà duquel deux piles de même filiation restent à part : la filiation
+/// compte les changements de régime sans dire lesquels (un frigo et une cave se valent), l'âge les
+/// départage (revue de l'alpha.3, constat 1).
+pub const ECART_FUSION: f32 = 1.0;
+
+/// Deux piles de l'aliment `id`, d'âges `a` et `b`, peuvent-elles se réunir ? Pas au-delà
+/// d'`ECART_FUSION`, et jamais un aliment encore bon avec un avarié.
+pub fn se_reunissent(id: &str, a: f32, b: f32) -> bool {
+    (age_lu(a) - age_lu(b)).abs() <= ECART_FUSION && avarie(id, a) == avarie(id, b)
+}
+
+/// Les piles d'âges `ages` d'un même aliment, rangées par groupes qui se réunissent, de la plus vieille
+/// à la plus jeune : chacune se compare à la plus vieille de son groupe, dont elle prendra l'âge.
+/// Rend les indices reçus.
+pub fn par_ages_voisins(id: &str, ages: &[f32]) -> Vec<Vec<usize>> {
+    let mut ordre: Vec<usize> = (0..ages.len()).collect();
+    ordre.sort_by(|a, b| age_lu(ages[*b]).total_cmp(&age_lu(ages[*a])));
+    let mut groupes: Vec<Vec<usize>> = Vec::new();
+    for i in ordre {
+        match groupes.last_mut() {
+            Some(g) if se_reunissent(id, ages[g[0]], ages[i]) => g.push(i),
+            _ => groupes.push(vec![i]),
+        }
+    }
+    groupes
 }
 
 /// L'âge que prennent des piles réunies : celui de la plus vieille, donc la durée de conservation
@@ -388,6 +415,18 @@ mod tests {
         assert_eq!(Filiation::de_naissance(vu, 1.5).lot, 8);
         assert_eq!(Filiation::de_naissance(vu, f32::NAN).lot, 10);
         assert_eq!(Filiation::de_naissance(i64::MIN, 3.0).lot, Filiation::du_jour(i64::MIN).lot);
+    }
+
+    #[test]
+    fn des_ages_trop_differents_ne_se_reunissent_pas() {
+        // Six jours au frigo (1,2) et à la cave (3,0) : la viande encore bonne le reste.
+        assert_eq!(par_ages_voisins("minecraft:beef", &[1.2, 3.0]), vec![vec![1], vec![0]]);
+        // À moins d'un jour, mais l'une est avariée : à part aussi.
+        assert_eq!(par_ages_voisins("minecraft:beef", &[2.9, 3.1]), vec![vec![1], vec![0]]);
+        // Proches et bonnes : ensemble, la plus vieille en tête ; l'écart se compte depuis elle.
+        assert_eq!(par_ages_voisins("minecraft:carrot", &[0.2, 3.0, 0.9, 2.5, 1.9]), vec![vec![1, 3], vec![4, 2], vec![0]]);
+        assert_eq!(par_ages_voisins("minecraft:beef", &[f32::NAN, 0.5]), vec![vec![1, 0]]);
+        assert!(par_ages_voisins("minecraft:beef", &[]).is_empty());
     }
 
     #[test]
