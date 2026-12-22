@@ -1,6 +1,7 @@
 //! Les éléments du HUD en jeu, au pixel de `hud.py` : `thermique`, `gouttes` et `germe`, `nutrition`,
 //! `medaillon` et ses lignes, `carte`. Ils reçoivent des valeurs déjà décidées (`places`, `textes`).
 
+use crate::domaine::air::Stade;
 use mod_api::DrawContext;
 
 use super::dessin::{self, rect, sprite, texte};
@@ -116,15 +117,17 @@ pub fn germe(draw: &mut dyn DrawContext, x: f32, y: f32, stade: u8) {
 
 /// La rangée d'air vicié : dix bulles calées à droite comme celles du jeu, jaunies, brunes puis
 /// engluées de goudron ; les pleines à droite.
-pub fn air(draw: &mut dyn DrawContext, e: &Ecran, y: f32, air: u8, pleines: u8) {
-    let pleine = match air {
-        60.. => g::BULLE_LOURDE,
-        40.. => g::BULLE_VICIEE,
-        _ => g::BULLE_GOUDRON,
+/// À l'asphyxie la rangée tremble : les bulles qui restent ne sont pas une marge, on perd de la vie.
+pub fn air(draw: &mut dyn DrawContext, e: &Ecran, y: f32, air: u8, pleines: u8, secousse: u8) {
+    let (pleine, blesse) = match Stade::de(f32::from(air)) {
+        Stade::Bon | Stade::Lourd => (g::BULLE_LOURDE, false),
+        Stade::Vicie => (g::BULLE_VICIEE, false),
+        Stade::Asphyxie | Stade::PlusDAir => (g::BULLE_GOUDRON, true),
     };
     for i in 0..10u8 {
         let x = e.hb_x + places::BARRE_L - 9.0 - f32::from(i) * 8.0;
-        sprite(draw, if i < pleines { pleine } else { g::BULLE_VIDE }, x, y, &[]);
+        let saut = if blesse && i < pleines && (i + secousse) % 2 == 0 { 1.0 } else { 0.0 };
+        sprite(draw, if i < pleines { pleine } else { g::BULLE_VIDE }, x, y - saut, &[]);
     }
 }
 

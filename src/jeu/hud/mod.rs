@@ -135,7 +135,7 @@ pub fn dessiner(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     // La rangée d'air vicié prend la place des bulles du jeu et les couvre quand il les vide.
     let air = crate::domaine::air::bulles(e.air).filter(|_| !entite.is_under_water(host).unwrap_or(false));
     if let Some(pleines) = air {
-        elements::air(draw, &ecran, places::y_air(&ecran, rangs_monture(host, entite)), e.air, pleines);
+        elements::air(draw, &ecran, places::y_air(&ecran, rangs_monture(host, entite)), e.air, pleines, horloge::secousse());
     }
     let bas_cartes = gh - 64.0;
     // Les cartes du bas (température, soif, nutrition), rangées ensemble à la fin.
