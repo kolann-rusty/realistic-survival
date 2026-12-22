@@ -466,7 +466,8 @@ pub fn souffle(air: u8) -> Option<(&'static str, u32, f32)> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reveil {
     Bon,
-    /// Sous 80 % : une courte nausée, sans blessure.
+    /// Sous 70 % : une courte nausée, sans blessure. Une petite chambre close avec une torche finit la
+    /// nuit vers 75 % : elle reste sans suite.
     Lourd,
     /// Sous 60 % : Nausée et Faiblesse pendant 2 min, et 2 cœurs de moins.
     Mal,
@@ -483,7 +484,7 @@ pub fn reveil(air: f32, exigeante: bool) -> Reveil {
         Reveil::Grave { mortel: exigeante && air < 20.0 }
     } else if air < 60.0 {
         Reveil::Mal
-    } else if air < 80.0 {
+    } else if air < 70.0 {
         Reveil::Lourd
     } else {
         Reveil::Bon
@@ -748,7 +749,8 @@ mod tests {
     #[test]
     fn la_fumee_endort_et_stresse_les_betes() {
         assert_eq!(reveil(80.0, false), Reveil::Bon);
-        assert_eq!(reveil(70.0, false), Reveil::Lourd);
+        assert_eq!(reveil(75.0, false), Reveil::Bon, "une chambre close et sa torche");
+        assert_eq!(reveil(65.0, false), Reveil::Lourd);
         assert_eq!(reveil(55.0, true), Reveil::Mal);
         assert_eq!(reveil(30.0, false), Reveil::Grave { mortel: false });
         assert_eq!(reveil(30.0, true), Reveil::Grave { mortel: false });
