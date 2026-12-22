@@ -105,8 +105,8 @@ pub fn traite_faite(host: &mut dyn ServerHost, id: i32, kind: &str) {
 
 // ---------------------------------------------------------------- laine
 
-/// La tonte à la main : refusée à un mouton trop stressé pour donner de la laine ; l'hiver, elle
-/// passe et le joueur apprend ce qu'elle coûte à la bête.
+/// La tonte à la main : refusée à un mouton trop stressé pour donner de la laine ; en automne
+/// et en hiver, elle passe et le joueur apprend ce qu'elle coûte à la bête.
 pub fn tonte_permise(host: &mut dyn ServerHost, joueur: u128, id: i32) -> bool {
     if !etat::reglages().modules.elevage {
         return true;
@@ -118,13 +118,17 @@ pub fn tonte_permise(host: &mut dyn ServerHost, joueur: u128, id: i32) -> bool {
     }
     let (stress, causes) = lire(host, &BETE, Holder::Entity(id)).map_or((0.0, 0), |b| (b.stress, b.causes));
     let refuse = elevage::effets(stress).produits <= 0.0;
-    let hiver = saison_ici(host, ent) == Some(Saison::Hiver);
+    let avis = match saison_ici(host, ent) {
+        Some(Saison::Automne) => Some("tonte_automne"),
+        Some(Saison::Hiver) => Some("tonte_hiver"),
+        _ => None,
+    };
     if let Some(p) = host.player(joueur) {
         if refuse {
             eau::dire(host, p, "laine_stress", vec![raison(causes)]);
-        } else if hiver && let Some(e) = elevage::espece(MOUTON) {
+        } else if let (Some(cle), Some(e)) = (avis, elevage::espece(MOUTON)) {
             let bas = elevage::confort_bas(&e, Saison::Hiver, true);
-            eau::dire(host, p, "tonte_hiver", vec![Text::literal(format!("{bas:.0}"))]);
+            eau::dire(host, p, cle, vec![Text::literal(format!("{bas:.0}"))]);
         }
     }
     !refuse

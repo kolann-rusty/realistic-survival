@@ -1200,6 +1200,8 @@ MESSAGES_E = {
     "laine_stress": ("Trop stressé pour que sa laine vaille la tonte : %s.", "Too stressed for its wool to be worth shearing: %s."),
     "stress_en_baisse": ("stress en baisse, à laisser au calme", "stress easing, leave it in peace"),
     "tonte_hiver": ("Tondu en plein hiver, ce mouton craint le froid sous %s °C.", "Sheared in winter, this sheep suffers from cold below %s °C."),
+    "tonte_automne": ("Si sa laine ne repousse pas avant l'hiver, ce mouton craindra le froid sous %s °C.",
+                      "If its wool has not grown back by winter, this sheep will suffer from cold below %s °C."),
     "naissance_stress": ("Ces bêtes sont trop stressées pour avoir un petit (froid, chaleur ou faim).",
                          "These animals are too stressed to have young (cold, heat or hunger)."),
     "naissance_automne": ("Pas de petit cette fois : les bêtes se reproduisent peu en automne.",

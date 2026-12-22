@@ -890,5 +890,6 @@
   "message.realistic_survival.laine_stress": "Too stressed for its wool to be worth shearing: %s.",
   "message.realistic_survival.tonte_hiver": "Sheared in winter, this sheep suffers from cold below %s °C.",
   "message.realistic_survival.stress_en_baisse": "stress easing, leave it in peace",
-  "message.realistic_survival.lait_attente_jours": "No milk yet: ready in about %s days."
+  "message.realistic_survival.lait_attente_jours": "No milk yet: ready in about %s days.",
+  "message.realistic_survival.tonte_automne": "If its wool has not grown back by winter, this sheep will suffer from cold below %s °C."
 }
