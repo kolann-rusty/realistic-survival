@@ -97,11 +97,17 @@ fn respirer(host: &mut dyn ClientHost, v: &VueClient, position: [f64; 3]) {
         || joueur.is_spectator(host).unwrap_or(false)
         || entite.is_under_water(host).unwrap_or(false)
         || mod_api::LivingRef::new(entite).health(host).is_some_and(|h| h <= 0.0);
-    let Some((son, ticks, volume)) = crate::domaine::air::souffle(v.etat.air).filter(|_| !muet) else {
+    let Some((son, ticks, volume)) = crate::domaine::air::souffle(v.etat.air) else {
         SOUFFLE_DANS.store(0, Ordering::Relaxed);
         return;
     };
     let reste = SOUFFLE_DANS.load(Ordering::Relaxed);
+    // Muet (sous l'eau) : l'attente s'écoule sans repartir de zéro, deux râles ne se chevauchent pas
+    // à la surface.
+    if muet {
+        SOUFFLE_DANS.store(reste.saturating_sub(1), Ordering::Relaxed);
+        return;
+    }
     if reste > 0 {
         // Un air qui empire ne fait pas attendre la fin du long intervalle d'avant.
         SOUFFLE_DANS.store(reste.min(ticks) - 1, Ordering::Relaxed);
