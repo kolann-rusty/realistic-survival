@@ -731,9 +731,17 @@ pub fn deconnexion(host: &mut dyn ServerHost, joueur: u128) {
         return;
     }
     let Some(player) = host.player(joueur) else { return };
-    if player.is_spectator(host).unwrap_or(false) {
+    solder_le_sac(host, player);
+}
+
+/// Les vivres du joueur, mains comprises, vieillissent jusqu'à maintenant à sa température. À son départ,
+/// et quand il ouvre un conteneur : sinon le temps passé en main, rarement noté, compterait ensuite comme
+/// passé dans le conteneur, et une pomme de terre tenue dehors l'hiver gèlerait d'un coup en y entrant.
+pub fn solder_le_sac(host: &mut dyn ServerHost, player: PlayerRef) {
+    if !module_actif() || player.is_spectator(host).unwrap_or(false) {
         return;
     }
+    let joueur = player.uuid();
     let Some(maintenant) = etat::calendrier() else { return };
     let Some(t) = temperature_du_joueur(host, joueur) else { return };
     for slot in SAC.chain([MAIN_GAUCHE]) {
@@ -1371,6 +1379,20 @@ mod tests {
         assert_eq!(sortie_apres(&dedans, sorti.filiation, sac, 700), Some((3, 4.0, 700)));
         assert_eq!(sortie_apres(&dedans, au_frigo, Lieu::conteneur(4.0), 700), None);
         assert_eq!(retour_au_meme_lieu("minecraft:beef", &sorti, Lieu::inventaire(5.0), 1_060), None);
+    }
+
+    #[test]
+    fn tenue_dehors_l_hiver_une_pomme_de_terre_ne_gele_pas_d_un_coup_au_coffre() {
+        let id = "minecraft:potato";
+        let six_heures = 6_000;
+        let tenue = Marque { t: Some(-5.0), ..Marque::fraiche(0) };
+        let gelee = |m: &Marque, quand: i64| {
+            gele(vieillir(id, m.etat(), quand - m.vu, Lieu::conteneur(-5.0)).unwrap().gel)
+        };
+        assert!(gelee(&tenue, 2 * six_heures), "sans solde, le temps en main compte au coffre");
+        let v = vieillir(id, tenue.etat(), 2 * six_heures, Lieu::inventaire(-5.0)).unwrap();
+        let soldee = Marque::apres(v, tenue.filiation, 2 * six_heures, Some(-5.0));
+        assert!(!gelee(&soldee, 2 * six_heures + 60));
     }
 
     #[test]
