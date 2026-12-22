@@ -436,8 +436,15 @@ fn mettre_a_jour(
 /// température notée là-bas.
 fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> Filiation {
     let avant = if m.filiation.conteneur { m.t } else { t_joueur.or(m.t) };
-    let change = lieu.conteneur != m.filiation.conteneur && avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t));
+    let change = lieu.conteneur != m.filiation.conteneur
+        && avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t) && !a_un_cheveu(a, lieu.t));
     m.filiation.apres_passage(lieu.conteneur, change.then(|| conservation::regime(lieu.t)))
+}
+
+/// Moins d'un degré d'écart, du même côté de 0 °C : 13,9 et 14,1 °C ne séparent pas deux piles, même de
+/// part et d'autre d'un seuil (revues des corrections de l'alpha.3).
+fn a_un_cheveu(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1.0 && conservation::froid(a) == conservation::froid(b)
 }
 
 /// La marque d'une pile écrite avant la filiation (sans clé `lot`) : à réécrire une fois.
@@ -1209,6 +1216,11 @@ mod tests {
         let coffre = |t| filiation_apres("minecraft:beef", &m, Lieu::conteneur(t), None);
         assert_eq!(coffre(21.0).branche, 0);
         assert!(coffre(4.0).branche > 0 && coffre(4.0) != coffre(12.0));
+        // De part et d'autre d'un seuil, à moins d'un degré : rien ; autour de 0 °C, si.
+        let a_14 = Marque { t: Some(14.2), ..m };
+        assert_eq!(filiation_apres("minecraft:beef", &a_14, Lieu::conteneur(13.9), None).branche, 0);
+        let a_0 = Marque { t: Some(0.2), ..m };
+        assert!(filiation_apres("minecraft:beef", &a_0, Lieu::conteneur(-0.2), None).branche > 0);
         // Dans l'inventaire, un air plus froid n'ouvre jamais de branche.
         assert_eq!(filiation_apres("minecraft:beef", &m, Lieu::inventaire(-5.0), None).branche, 0);
         // Sans température (ramassé, tenu en main) : celle du joueur décide, comme pour sa sœur.
