@@ -454,7 +454,7 @@ pub fn bulles(air: u8) -> Option<u8> {
 pub fn souffle(air: u8) -> Option<(&'static str, u32, f32)> {
     match Stade::de(air as f32) {
         Stade::Bon => None,
-        Stade::Lourd => Some(("realistic_survival:air.souffle_lourd", 240, 0.35)),
+        Stade::Lourd => Some(("realistic_survival:air.souffle_lourd", 500, 0.25)),
         Stade::Vicie => Some(("realistic_survival:air.souffle_vicie", 130, 0.6)),
         Stade::Asphyxie | Stade::PlusDAir => Some(("realistic_survival:air.souffle_asphyxie", 130, 0.9)),
     }
