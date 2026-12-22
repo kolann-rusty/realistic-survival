@@ -24,8 +24,8 @@ wear and what you store start to matter.
 - **Farming.** Each crop has its own temperature range and season. Frost kills, heat scorches; mulch, fleece and shade
   cloth protect.
 - **Husbandry.** Each animal has its own comfort range. Stressed animals stop breeding, give less milk, eggs and wool,
-  then lose health; they do not spawn where the climate would kill them. A cow gives one bucket a day, less in autumn and
-  winter; hens lay less in the cold months, and a sheep sheared in winter suffers from the cold.
+  then lose health; they do not spawn where the climate would kill them. A cow, goat or mooshroom gives one bucket a day, less in
+  autumn and winter; hens lay less in the cold months, less so in a lit barn, and a sheep sheared in winter suffers from the cold.
 - **Shelter and heat.** Heat spreads block by block. A fireplace or a stove warms a room; air goes bad deep underground and in closed rooms with a fire. Brown bubbles above the food bar and a wheeze
   say so: open a door or add a copper grate. Stale air makes you dizzy after a while, and sleeping in it is a bad night.
 - **Food storage.** Food spoils. Salt it, dry it, smoke it or put it in jars; keep it cool in a cellar or a blue ice fridge, where food freezes below 0 °C.
@@ -94,8 +94,8 @@ gardé en vie, chaque cave pleine se mérite.
 - **Cultures** : chaque plante a sa plage de température et sa saison ; le gel tue, la chaleur brûle ; paillage,
   voile et ombrière protègent.
 - **Élevage** : chaque animal a sa plage de confort ; stressé, il ne se reproduit plus, donne moins, puis perd de la vie ; il
-  n'apparaît pas là où le climat le tuerait. Une vache donne un seau par jour, moins en automne et en hiver ; les poules
-  pondent moins à la mauvaise saison, et un mouton tondu l'hiver craint le froid.
+  n'apparaît pas là où le climat le tuerait. Une vache, une chèvre ou un champimeuh donne un seau par jour, moins en
+  automne et en hiver ; les poules pondent moins à la mauvaise saison, un peu plus dans une étable éclairée, et un mouton tondu l'hiver craint le froid.
 - **Abri et chaleur** : la chaleur passe de bloc en bloc ; cheminée et poêle chauffent une pièce ; l'air se vicie dans
   les profondeurs et dans les pièces closes où brûle un feu. Des bulles brunes au-dessus de la faim et une respiration
   sifflante le disent : ouvrez une porte ou posez une grille de cuivre. Un air vicié finit par donner le vertige, et y
