@@ -89,7 +89,7 @@ pub struct Marque {
     /// D'où vient la pile (jour de marque, régimes traversés) : seules les piles de même filiation
     /// s'empilent (retour du 21/12/2026). Absente des marques d'avant : le jour de `vu`.
     pub filiation: Filiation,
-    /// Tout juste sorti d'un conteneur d'un autre régime : la branche et la température qu'il y avait.
+    /// Tout juste sorti d'un frigo, ou d'un conteneur d'un autre régime : la branche et la température qu'il y avait.
     /// Rangé au même froid dans la minute, il les reprend (`retour_au_meme_lieu`).
     pub sortie: Option<(i32, f32)>,
 }
@@ -446,11 +446,13 @@ fn mettre_a_jour(
 /// Un aliment qui vient du joueur se compare à `t_joueur`, la température qu'a maintenant le joueur qui
 /// ouvre le conteneur : celle de sa marque peut manquer (ramassé, tenu en main), ou dater d'avant qu'il
 /// ne rentre chez lui (revue de l'alpha.3, constat 2). Un aliment sorti d'un conteneur se compare à la
-/// température notée là-bas.
+/// température notée là-bas. Ranger au frigo compte toujours : on entre dans une chambre froide, et le
+/// joueur y a la même température que le coffre.
 fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> Filiation {
     let avant = if m.filiation.conteneur { m.t } else { t_joueur.or(m.t) };
     let change = lieu.conteneur != m.filiation.conteneur
-        && avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t) && !a_un_cheveu(a, lieu.t));
+        && ((lieu.conteneur && au_frais(lieu.t))
+            || avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t) && !a_un_cheveu(a, lieu.t)));
     m.filiation.apres_passage(lieu.conteneur, change.then(|| conservation::regime(lieu.t)))
 }
 
@@ -469,6 +471,11 @@ fn revoir(host: &dyn Host, stack: &ItemStack, m: &Marque, maintenant: i64, lieu:
     let v = passe(host, stack, maintenant, lieu)?;
     let filiation = filiation_apres(&stack.item().id(host), m, lieu, None);
     Some(Marque::apres(v, filiation, maintenant, Some(lieu.t)))
+}
+
+/// Un frigo ou un congélateur : 8 °C ou moins.
+fn au_frais(t: f32) -> bool {
+    t <= conservation::REFRIGERATEUR_MAX
 }
 
 /// Moins d'un degré d'écart, du même côté de 0 °C : 13,9 et 14,1 °C ne séparent pas deux piles, même de
@@ -633,7 +640,7 @@ fn noter_les_sorties(host: &mut dyn ServerHost, player: PlayerRef) {
         let Some(m) = lu(&s).filter(|m| m.filiation.conteneur) else { continue };
         let Some(sorti) = revoir(host, &s, &m, maintenant, lieu) else { continue };
         let ouverte = sorti.filiation.branche != m.filiation.branche;
-        let sortie = m.t.filter(|_| ouverte).map(|t| (m.filiation.branche, t));
+        let sortie = m.t.filter(|t| ouverte || au_frais(*t)).map(|t| (m.filiation.branche, t));
         if let Some(n) = marque(&s, &Marque { sortie, ..sorti }) {
             crate::jeu::eau::remplacer(host, &place, n);
         }
@@ -1269,6 +1276,9 @@ mod tests {
         let coffre = |t| filiation_apres("minecraft:beef", &m, Lieu::conteneur(t), None);
         assert_eq!(coffre(21.0).branche, 0);
         assert!(coffre(4.0).branche > 0 && coffre(4.0) != coffre(12.0));
+        // Dans la chambre froide avec le joueur : même air, mais c'est un frigo.
+        let entre = Marque { t: Some(4.0), ..m };
+        assert_eq!(filiation_apres("minecraft:beef", &entre, Lieu::conteneur(4.0), Some(4.0)), coffre(4.0));
         // De part et d'autre d'un seuil, à moins d'un degré : rien ; autour de 0 °C, si.
         let a_14 = Marque { t: Some(14.2), ..m };
         assert_eq!(filiation_apres("minecraft:beef", &a_14, Lieu::conteneur(13.9), None).branche, 0);
