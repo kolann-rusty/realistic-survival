@@ -10,6 +10,7 @@
 //! - dans l'inventaire du joueur, une fois par minute, à la température du joueur ; les deux mains
 //!   ne sont pas réécrites (l'objet tenu ne doit pas sauter à chaque minute), mais un aliment sans
 //!   marque y est marqué une fois (F6) ;
+//! - à la fermeture d'un conteneur, ce que le joueur en a sorti, mains comprises, une fois ;
 //! - dans un coffre, un tonneau du jeu, un four… à son ouverture et à sa fermeture, à la
 //!   température du lieu ;
 //! - à la bouchée, pour savoir s'il est avarié ;
@@ -23,7 +24,7 @@
 //! passe du sac à un conteneur d'un autre régime (un frigo), ou l'inverse, ouvre une branche et ne
 //! rejoint plus ses sœurs ; un coffre à la température du sac ne sépare rien. Au
 //! ramassage, l'aliment prend la marque de la pile du sac de même filiation et s'y empile aussitôt.
-//! Les deux mains ne sont pas réécrites : leur pile ne se réunit qu'une fois rangée dans le sac.
+//! La passe de la minute ne réécrit pas les deux mains : leur pile ne se réunit qu'une fois rangée dans le sac.
 //!
 //! À la connexion, la date de chaque aliment du joueur repart de maintenant : un inventaire hors
 //! ligne ne vieillit pas (S5). Module coupé, les dates avancent sans que rien vieillisse (F8).
@@ -88,12 +89,15 @@ pub struct Marque {
     /// D'où vient la pile (jour de marque, régimes traversés) : seules les piles de même filiation
     /// s'empilent (retour du 21/12/2026). Absente des marques d'avant : le jour de `vu`.
     pub filiation: Filiation,
+    /// Tout juste sorti d'un conteneur d'un autre régime : la branche et la température qu'il y avait.
+    /// Rangé au même froid dans la minute, il les reprend (`retour_au_meme_lieu`).
+    pub sortie: Option<(i32, f32)>,
 }
 
 impl Marque {
     /// Une marque neuve : frais, vu `maintenant`, sans température notée.
     pub fn fraiche(maintenant: i64) -> Marque {
-        Marque { age: 0.0, vu: maintenant, t: None, gel: 0.0, degel: 0.0, filiation: Filiation::du_jour(maintenant) }
+        Marque { age: 0.0, vu: maintenant, t: None, gel: 0.0, degel: 0.0, filiation: Filiation::du_jour(maintenant), sortie: None }
     }
 
     /// L'état de l'aliment que dit la marque.
@@ -103,7 +107,7 @@ impl Marque {
 
     /// La marque d'après un passage, vu `maintenant` à `t` °C.
     fn apres(v: Vieilli, filiation: Filiation, maintenant: i64, t: Option<f32>) -> Marque {
-        Marque { age: v.age, vu: maintenant, t, gel: v.gel, degel: v.degel, filiation }
+        Marque { age: v.age, vu: maintenant, t, gel: v.gel, degel: v.degel, filiation, sortie: None }
     }
 }
 
@@ -170,6 +174,10 @@ fn marque_lue(m: &Compound) -> Option<Marque> {
             },
             conteneur: matches!(m.get(&"cont".into()), Some(Tag::Byte(b)) if *b != 0),
         },
+        sortie: match (m.get(&"av".into()), nombre(m, "tav")) {
+            (Some(Tag::Int(b)), Some(t)) => Some((*b, t)),
+            _ => None,
+        },
     })
 }
 
@@ -188,6 +196,10 @@ fn donnees_de(m: &Marque) -> Compound {
     }
     if let Some(t) = m.t.filter(|t| t.is_finite()) {
         c.insert("t".into(), Tag::Float(t.to_bits()));
+    }
+    if let Some((branche, t)) = m.sortie.filter(|s| s.1.is_finite()) {
+        c.insert("av".into(), Tag::Int(branche));
+        c.insert("tav".into(), Tag::Float(t.to_bits()));
     }
     let gel = heures_lues(m.gel);
     if gel > 0.0 {
@@ -336,7 +348,8 @@ fn mettre_a_jour(
         if let Some(v) = passe(host, &s, maintenant, lieu) {
             let avant = lu(&s);
             let filiation = match avant {
-                Some(m) => filiation_apres(&id, &m, lieu, t_joueur),
+                Some(m) => retour_au_meme_lieu(&id, &m, lieu, maintenant)
+                    .unwrap_or_else(|| filiation_apres(&id, &m, lieu, t_joueur)),
                 None => {
                     if lieu.conteneur {
                         sans_marque.push(vivres.len());
@@ -439,6 +452,23 @@ fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> F
     let change = lieu.conteneur != m.filiation.conteneur
         && avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t) && !a_un_cheveu(a, lieu.t));
     m.filiation.apres_passage(lieu.conteneur, change.then(|| conservation::regime(lieu.t)))
+}
+
+/// Un aliment sorti d'un conteneur et rangé dans la minute au même régime reprend la filiation qu'il y
+/// avait : rouvrir un frigo pour y reposer un reste ne sépare pas les piles.
+fn retour_au_meme_lieu(id: &str, m: &Marque, lieu: Lieu, maintenant: i64) -> Option<Filiation> {
+    let (branche, t) = m.sortie?;
+    let recent = (0..=PERIODE).contains(&maintenant.saturating_sub(m.vu));
+    (lieu.conteneur && !m.filiation.conteneur && recent && meme_regime(id, gele(m.gel), Some(t), lieu.t))
+        .then_some(Filiation { branche, conteneur: true, ..m.filiation })
+}
+
+/// L'aliment de marque `m` revu dans l'inventaire : son temps passé compte, puis sa filiation se règle
+/// sur la température notée avant qu'elle ne change.
+fn revoir(host: &dyn Host, stack: &ItemStack, m: &Marque, maintenant: i64, lieu: Lieu) -> Option<Marque> {
+    let v = passe(host, stack, maintenant, lieu)?;
+    let filiation = filiation_apres(&stack.item().id(host), m, lieu, None);
+    Some(Marque::apres(v, filiation, maintenant, Some(lieu.t)))
 }
 
 /// Moins d'un degré d'écart, du même côté de 0 °C : 13,9 et 14,1 °C ne séparent pas deux piles, même de
@@ -567,7 +597,8 @@ fn passer_les_mains(host: &mut dyn ServerHost, player: PlayerRef, maintenant: i6
                 if !a_reecrire(&id, &m, &v, lieu.t, a_le_reflet(&s), false) {
                     continue;
                 }
-                Marque::apres(v, filiation_apres(&id, &m, lieu, None), maintenant, Some(lieu.t))
+                let Some(n) = revoir(host, &s, &m, maintenant, lieu) else { continue };
+                n
             }
             Some(_) => continue,
         };
@@ -586,19 +617,24 @@ fn lieu_du_joueur(uuid: u128, t: f32) -> Lieu {
 /// Un conteneur se ferme : les aliments que le joueur en a sortis, mains comprises, notent tout de suite
 /// leur nouvelle filiation, à la température qu'il y fait. Attendre la passe de la minute les
 /// comparerait à l'air d'un autre lieu, et manquerait un passage direct d'un conteneur à un autre
-/// (revue de l'alpha.3, constats 1 et 2). Leur âge, leur date et leur température notée ne changent pas.
+/// (revue de l'alpha.3, constats 1 et 2). Leur temps passé au froid compte jusqu'ici : gardés en main,
+/// ils ne vieilliraient sinon qu'à la vitesse du frigo.
 fn noter_les_sorties(host: &mut dyn ServerHost, player: PlayerRef) {
     if !module_actif() || player.is_spectator(host).unwrap_or(false) {
         return;
     }
     let uuid = player.uuid();
+    let Some(maintenant) = etat::calendrier() else { return };
     let Some(t) = temperature_du_joueur(host, uuid) else { return };
+    let lieu = lieu_du_joueur(uuid, t);
     for slot in SAC.chain([MAIN_GAUCHE]) {
         let place = ItemPlace::PlayerSlot { player: uuid, slot };
         let Some(s) = place.stack(host) else { continue };
         let Some(m) = lu(&s).filter(|m| m.filiation.conteneur) else { continue };
-        let filiation = filiation_apres(&s.item().id(host), &m, Lieu::inventaire(t), None);
-        if let Some(n) = marque(&s, &Marque { filiation, ..m }) {
+        let Some(sorti) = revoir(host, &s, &m, maintenant, lieu) else { continue };
+        let ouverte = sorti.filiation.branche != m.filiation.branche;
+        let sortie = m.t.filter(|_| ouverte).map(|t| (m.filiation.branche, t));
+        if let Some(n) = marque(&s, &Marque { sortie, ..sorti }) {
             crate::jeu::eau::remplacer(host, &place, n);
         }
     }
@@ -650,7 +686,7 @@ pub fn connexion(host: &mut dyn ServerHost, player: PlayerRef) {
     let depart = depart_du_sac(lus.iter().filter(|l| !l.3).map(|l| l.2));
     for (place, s, m, _) in lus {
         let rattrape = if actif { rattraper(&s.item().id(host), m, depart) } else { m };
-        let nouvelle = Marque { vu: maintenant, ..rattrape };
+        let nouvelle = Marque { vu: maintenant, sortie: None, ..rattrape };
         if nouvelle != m
             && let Some(n) = marque(&s, &nouvelle)
         {
@@ -678,11 +714,7 @@ pub fn deconnexion(host: &mut dyn ServerHost, joueur: u128) {
         let Some(s) = place.stack(host) else { continue };
         let Some(m) = lu(&s) else { continue };
         let lieu = lieu_du_joueur(joueur, t);
-        let Some(v) = passe(host, &s, maintenant, lieu) else { continue };
-        // La température notée va changer : la filiation se règle avant, sinon une sortie de frigo
-        // serait oubliée (revue de l'alpha.3, constat 3).
-        let filiation = filiation_apres(&s.item().id(host), &m, lieu, None);
-        let nouvelle = Marque::apres(v, filiation, maintenant, Some(t));
+        let Some(nouvelle) = revoir(host, &s, &m, maintenant, lieu) else { continue };
         if nouvelle != m
             && let Some(n) = marque(&s, &nouvelle)
         {
@@ -1138,7 +1170,7 @@ mod tests {
     }
 
     fn pile(lot_tic: i64, age: f32, vu: i64) -> Marque {
-        Marque { age, vu, t: Some(20.0), gel: 0.0, degel: 0.0, filiation: Filiation::du_jour(lot_tic) }
+        Marque { age, vu, t: Some(20.0), gel: 0.0, degel: 0.0, filiation: Filiation::du_jour(lot_tic), sortie: None }
     }
 
     #[test]
@@ -1212,6 +1244,7 @@ mod tests {
             gel: 0.0,
             degel: 0.0,
             filiation: Filiation { lot: 7, branche: 2, conteneur: true },
+            sortie: Some((1, 4.0)),
         };
         assert_eq!(marque_lue(&donnees_de(&m)), Some(m));
         // Une marque d'avant : le lot est le jour de naissance (jour de `vu` moins l'âge), sans
@@ -1256,6 +1289,24 @@ mod tests {
         let sorti = Marque { filiation: filiation_apres("minecraft:beef", &au_frigo, Lieu::inventaire(20.0), None), ..au_frigo };
         assert!(sorti.filiation.branche != au_frigo.filiation.branche && !sorti.filiation.conteneur);
         assert_ne!(filiation_apres("minecraft:beef", &sorti, Lieu::conteneur(12.0), Some(20.0)), coffre(12.0));
+    }
+
+    #[test]
+    fn un_reste_repose_au_frigo_dans_la_minute_retrouve_sa_pile() {
+        let au_frigo = Filiation { lot: 0, branche: 3, conteneur: true };
+        let sorti = Marque {
+            t: Some(20.0),
+            vu: 1_000,
+            filiation: au_frigo.apres_passage(false, Some(conservation::Regime::Tempere)),
+            sortie: Some((3, 4.0)),
+            ..pile(0, 0.2, 0)
+        };
+        let retour = |t, quand| retour_au_meme_lieu("minecraft:beef", &sorti, Lieu::conteneur(t), quand);
+        assert_eq!(retour(5.0, 1_060), Some(au_frigo));
+        assert_eq!(retour(12.0, 1_060), None, "à la cave : un autre lieu");
+        assert_eq!(retour(5.0, 1_000 + PERIODE + 1), None, "trop tard : il a vraiment quitté le froid");
+        assert_eq!(retour(5.0, 900), None, "horloge reculée");
+        assert_eq!(retour_au_meme_lieu("minecraft:beef", &sorti, Lieu::inventaire(5.0), 1_060), None);
     }
 
     #[test]
@@ -1464,7 +1515,7 @@ mod tests {
     fn les_heures_de_gel_partiel_declenchent_la_reecriture() {
         // Une heure dans un coffre à −5 °C vieillit l'aliment de moins de 0,01 jour (ECART_REECRITURE),
         // mais accumule 1 h de gel : la marque doit être réécrite pour ne pas la perdre (FROID-m2).
-        let avant = Marque { age: 0.0, vu: 0, t: Some(-5.0), gel: 0.0, degel: 0.0, filiation: Filiation::du_jour(0) };
+        let avant = Marque { age: 0.0, vu: 0, t: Some(-5.0), gel: 0.0, degel: 0.0, filiation: Filiation::du_jour(0), sortie: None };
         let apres = Vieilli { age: 0.008, gel: 1.0, degel: 0.0 };
         assert!(a_reecrire("minecraft:beef", &avant, &apres, -5.0, false, true));
         // Une fois congelé (gel plafonné à 6 h), pas de réécriture inutile au même régime.
@@ -1476,7 +1527,7 @@ mod tests {
     #[test]
     fn rattraper_ne_deborde_pas_sur_dates_extremes() {
         // Une marque hostile `vu = i64::MIN` ne doit pas paniquer en debug sur `fin - m.vu` (FROID-m5).
-        let hostile = Marque { age: 0.0, vu: i64::MIN, t: Some(20.0), gel: 0.0, degel: 0.0, filiation: Filiation::du_jour(0) };
+        let hostile = Marque { age: 0.0, vu: i64::MIN, t: Some(20.0), gel: 0.0, degel: 0.0, filiation: Filiation::du_jour(0), sortie: None };
         let r = rattraper("minecraft:beef", hostile, Some((1000, Some(20.0))));
         assert_eq!(r.vu, 1000);
         assert!(r.age.is_finite());
