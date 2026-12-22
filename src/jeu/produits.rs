@@ -10,6 +10,7 @@ use crate::domaine::elevage;
 use crate::domaine::meteo::Hasard;
 use crate::domaine::saisons::Saison;
 use crate::jeu::etat::{self, BETE};
+use crate::jeu::lecture::OVERWORLD;
 use crate::jeu::serveur::{date_du_jour, ecrire, lire};
 use crate::jeu::{eau, reserves, thermique};
 
@@ -30,13 +31,15 @@ fn est_un_oeuf(objet: &str) -> bool {
 
 /// La saison qui compte pour cette bête : seulement dans le monde du dessus, saisons allumées.
 pub fn saison_ici(host: &dyn ServerHost, ent: EntityRef) -> Option<Saison> {
-    let dessus = ent.level(host).is_some_and(|l| l.dimension().id(host).as_deref() == Some("minecraft:overworld"));
+    let dessus = ent.level(host).is_some_and(|l| l.dimension().id(host).as_deref() == Some(OVERWORLD));
     (dessus && etat::reglages().modules.saisons).then(|| date_du_jour().0.saison)
 }
 
-/// Un mouton déjà tondu, dont la laine n'a pas repoussé.
-pub fn est_tondu(host: &mut dyn ServerHost, ent: EntityRef, kind: &str) -> bool {
+/// Un mouton sans sa laine, l'hiver : le seul moment où elle lui manque. Le reste du temps, ses
+/// données ne sont pas lues.
+pub fn tondu_l_hiver(host: &mut dyn ServerHost, ent: EntityRef, kind: &str) -> bool {
     kind == MOUTON
+        && saison_ici(host, ent) == Some(Saison::Hiver)
         && ent
             .nbt(host)
             .is_some_and(|n| matches!(n.get(&"Sheared".into()), Some(mod_api::Tag::Byte(b)) if *b != 0))
@@ -223,7 +226,7 @@ fn pondeuse(host: &dyn ServerHost, oeuf: EntityRef, pos: [f64; 3]) -> Option<Ent
 fn etable_eclairee(host: &dyn ServerHost, ent: EntityRef) -> bool {
     let (Some(level), Some(p)) = (ent.level(host), ent.block_position(host)) else { return false };
     level.brightness(host, LightLayer::Block, p).unwrap_or(0) >= ECLAIRAGE
-        && (thermique::piece_suivie("minecraft:overworld", p).is_some() || reserves::dans_une_etable(level, p))
+        && (thermique::piece_suivie(OVERWORLD, p).is_some() || reserves::dans_une_etable(level, p))
 }
 
 /// Un tirage de 0 à 1 propre à cette bête et à ce tic.

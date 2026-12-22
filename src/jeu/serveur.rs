@@ -1939,7 +1939,7 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
         ciel,
         nourrie,
         abritee: etable.is_some(),
-        tondu: overworld && r.modules.saisons && crate::jeu::produits::est_tondu(host, ent, kind),
+        tondu: crate::jeu::produits::tondu_l_hiver(host, ent, kind),
         litiere,
     };
     let air = if r.modules.air { jeu_thermique::air_suivi(dimension, [p[0], p[1] + 1, p[2]]) } else { None };
@@ -2047,7 +2047,7 @@ pub fn bete_cliquee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind:
                 eau::message("bete_stressee", vec![Text::literal(format!("{:.0}", b.stress)), causes_en_mots(b.causes)])
             };
             // Un mouton tondu l'hiver dit la plage qui compte pour lui.
-            let tondu = crate::jeu::produits::saison_ici(host, ent).is_some() && crate::jeu::produits::est_tondu(host, ent, kind);
+            let tondu = crate::jeu::produits::tondu_l_hiver(host, ent, kind);
             let confort_bas = elevage::confort_bas(&espece, date_du_jour().0.saison, tondu);
             let plage = if espece.cave {
                 eau::message("bete_des_caves", vec![])
