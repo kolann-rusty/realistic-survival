@@ -53,7 +53,7 @@ pub fn palette(c: char) -> Option<(u32, f32)> {
         'U' => (0x5C3D1E, 0.95),
         't' => (0x14100C, 1.0),
         'T' => (0x9C6B3C, 1.0),
-        'v' => (0x4A4038, 1.0),
+        'v' => (0x8C7A68, 1.0),
         _ => return None,
     })
 }
@@ -80,8 +80,8 @@ pub const BULLE_GOUDRON: Glyphe = &[
     ".TttTtTT.", "..T...T..",
 ];
 pub const BULLE_VIDE: Glyphe = &[
-    "..v.v.v..", ".........", "v.......v", ".........", "v.......v", ".........", "v.......v",
-    ".........", "..v.v.v..",
+    "..vvvvv..", ".vkkkkkv.", "vkkkkkkkv", "vkkkvkkkv", "vkkvkvkkv", "vkkkvkkkv", "vkkkkkkkv",
+    ".vkkkkkv.", "..vvvvv..",
 ];
 
 pub const GERME: Glyphe = &[
