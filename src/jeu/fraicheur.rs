@@ -428,10 +428,12 @@ fn mettre_a_jour(
 
 /// La filiation d'une pile marquée après une passe en `lieu` : un changement entre l'inventaire et un
 /// conteneur ouvre une branche si le régime de conservation de l'aliment n'est plus le même.
-/// Une marque sans température (posée au ramassage, tenue en main) vient du joueur : elle se compare à
-/// `t_joueur`, la température du joueur qui ouvre le conteneur (revue Opus du 21/12/2026, constat 3).
+/// Un aliment qui vient du joueur se compare à `t_joueur`, la température qu'a maintenant le joueur qui
+/// ouvre le conteneur : celle de sa marque peut manquer (ramassé, tenu en main), ou dater d'avant qu'il
+/// ne rentre chez lui (revue de l'alpha.3, constat 2). Un aliment sorti d'un conteneur se compare à la
+/// température notée là-bas.
 fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> Filiation {
-    let avant = m.t.or(if m.filiation.conteneur { None } else { t_joueur });
+    let avant = if m.filiation.conteneur { m.t } else { t_joueur.or(m.t) };
     let change = lieu.conteneur != m.filiation.conteneur && avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t));
     m.filiation.apres_passage(lieu.conteneur, change)
 }
@@ -570,6 +572,27 @@ fn passer_les_mains(host: &mut dyn ServerHost, player: PlayerRef, maintenant: i6
 /// (que la chaleur du corps a déjà cherché) qui décongèle deux fois plus vite.
 fn lieu_du_joueur(uuid: u128, t: f32) -> Lieu {
     Lieu { feu: etat::memoire(uuid).feu_proche, ..Lieu::inventaire(t) }
+}
+
+/// Un conteneur se ferme : les aliments que le joueur en a sortis, mains comprises, notent tout de suite
+/// leur nouvelle filiation, à la température qu'il y fait. Attendre la passe de la minute les
+/// comparerait à l'air d'un autre lieu, et manquerait un passage direct d'un conteneur à un autre
+/// (revue de l'alpha.3, constats 1 et 2). Leur âge, leur date et leur température notée ne changent pas.
+fn noter_les_sorties(host: &mut dyn ServerHost, player: PlayerRef) {
+    if !module_actif() || player.is_spectator(host).unwrap_or(false) {
+        return;
+    }
+    let uuid = player.uuid();
+    let Some(t) = temperature_du_joueur(host, uuid) else { return };
+    for slot in SAC.chain([MAIN_GAUCHE]) {
+        let place = ItemPlace::PlayerSlot { player: uuid, slot };
+        let Some(s) = place.stack(host) else { continue };
+        let Some(m) = lu(&s).filter(|m| m.filiation.conteneur) else { continue };
+        let filiation = filiation_apres(&s.item().id(host), &m, Lieu::inventaire(t), None);
+        if let Some(n) = marque(&s, &Marque { filiation, ..m }) {
+            crate::jeu::eau::remplacer(host, &place, n);
+        }
+    }
 }
 
 /// Une fois par minute pour chaque joueur : son sac et sa barre, sans les mains.
@@ -857,6 +880,7 @@ pub fn conteneur_ferme(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 
     if le_sien && !serveur::en_arrivee(uuid) {
         ecrire_la_temperature(host, uuid, None);
     }
+    noter_les_sorties(host, player);
     conteneur(host, player, pos);
 }
 
@@ -1175,6 +1199,15 @@ mod tests {
         let sans_t = Marque { t: None, ..m };
         assert_eq!(filiation_apres("minecraft:beef", &sans_t, Lieu::conteneur(4.0), Some(20.0)).branche, 1);
         assert_eq!(filiation_apres("minecraft:beef", &sans_t, Lieu::conteneur(21.0), Some(20.0)).branche, 0);
+        // Notée dehors à 5 °C, rangée au chaud à peine rentré : l'air de la pièce compte, pas celui de dehors.
+        let de_dehors = Marque { t: Some(5.0), ..m };
+        assert_eq!(filiation_apres("minecraft:beef", &de_dehors, Lieu::conteneur(20.0), Some(20.0)).branche, 0);
+        assert_eq!(filiation_apres("minecraft:beef", &de_dehors, Lieu::conteneur(4.0), Some(20.0)).branche, 1);
+        // Du frigo à la cave en passant par le sac : deux changements, le passage au sac étant noté.
+        let au_frigo = Marque { t: Some(4.0), filiation: coffre(4.0), ..m };
+        let sorti = Marque { filiation: filiation_apres("minecraft:beef", &au_frigo, Lieu::inventaire(20.0), None), ..au_frigo };
+        assert_eq!((sorti.filiation.branche, sorti.filiation.conteneur), (2, false));
+        assert_eq!(filiation_apres("minecraft:beef", &sorti, Lieu::conteneur(12.0), Some(20.0)).branche, 3);
     }
 
     #[test]
