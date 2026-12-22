@@ -741,16 +741,26 @@ fn marque_au_ramassage(
         None => m.filiation.apres_passage(false, None),
     };
     let propre = Marque { filiation, ..m };
+    // Les âges d'à présent, pas ceux notés : une pile tenue en main n'est pas réécrite.
+    let age = |m: &Marque| age_a_present(id, m, maintenant, t_joueur);
+    let le_sien = age(&propre);
     if gele(propre.gel) || maintenant.saturating_sub(m.vu) > 2 * PERIODE {
         return propre;
     }
     piles
         .iter()
         .find(|p| {
-            !gele(p.gel) && p.filiation == propre.filiation && p.age >= propre.age && se_reunissent(id, p.age, propre.age)
+            !gele(p.gel) && p.filiation == propre.filiation && age(p) >= le_sien && se_reunissent(id, age(p), le_sien)
         })
         .copied()
         .unwrap_or(propre)
+}
+
+/// L'âge qu'a maintenant dans le sac un aliment de cette marque ; sans température connue, l'âge noté.
+fn age_a_present(id: &str, m: &Marque, maintenant: i64, t_joueur: Option<f32>) -> f32 {
+    let Some(t) = t_joueur else { return m.age };
+    let lieu = Lieu::inventaire(temperature_du_passage(m.t, t));
+    vieillir(id, m.etat(), maintenant.saturating_sub(m.vu), lieu).map_or(m.age, |v| v.age)
 }
 
 /// Le sac d'un joueur : (aliment, marque) de ses 36 emplacements, lu une fois par tic et par joueur
@@ -798,8 +808,13 @@ pub fn ramasse(host: &mut dyn ServerHost, joueur: u128, item: ItemEntityRef) {
         return;
     }
     let ici = lu(&s);
-    let t_joueur = if ici.is_some_and(|m| m.filiation.conteneur) { temperature_du_joueur(host, joueur) } else { None };
     let piles = piles_du_sac(host, joueur, &id);
+    // Lue seulement si elle sert : ce hook tourne à chaque tic de contact.
+    let t_joueur = if ici.is_some_and(|m| m.filiation.conteneur || !piles.is_empty()) {
+        temperature_du_joueur(host, joueur)
+    } else {
+        None
+    };
     let voulue = marque_au_ramassage(&id, ici, &piles, maintenant, t_joueur);
     if ici == Some(voulue) && !sans_lot(&s) {
         return;
@@ -1151,6 +1166,10 @@ mod tests {
         // Même filiation, mais une pile bien plus vieille ou avariée : il garde sa marque.
         let vieille = Marque { age: 2.5, ..du_jour };
         assert_eq!(marque(Some(sien), &[vieille]), sien);
+        // Notée bonne (2,97) il y a 1 100 tics, avariée depuis (3,02) : elle ne gâte pas celui-ci (2,5).
+        let perimee = Marque { age: 2.97, vu: maintenant - 1_100, ..du_jour };
+        let bon = Marque { age: 2.5, vu: maintenant, ..du_jour };
+        assert_eq!(marque(Some(bon), &[perimee]), bon);
         let avariee = Marque { age: 20.0, ..du_jour };
         assert_eq!(marque(None, &[avariee]), Marque::fraiche(maintenant));
     }
