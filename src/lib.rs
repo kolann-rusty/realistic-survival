@@ -444,7 +444,6 @@ impl Hooks for RealisticSurvival {
         jeu::thermique::oublier_le_monde();
         foyer::oublier_le_monde();
         air::oublier_le_monde();
-        produits::oublier_le_monde();
         reserves::oublier_le_monde();
         fraicheur::oublier_le_monde();
         jeu::vent::oublier_le_monde();
@@ -633,10 +632,6 @@ impl Hooks for RealisticSurvival {
 
     fn player_shear_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerShearEntityEvent<'_>) -> Flow {
         if produits::tonte_permise(host, event.player, event.entity_id) { Flow::Continue } else { Flow::Cancel }
-    }
-
-    fn entity_drop_item(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityDropItemEvent<'_>) {
-        produits::oeuf_pondu(host, event.entity, event.item);
     }
 
     fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> Flow {

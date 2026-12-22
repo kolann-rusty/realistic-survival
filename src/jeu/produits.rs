@@ -1,8 +1,6 @@
 //! Ce que donnent les bêtes, selon la saison et leur stress (§10 B) : lait, œufs, laine. Les règles
 //! sont dans `domaine::elevage` ; ici, les accroches du jeu.
 
-use std::sync::Mutex;
-
 use mod_api::{EntityRef, Holder, ItemStack, LightLayer, LootDrops, PlayerRef, ServerHost, Text};
 
 use crate::domaine::elevage;
@@ -149,57 +147,34 @@ pub fn laine_tondue(host: &mut dyn ServerHost, contexte: &LootDrops<'_>, chute: 
 
 // ---------------------------------------------------------------- œufs
 
-/// Un œuf que la poule ne pondra pas : le jeu l'annonce (`entity_drop_item`), puis le pose
-/// (`entity_join_level`), où il est retenu.
-#[derive(Clone, Copy)]
-struct Retenu {
-    quand: i64,
-    ou: [f64; 3],
-}
-
-static RETENU: Mutex<Option<Retenu>> = Mutex::new(None);
-
-/// Une poule va pondre : l'œuf est gardé, retenu ou doublé selon la saison, la lumière et le stress.
-pub fn oeuf_pondu(host: &mut dyn ServerHost, id: u32, objet: &str) {
-    if !est_un_oeuf(objet) || !etat::reglages().modules.elevage {
-        return;
-    }
-    let Some(ent) = host.entity(id) else { return };
-    if ent.kind(host).is_none_or(|k| k.id(host) != POULE) {
-        return;
-    }
-    let Some(ou) = ent.position(host) else { return };
-    let saison = saison_ici(host, ent).map_or(1.0, |s| elevage::ponte(s, etable_eclairee(host, ent)));
-    match elevage::recolte(1, saison * part_du_stress(host, id), tirage(id)) {
-        0 => *etat::verrou(&RETENU) = Some(Retenu { quand: etat::game_time(), ou }),
-        1 => {}
-        // Le second œuf est posé dans le monde, pas pondu : il ne repasse pas par ici.
-        _ => {
-            if let (Some(level), Some(s)) = (ent.level(host), reserves::objet(host, objet, 1)) {
-                let _ = level.spawn_item(host, ou[0], ou[1], ou[2], s, 10);
-            }
-        }
-    }
-}
-
-/// L'objet qui apparaît est-il l'œuf retenu à l'instant ?
+/// Un objet apparaît : est-ce un œuf qui vient d'être pondu ? Le jeu n'annonce pas la ponte
+/// (`entity_drop_item` ne la dit pas, vu en jeu le 22/12/2026), mais il pose l'œuf exactement où est
+/// la poule ; un œuf jeté ou craché par un distributeur part d'ailleurs. Selon la saison, la lumière
+/// et le stress, l'œuf est gardé, doublé, ou retenu (vrai).
 pub fn oeuf_retenu(host: &mut dyn ServerHost, id: u32, pos: [f64; 3]) -> bool {
-    let Some(r) = *etat::verrou(&RETENU) else { return false };
-    if r.quand != etat::game_time() {
-        *etat::verrou(&RETENU) = None;
+    if !etat::reglages().modules.elevage {
         return false;
     }
-    if (0..3).any(|i| (r.ou[i] - pos[i]).abs() > 1.0) {
-        return false;
+    let Some(ent) = host.entity(id) else { return false };
+    let objet = mod_api::ItemEntityRef::new(ent);
+    let Some(mut pile) = objet.stack(host).filter(|s| est_un_oeuf(&s.item().id(host))) else { return false };
+    let Some(poule) = pondeuse(host, ent, pos) else { return false };
+    let saison = saison_ici(host, poule).map_or(1.0, |s| elevage::ponte(s, etable_eclairee(host, poule)));
+    let n = elevage::recolte(pile.count(), saison * part_du_stress(host, poule.id()), tirage(poule.id()));
+    if n > pile.count() && pile.set_count(n).is_ok() {
+        let _ = objet.set_stack(host, pile);
     }
-    let oeuf = host
-        .entity(id)
-        .and_then(|e| mod_api::ItemEntityRef::new(e).stack(host))
-        .is_some_and(|s| est_un_oeuf(&s.item().id(host)));
-    if oeuf {
-        *etat::verrou(&RETENU) = None;
-    }
-    oeuf
+    n == 0
+}
+
+/// La poule adulte dont la position est exactement `pos`.
+fn pondeuse(host: &dyn ServerHost, oeuf: EntityRef, pos: [f64; 3]) -> Option<EntityRef> {
+    let level = oeuf.level(host)?;
+    level.entities_in(host, pos.map(|c| c - 0.1), pos.map(|c| c + 0.1))?.into_iter().find(|e| {
+        e.kind(host).is_some_and(|k| k.id(host) == POULE)
+            && !mod_api::LivingRef::new(*e).baby(host).unwrap_or(true)
+            && e.position(host).is_some_and(|q| (0..3).all(|i| (q[i] - pos[i]).abs() < 0.01))
+    })
 }
 
 /// La poule est dans une étable (pièce suivie, litière ou râtelier proches) et il y fait clair.
@@ -212,9 +187,4 @@ fn etable_eclairee(host: &dyn ServerHost, ent: EntityRef) -> bool {
 /// Un tirage de 0 à 1 propre à cette bête et à ce tic.
 fn tirage(id: u32) -> f32 {
     Hasard::new(etat::game_time() as u64 ^ ((id as u64) << 20)).fraction()
-}
-
-/// Le monde se ferme.
-pub fn oublier_le_monde() {
-    *etat::verrou(&RETENU) = None;
 }
