@@ -87,6 +87,10 @@ static SOUFFLE_DANS: AtomicU32 = AtomicU32::new(0);
 /// Fait entendre au seul joueur sa respiration quand l'air manque (`domaine::air::souffle`). Sous
 /// l'eau, en créatif, en spectateur ou mort, rien.
 fn respirer(host: &mut dyn ClientHost, v: &VueClient, position: [f64; 3]) {
+    // Jeu en pause (solo) : le souffle se tait et reprend où il en était.
+    if host.is_paused() {
+        return;
+    }
     let Some(joueur) = host.local_player() else { return };
     let entite = joueur.entity();
     let muet = joueur.is_creative(host).unwrap_or(false)
