@@ -882,5 +882,5 @@
   "message.realistic_survival.filtre_use_1": "Le filtre est trop usé pour toute cette eau : il ne lui reste qu'une eau.",
   "message.realistic_survival.sechoir_seche_1": "%s morceau, sec à %s %% : encore %s de beau temps.",
   "message.realistic_survival.filtre_use_0": "Le filtre est trop usé pour toute cette eau : il ne lui reste plus d'usage.",
-  "infobulle.realistic_survival.fraicheur_a_part": "Gardé à part : ne rejoint plus les piles restées ailleurs."
+  "infobulle.realistic_survival.fraicheur_a_part": "A changé de lieu de conservation : ne s'empile qu'avec les piles de même parcours."
 }

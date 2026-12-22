@@ -882,5 +882,5 @@
   "message.realistic_survival.filtre_use_1": "The filter is too worn for that much water: only 1 use left.",
   "message.realistic_survival.sechoir_seche_1": "%s piece, %s%% dry: %s more of dry weather.",
   "message.realistic_survival.filtre_use_0": "The filter is too worn for that much water: 0 uses left.",
-  "infobulle.realistic_survival.fraicheur_a_part": "Kept apart: no longer stacks with piles left elsewhere."
+  "infobulle.realistic_survival.fraicheur_a_part": "Stored elsewhere since: only stacks with piles kept the same way."
 }

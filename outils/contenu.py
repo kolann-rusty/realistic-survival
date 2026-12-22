@@ -1220,7 +1220,7 @@ INFOBULLES_E = {
     "fraicheur_jours": ("Fraîcheur : encore %s jours dans une pièce tempérée.", "Freshness: %s more days at room temperature."),
     "fraicheur_jour": ("Fraîcheur : encore %s jour dans une pièce tempérée.", "Freshness: %s more day at room temperature."),
     "fraicheur_moins_d_un_jour": ("Fraîcheur : moins d'un jour.", "Freshness: less than a day."),
-    "fraicheur_a_part": ("Gardé à part : ne rejoint plus les piles restées ailleurs.", "Kept apart: no longer stacks with piles left elsewhere."),
+    "fraicheur_a_part": ("A changé de lieu de conservation : ne s'empile qu'avec les piles de même parcours.", "Stored elsewhere since: only stacks with piles kept the same way."),
     "fraicheur_avarie": ("Avarié : nourrit à moitié, peut rendre malade.", "Spoiled: feeds only half, may make you sick."),
     "fraicheur_compost": ("Gâté : ne sert plus qu'au compost.", "Spoiled: only good for compost now."),
     "fraicheur_congele": ("Congelé : ne s'abîme plus tant qu'il reste sous 0 °C. Dégelez-le avant de le manger.",
