@@ -889,5 +889,6 @@
   "message.realistic_survival.lait_attente": "No milk yet: ready in about %s in-game h.",
   "message.realistic_survival.laine_stress": "Too stressed for its wool to be worth shearing: %s.",
   "message.realistic_survival.tonte_hiver": "Sheared in winter, this sheep suffers from cold below %s °C.",
-  "message.realistic_survival.stress_en_baisse": "stress easing, leave it in peace"
+  "message.realistic_survival.stress_en_baisse": "stress easing, leave it in peace",
+  "message.realistic_survival.lait_attente_jours": "No milk yet: ready in about %s days."
 }

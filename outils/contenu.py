@@ -1196,6 +1196,7 @@ MESSAGES_E = {
     "cause_air": ("air vicié", "stale air"),
     "lait_stress": ("Trop stressée pour donner du lait : %s.", "Too stressed to give milk: %s."),
     "lait_attente": ("Pas encore de lait : à traire dans %s h de jeu environ.", "No milk yet: ready in about %s in-game h."),
+    "lait_attente_jours": ("Pas encore de lait : à traire dans %s jours environ.", "No milk yet: ready in about %s days."),
     "laine_stress": ("Trop stressé pour que sa laine vaille la tonte : %s.", "Too stressed for its wool to be worth shearing: %s."),
     "stress_en_baisse": ("stress en baisse, à laisser au calme", "stress easing, leave it in peace"),
     "tonte_hiver": ("Tondu en plein hiver, ce mouton craint le froid sous %s °C.", "Sheared in winter, this sheep suffers from cold below %s °C."),

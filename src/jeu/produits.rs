@@ -78,9 +78,13 @@ pub fn traite_refusee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kin
     match elevage::attente_traite(ecoules, production) {
         Some(0) => return false,
         Some(reste) => {
-            // Mille tics font une heure de jeu.
-            let heures = (reste + 999) / 1000;
-            eau::dire(host, player, "lait_attente", vec![Text::literal(heures.to_string())]);
+            // Mille tics font une heure de jeu ; au-delà d'un jour, l'attente se dit en jours.
+            let (cle, n) = if reste > 24_000 {
+                ("lait_attente_jours", (reste + 23_999) / 24_000)
+            } else {
+                ("lait_attente", (reste + 999) / 1000)
+            };
+            eau::dire(host, player, cle, vec![Text::literal(n.to_string())]);
         }
         None => eau::dire(host, player, "lait_stress", vec![raison(b.causes)]),
     }

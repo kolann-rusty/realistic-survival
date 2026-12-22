@@ -889,5 +889,6 @@
   "message.realistic_survival.lait_attente": "Pas encore de lait : à traire dans %s h de jeu environ.",
   "message.realistic_survival.laine_stress": "Trop stressé pour que sa laine vaille la tonte : %s.",
   "message.realistic_survival.tonte_hiver": "Tondu en plein hiver, ce mouton craint le froid sous %s °C.",
-  "message.realistic_survival.stress_en_baisse": "stress en baisse, à laisser au calme"
+  "message.realistic_survival.stress_en_baisse": "stress en baisse, à laisser au calme",
+  "message.realistic_survival.lait_attente_jours": "Pas encore de lait : à traire dans %s jours environ."
 }
