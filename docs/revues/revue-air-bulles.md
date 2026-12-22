@@ -33,3 +33,23 @@ Trois relecteurs indépendants, en lecture seule, sur `lot-peremption..lot-air` 
 - En jeu (nightly c666da0, hors écran, son à 0) : bulles vues à 75, 54 et 35 % ; vertiges, mauvaise nuit, rangée
   sous 20 % et sons non essayés en jeu.
 - Contrôle croisé d'Antigravity (Q143) à demander avant publication.
+
+# Seconde relecture, avant installation, 22/12/2026
+
+Deux relecteurs indépendants, en lecture seule : le lot « air » (`f969a52..6ac6031`) et les corrections des périssables
+de l'alpha.3 (`f5d719e..f969a52`). Aucun constat bloquant.
+
+| Constat | Commit |
+|---|---|
+| A1. Une petite chambre close avec une torche (75 % au matin) devenait une mauvaise nuit : seuil à 70 % | `f3f080f` |
+| A2. « Aérez » impossible en profondeur | `9c09779` |
+| A3. Sous 20 %, la rangée cachait le souffle qui reste et ne tremblait plus | `1a5819e` |
+| A4. Souffle relancé à chaque passage du seuil de 80 % | `26101ac` |
+| A5. Le son restait derrière le joueur | `0f458e5` |
+| A6. Bulles de l'ancien lieu au retour dans le monde (départ normal ; pas après un arrêt brutal) | `2d0a67e` |
+| P1. Un aliment tenu au froid puis rangé au gel gelait d'un coup, pomme de terre perdue | `3e5de2f` |
+| P2. L'hiver, chaque aller-retour au coffre froid séparait les piles | `a17a95a` |
+| P3. Un four ouvert en cours de cuisson s'arrêtait (reproduit en jeu : sortie marquée, cuisson bloquée) | `eaac1ed` |
+
+Laissés : deux vieilles piles sans `lot`, de part et d'autre d'un changement de jour, restent à part (P4) ; des piles
+rangées avant et après la mise à jour de l'alpha.3 ne se rejoignent pas (P5). Aucune perte de vivres.
