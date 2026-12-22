@@ -24,7 +24,7 @@
 //! passe du sac à un conteneur d'un autre régime (un frigo), ou l'inverse, ouvre une branche et ne
 //! rejoint plus ses sœurs ; un coffre à la température du sac ne sépare rien. Au
 //! ramassage, l'aliment prend la marque de la pile du sac de même filiation et s'y empile aussitôt.
-//! La passe de la minute ne réécrit pas les deux mains : leur pile ne se réunit qu'une fois rangée dans le sac.
+//! La passe de la minute ne réécrit que rarement les deux mains (`tenu_a_reecrire`) : leur pile ne se réunit qu'une fois rangée dans le sac.
 //!
 //! À la connexion, la date de chaque aliment du joueur repart de maintenant : un inventaire hors
 //! ligne ne vieillit pas (S5). Module coupé, les dates avancent sans que rien vieillisse (F8).
@@ -563,10 +563,20 @@ fn de_meme_sorte(host: &mut dyn ServerHost, places: &[ItemPlace], ecrits: &[usiz
     (0..places.len()).filter(|&i| id(i).is_some_and(|s| sortes.contains(&s))).collect()
 }
 
+/// Écart d'âge, en jours, au-delà duquel un aliment tenu est réécrit : cinq minutes environ.
+const ECART_EN_MAIN: f32 = 0.25;
+
+/// L'aliment tenu, non congelé, est-il à réécrire ? Quand le régime d'ici n'est plus celui noté, ou de
+/// loin en loin : sinon des jours passés au chaud compteraient au froid du frigo d'où il sort, ou de
+/// celui où on le range (contre-revue des corrections de l'alpha.3).
+fn tenu_a_reecrire(id: &str, m: &Marque, age: f32, t: f32) -> bool {
+    !meme_regime(id, false, m.t, t) || (age - m.age).abs() >= ECART_EN_MAIN
+}
+
 /// Les mains, que la passe de chaque minute ne réécrit pas (l'objet tenu ne doit pas sauter) : un
 /// aliment sans marque y est marqué frais (F6) ; un aliment congelé y est réécrit quand il passe
 /// 0 °C (sorti du froid, il note la température d'ici pour dégeler) et quand il a dégelé, pour qu'il
-/// se mange et perde son reflet. Module coupé (`actif` faux), seul le reflet y est ôté.
+/// se mange et perde son reflet ; un autre, quand `tenu_a_reecrire` le dit. Module coupé (`actif` faux), seul le reflet y est ôté.
 fn passer_les_mains(host: &mut dyn ServerHost, player: PlayerRef, maintenant: i64, lieu: Lieu, actif: bool) {
     let uuid = player.uuid();
     let tenu = player.selected_slot(host).map(|s| s as i32);
@@ -589,7 +599,13 @@ fn passer_les_mains(host: &mut dyn ServerHost, player: PlayerRef, maintenant: i6
                 let Some(n) = revoir(host, &s, &m, maintenant, lieu) else { continue };
                 n
             }
-            Some(_) => continue,
+            Some(m) => {
+                let Some(n) = revoir(host, &s, &m, maintenant, lieu) else { continue };
+                if !tenu_a_reecrire(&id, &m, n.age, lieu.t) {
+                    continue;
+                }
+                n
+            }
         };
         if let Some(n) = marque(&s, &nouvelle) {
             crate::jeu::eau::remplacer(host, &place, n);
@@ -1283,6 +1299,17 @@ mod tests {
         let sorti = Marque { filiation: filiation_apres("minecraft:beef", &au_frigo, Lieu::inventaire(20.0), None), ..au_frigo };
         assert!(sorti.filiation.branche != au_frigo.filiation.branche && !sorti.filiation.conteneur);
         assert_ne!(filiation_apres("minecraft:beef", &sorti, Lieu::conteneur(12.0), Some(20.0)), coffre(12.0));
+    }
+
+    #[test]
+    fn le_froid_ne_dure_pas_en_main() {
+        // Sorti du frigo dans la chambre froide (4 °C), puis tenu au chaud : réécrit dès la passe.
+        let du_frigo = Marque { t: Some(4.0), ..pile(0, 0.2, 0) };
+        assert!(tenu_a_reecrire("minecraft:beef", &du_frigo, 0.21, 20.0));
+        // Au même air : de loin en loin seulement, pour que l'objet ne saute pas.
+        let tenu = pile(0, 0.2, 0);
+        assert!(!tenu_a_reecrire("minecraft:beef", &tenu, 0.3, 21.0));
+        assert!(tenu_a_reecrire("minecraft:beef", &tenu, 0.46, 21.0));
     }
 
     #[test]
