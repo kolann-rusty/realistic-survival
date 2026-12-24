@@ -68,6 +68,8 @@ Available in alpha from the GitHub pre-release: in the Horizon launcher, use *In
 
 Which version? Nightly 2026-12-24 (Minecraft 26.4.1): 0.1.0-alpha.4. Nightly 2026-12-20: 0.1.0-alpha.3 (GitHub release `v0.1.0-alpha.3`). Nightly 2026-12-13: keep 0.1.0-alpha.1 (GitHub release `v0.1.0-alpha.1`). Pin your instance so the launcher does not update the game on its own, and back up your worlds before moving them to a new build: a world opened in 26.4.1 may not open again in 26.3.
 
+The ice caves of Minecraft 26.4 are at -30 °C: wear fur, or do not stay long.
+
 ## License
 
 Code under [GPL-3.0](LICENSE), textures and sounds under [CC BY-SA 4.0](LICENSE-ASSETS): see
@@ -113,5 +115,7 @@ shaders *Galaxie* de Hipped ; le mod marche avec n'importe quel pack de textures
 Compatibilité : Horizon pour Minecraft 26.4.1, **Nightly 2026-12-24 · ee172b7** seulement (pour une version plus ancienne, voir plus bas) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
 
 Quelle version prendre ? Nightly du 24/12 (Minecraft 26.4.1) : 0.1.0-alpha.4. Nightly du 20/12 : 0.1.0-alpha.3 (release GitHub `v0.1.0-alpha.3`). Nightly du 13/12 : gardez la 0.1.0-alpha.1 (release GitHub `v0.1.0-alpha.1`). Épinglez votre instance pour que le lanceur ne change pas la version du jeu tout seul, et sauvegardez vos mondes avant de les passer à une nouvelle build : un monde ouvert en 26.4.1 peut ne plus se rouvrir en 26.3.
+
+Les grottes de glace de Minecraft 26.4 sont à -30 °C : portez de la fourrure, ou n'y restez pas longtemps.
 
 Version `0.1.0-alpha.4` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-24 · ee172b7**) ; le registre des mods d'Horizon (onglet *Mods*) propose encore la 0.1.0-alpha.1, pour la Nightly du 13/12 seulement. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.

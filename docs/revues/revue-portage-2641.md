@@ -53,7 +53,7 @@ froid, sec et sans vêtements : 35,8 à 34,6 °C de corps en un peu plus de 6 mi
 ### Passage à -30 °C (`5578f7f`)
 
 Demandé par l'auteur le 24/12/2026. 666 tests passent. Une relecture indépendante de `b5946f2`, faite avec -30 °C en vue ;
-`5578f7f` n'a pas été relu.
+`5578f7f` a été relu avant publication (voir « Relecture avant publication »).
 
 | Constat | Suite |
 |---|---|
@@ -70,7 +70,23 @@ vie perdus en 24 s ; rassasié, la régénération du jeu compense. Corps mis à
 Ensemble de fourrure, corps mis à 36 °C : stable sur 14 s (frissons), aucun dégât. La descente complète depuis 37 °C est
 calculée (test `une_grotte_de_glace_blesse_sans_fourrure`), pas jouée. Chauffage d'un abri à -30 °C : non essayé.
 
+## Relecture avant publication, 24/12/2026
+
+Une relecture indépendante de `5578f7f` et de tout ce qui sépare l'alpha.3 de l'alpha.4. Aucun constat bloquant ; aucune
+trace personnelle dans les fichiers, les messages et les auteurs des commits.
+
+| Constat (tous mineurs) | Suite |
+|---|---|
+| Les quatre marches de la frontière ne valent que pour une frontière droite ; en biais, une marche peut atteindre 21 °C | Ouvert : seul l'air affiché saute, le corps suit lentement |
+| Huit lectures de biome dès que le ciel est caché, même loin d'une grotte de glace | Laissé, coût non mesuré |
+| -30 °C non annoncé aux joueurs | Corrigé : README |
+| Traite refusée : un client distant peut voir un seau plein que le serveur n'a pas donné | Ouvert, supposé, multijoueur non essayé |
+| Un four déjà bloqué sous l'alpha.3 le reste tant qu'on ne le vide pas à la main ; un vivre déplacé sous l'alpha.3 peut ne pas s'empiler avec un vivre déplacé sous l'alpha.4 | Laissés, sans perte |
+
+En jeu (ee172b7) : la copie d'un monde commencé sous l'alpha.1 en 26.3 s'ouvre après l'avertissement et la sauvegarde
+proposés par le jeu ; position, inventaire, saison et état du corps présents, aucune erreur du mod au journal.
+
 ## Non essayé
 
 Multijoueur, écoute des sons, écran titre, carnet, récolte de lait et d'œufs, effet du givré sur la température du
-corps, partie longue. Contrôle croisé par l'autre orchestrateur : non fait, à faire avant publication.
+corps, partie longue. Contrôle croisé par l'autre orchestrateur : non fait.
