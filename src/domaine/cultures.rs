@@ -213,7 +213,7 @@ pub enum BiomeDesGraines {
 }
 
 /// Le biome `id` (identifiant complet) de moyenne annuelle `moyenne` : froid, pas froid, ou à juger
-/// par ses voisins (rivière). Les grottes ne sont jamais froides : leur herbe n'est pas un pré.
+/// par ses voisins (rivière). Les grottes, même de glace, n'en donnent jamais : leur herbe n'est pas un pré.
 pub fn biome_des_graines(id: &str, moyenne: f32) -> BiomeDesGraines {
     let chemin = id.rsplit(':').next().unwrap_or(id);
     if chemin.contains("cave") || chemin == "deep_dark" {

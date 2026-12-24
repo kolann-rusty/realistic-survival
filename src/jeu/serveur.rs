@@ -2186,6 +2186,7 @@ pub fn environnement_au(m: &Moment, dimension: &str, pos: [i32; 3], lumiere_ciel
     Some(Environnement {
         precipitation_froide: climat::precipitation_de_biome_froid(pluie, c.t_vanilla),
         profil: c.profil,
+        part_glace: climat::part_de_glace([c.biome.as_str()]),
         biome: c.biome,
         t_vanilla: c.t_vanilla,
         humidite: c.humidite,

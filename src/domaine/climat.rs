@@ -138,6 +138,9 @@ pub struct Environnement {
     /// De 0 (surface) à 1 (12 blocs de terrain au-dessus ou plus) : l'air passe peu à peu de celui
     /// du dehors à celui de la cave, sans saut à l'entrée d'une grotte (O7).
     pub profondeur: f32,
+    /// Part de grotte de glace autour du point, de 0 à 1 : l'air passe d'une grotte à l'autre sans
+    /// saut (`part_de_glace`).
+    pub part_glace: f32,
     /// Il pleut (ou neige) sur ce point.
     pub precipitation: bool,
     pub orage: bool,
@@ -172,6 +175,7 @@ impl Environnement {
             ciel_visible: true,
             sous_terre: false,
             profondeur: 0.0,
+            part_glace: part_de_glace([biome]),
             precipitation: false,
             orage: false,
             precipitation_froide: false,
@@ -311,11 +315,11 @@ pub fn ambiante(env: &Environnement, date: &Date, meteo: &MeteoJour, r: &Reglage
     }
     let p = if env.profondeur.is_finite() { env.profondeur.clamp(0.0, 1.0) } else { 0.0 };
     if p >= 1.0 {
-        return temperature_grotte(&env.biome, env.y, r);
+        return temperature_grotte(env.part_glace, env.y, r);
     }
     // La seule borne de l'air de surface.
     let surface = ambiante_surface(env, date, meteo, r).clamp(AIR_SURFACE_MIN, AIR_SURFACE_MAX);
-    surface + (temperature_grotte(&env.biome, env.y, r) - surface) * p
+    surface + (temperature_grotte(env.part_glace, env.y, r) - surface) * p
 }
 
 /// Heure de l'aube des annonces (`aube`) : celle des tableaux du §7.2, au plus froid du jour.
@@ -506,7 +510,7 @@ pub fn temperature_sol(env: &Environnement, r: &Reglages) -> f32 {
         return env.profil.moyenne;
     }
     if env.sous_terre {
-        return temperature_grotte(&env.biome, env.y, r);
+        return temperature_grotte(env.part_glace, env.y, r);
     }
     env.profil.moyenne + ecart_altitude(env.y, r)
 }
@@ -521,14 +525,25 @@ pub fn temperature_cave(y: f64, r: &Reglages) -> f32 {
 /// Le biome des grottes de glace (Minecraft 26.4).
 pub const GROTTE_DE_GLACE: &str = "minecraft:ice_caves";
 
-/// L'air d'une grotte selon son biome : une grotte de glace est à -12 °C à toute profondeur (Kolann,
-/// 24/12/2026 : « ça doit être un biome très dur à vivre »), les autres suivent `temperature_cave`.
-pub fn temperature_grotte(biome: &str, y: f64, r: &Reglages) -> f32 {
-    if biome == GROTTE_DE_GLACE {
-        r.temperature_grotte_glace
-    } else {
-        temperature_cave(y, r)
+/// Part de grotte de glace parmi des biomes lus autour d'un point (0 sans lecture).
+pub fn part_de_glace<'a>(biomes: impl IntoIterator<Item = &'a str>) -> f32 {
+    let (mut glace, mut n) = (0.0, 0.0);
+    for b in biomes {
+        n += 1.0;
+        if b == GROTTE_DE_GLACE {
+            glace += 1.0;
+        }
     }
+    if n > 0.0 { glace / n } else { 0.0 }
+}
+
+/// L'air d'une grotte : une grotte de glace est à -12 °C à toute profondeur (Kolann, 24/12/2026 :
+/// « ça doit être un biome très dur à vivre »), les autres suivent `temperature_cave`. Entre les
+/// deux, en proportion de `part_glace`.
+pub fn temperature_grotte(part_glace: f32, y: f64, r: &Reglages) -> f32 {
+    let p = if part_glace.is_finite() { part_glace.clamp(0.0, 1.0) } else { 0.0 };
+    let cave = temperature_cave(y, r);
+    cave + (r.temperature_grotte_glace - cave) * p
 }
 
 /// Une source de chaleur ou de froid vue depuis le joueur.
@@ -1402,9 +1417,14 @@ mod tests {
         e.profondeur = 0.5;
         assert!((ambiante(&e, &d, &meteo, &r()) - (dehors - 12.0) / 2.0).abs() < 1e-3);
         // Les autres grottes ne changent pas ; le réglage est suivi.
-        assert_eq!(temperature_grotte("minecraft:sulfur_caves", 20.0, &r()), 12.0);
+        assert_eq!(part_de_glace(["minecraft:sulfur_caves"]), 0.0);
+        assert_eq!(temperature_grotte(0.0, 20.0, &r()), 12.0);
+        // À la frontière, pas de saut ; une part illisible vaut une grotte ordinaire.
+        assert_eq!(part_de_glace([GROTTE_DE_GLACE, "minecraft:plains"]), 0.5);
+        assert_eq!(temperature_grotte(0.5, 20.0, &r()), 0.0);
+        assert_eq!(temperature_grotte(f32::NAN, 20.0, &r()), 12.0);
         let doux = Reglages { temperature_grotte_glace: -2.0, ..Reglages::default() };
-        assert_eq!(temperature_grotte(GROTTE_DE_GLACE, 20.0, &doux), -2.0);
+        assert_eq!(temperature_grotte(1.0, 20.0, &doux), -2.0);
     }
 
     #[test]

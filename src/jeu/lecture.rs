@@ -439,16 +439,31 @@ pub fn retenir_climat_autour(host: &dyn Host, level: LevelRef, dimension: &str, 
 
 /// Plus de 6 blocs pleins au-dessus, sans ciel : sous terre.
 pub fn sous_terre(host: &dyn Host, level: LevelRef, pos: [i32; 3], ciel: bool) -> bool {
-    terrain_au_dessus(host, level, pos, ciel) > 6
+    terrain_au_dessus(host, level, pos, ciel, HAUTEUR_TERRAIN) > 6
 }
 
-/// Blocs pleins au-dessus du point, jusqu'à 12 (0 sous le ciel).
-fn terrain_au_dessus(host: &dyn Host, level: LevelRef, pos: [i32; 3], ciel: bool) -> u32 {
+/// Blocs regardés au-dessus d'un point pour savoir s'il est sous terre ; dans une grotte de glace,
+/// aux salles hautes, plus loin : son air reste froid sous un plafond à vingt blocs.
+const HAUTEUR_TERRAIN: i32 = 24;
+const HAUTEUR_GROTTE_DE_GLACE: i32 = 64;
+
+/// Part de grotte de glace au point et à 4 blocs de chaque côté, lue au bloc près : le climat gardé
+/// par tranche de chunk mêlerait deux grottes voisines.
+fn part_de_glace(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> f32 {
+    let lus: Vec<_> = [(0, 0, 0), (4, 0, 0), (-4, 0, 0), (0, 0, 4), (0, 0, -4), (0, 4, 0), (0, -4, 0)]
+        .into_iter()
+        .filter_map(|(dx, dy, dz)| level.biome_at(host, [pos[0] + dx, pos[1].saturating_add(dy), pos[2] + dz]))
+        .collect();
+    climat::part_de_glace(lus.iter().map(|b| b.as_str()))
+}
+
+/// Blocs pleins au-dessus du point, jusqu'à 12, cherchés sur `hauteur` blocs (0 sous le ciel).
+fn terrain_au_dessus(host: &dyn Host, level: LevelRef, pos: [i32; 3], ciel: bool, hauteur: i32) -> u32 {
     if ciel {
         return 0;
     }
     let mut pleins = 0;
-    for dy in 1..=24 {
+    for dy in 1..=hauteur {
         if let Some(i) = bloc_a(host, level, [pos[0], pos[1].saturating_add(dy), pos[2]])
             && !i.passable
         {
@@ -495,7 +510,10 @@ pub fn environnement(
     let horloge = ciel.heure_horloge_solaire(heure);
     let ici = crate::domaine::meteo::pleut_ici(climat.famille, date, horloge, globale, true, r);
     let pleut = ici.pluie;
-    let pleins = terrain_au_dessus(host, level, pos, ciel_visible);
+    // Sous le ciel, l'air est celui du dehors : rien à lire.
+    let part_glace = if ciel_visible { 0.0 } else { part_de_glace(host, level, pos) };
+    let hauteur = if part_glace > 0.0 { HAUTEUR_GROTTE_DE_GLACE } else { HAUTEUR_TERRAIN };
+    let pleins = terrain_au_dessus(host, level, pos, ciel_visible, hauteur);
     Environnement {
         biome: climat.biome.clone(),
         profil: climat.profil,
@@ -508,6 +526,7 @@ pub fn environnement(
         ciel_visible,
         sous_terre: pleins > 6,
         profondeur: profondeur(pleins),
+        part_glace,
         precipitation: pleut,
         orage: ici.orage,
         precipitation_froide: climat::precipitation_de_biome_froid(pleut, climat.t_vanilla),
