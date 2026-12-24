@@ -57,7 +57,7 @@ Demandé par l'auteur le 24/12/2026. 666 tests passent. Une relecture indépenda
 
 | Constat | Suite |
 |---|---|
-| F1 (majeur) : un joueur nu déjà habitué au froid se stabilise à 32,08 °C de corps, au-dessus du seuil de dégâts (32) ; celui qui mine ou sprinte sans arrêt aussi | Ouvert : choix de l'auteur (-35 °C blesse aussi le joueur habitué, même s'il mine) |
+| F1 (majeur) : un joueur nu déjà habitué au froid se stabilise à 32,08 °C de corps, au-dessus du seuil de dégâts (32) ; celui qui mine ou sprinte sans arrêt aussi | Accepté par l'auteur (24/12/2026) : -30 °C est gardé, -35 °C écarté |
 | F2 (moyen) : frontière en un saut d'environ 30 °C | Corrigé (`5578f7f`) : huit points, quatre marches |
 | F3 (moyen) : dans l'eau d'une grotte de glace, on ressent 0 °C | Ouvert, défaut ancien |
 | F4 (moyen) : âne, abeille, tatou, tortue, renifleur, grenouille et dromadaire n'y survivent pas ; cheval et mule sont à leur limite exacte | Ouvert : choix de l'auteur |
