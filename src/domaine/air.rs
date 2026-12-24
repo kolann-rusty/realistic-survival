@@ -665,6 +665,14 @@ mod tests {
     }
 
     #[test]
+    fn les_morts_vivants_ne_respirent_pas() {
+        for mort in ["minecraft:zombie", "minecraft:stray", "minecraft:frostbite", "minecraft:zombie_horse"] {
+            assert!(!respire(mort), "{mort}");
+        }
+        assert!(respire("minecraft:cow") && respire("minecraft:villager"));
+    }
+
+    #[test]
     fn le_masque_filtre_la_fumee_et_le_soufre_pas_le_manque_d_oxygene() {
         assert_eq!(air_respire(50.0, Cause::Fumee, true), 80.0);
         assert_eq!(air_respire(65.0, Cause::Soufre, true), 95.0);
