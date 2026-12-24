@@ -17,7 +17,7 @@ Portage : `0741997` (SDK, version, documents) et `579ec4f` (blocs, biome et mons
 | Fonctionnel 6 (mineur) : pas de test pour le givré | Corrigé (`67326bf`) ; `flowing_water` dans le test de `mer.rs` laissé, sans effet |
 | Ergonomie 2 (mineur) : tailler la glace compactée lui fait perdre son froid, sans avertissement | Ouvert |
 | Ergonomie 4 et 6 : retour en 26.3 non annoncé, version imprécise dans ARCHITECTURE | Corrigé (`ac152b5`) ; les commentaires « Horizon c666da0 » du code datent l'arrivée d'un crochet et restent |
-| Ergonomie 5 : choisir une ancienne version par *Install from GitHub* | Non vérifié, à essayer avant publication |
+| Ergonomie 5 : choisir une ancienne version par *Install from GitHub* | Vérifié le 24/12/2026 sur des instances neuves : l'alpha.4 et l'alpha.3 s'installent et se compilent depuis leur lien de release |
 | Cybersécurité | Conforme ; dépendances inchangées, aucune trace personnelle |
 
 ## Essai en jeu (ee172b7, hors écran, son coupé, instance d'essai)
