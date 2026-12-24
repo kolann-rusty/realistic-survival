@@ -175,6 +175,8 @@ pub fn support_naturel(nom: &str) -> bool {
             | "minecraft:sand"
             | "minecraft:gravel"
             | "minecraft:snow_block"
+            // La glace compactée porte la neige depuis Minecraft 26.4 (pics de glace, sommets gelés).
+            | "minecraft:packed_ice"
             // Le sol d'une rive, d'un marais ou d'une montagne, les blocs et les troncs couchés de la
             // taïga : une neige du jeu y restait l'été (retour de la session des visuels, 16/12/2026).
             | "minecraft:red_sand"
@@ -713,7 +715,7 @@ mod tests {
 
     #[test]
     fn la_neige_du_jeu_ne_fond_que_sur_un_support_naturel() {
-        for nom in ["minecraft:grass_block", "minecraft:podzol", "minecraft:stone", "minecraft:sand", "minecraft:spruce_leaves", "minecraft:snow_block", "minecraft:clay", "minecraft:mossy_cobblestone", "minecraft:spruce_log", "minecraft:andesite"] {
+        for nom in ["minecraft:grass_block", "minecraft:podzol", "minecraft:stone", "minecraft:sand", "minecraft:spruce_leaves", "minecraft:snow_block", "minecraft:packed_ice", "minecraft:clay", "minecraft:mossy_cobblestone", "minecraft:spruce_log", "minecraft:andesite"] {
             assert!(support_naturel(nom), "{nom}");
         }
         for nom in ["minecraft:oak_planks", "minecraft:stone_bricks", "minecraft:smooth_stone_slab", "minecraft:stripped_oak_log", "minecraft:cobblestone"] {
