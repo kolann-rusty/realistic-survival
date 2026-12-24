@@ -378,6 +378,27 @@ mod tests {
         assert!(cible(-5.0, 0.0, Activite::default(), &Equipement::default(), 0.0, &r) < 35.0);
     }
 
+    /// Une grotte de glace blesse le joueur sans vêtements en dix à treize minutes ; l'ensemble de
+    /// fourrure sec (12 points) l'en garde.
+    #[test]
+    fn une_grotte_de_glace_blesse_sans_fourrure() {
+        let r = r();
+        let t_res = r.temperature_grotte_glace;
+        let apres = |e: &Equipement, secondes: u32| {
+            let (mut t, mut a) = (37.0, 0.0);
+            for _ in 0..secondes {
+                a = acclimater(a, t_res, 1.0, &r);
+                t = pas(t, cible(t_res, a, Activite::default(), e, 0.0, &r), e, 0.0, 1.0, true, &r);
+            }
+            t
+        };
+        let nu = Equipement::default();
+        assert!(apres(&nu, 600) > r.seuil_hypothermie_severe);
+        assert!(apres(&nu, 780) < r.seuil_hypothermie_severe, "{}", apres(&nu, 780));
+        let fourrure = Equipement { isolation: 12.0, ..Equipement::default() };
+        assert!(apres(&fourrure, 3600) > r.seuil_hypothermie, "{}", apres(&fourrure, 3600));
+    }
+
     #[test]
     fn quatre_pieces_de_fer_pesent_plus_qu_une() {
         let r = r();

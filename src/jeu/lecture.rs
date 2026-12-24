@@ -437,22 +437,17 @@ pub fn retenir_climat_autour(host: &dyn Host, level: LevelRef, dimension: &str, 
     }
 }
 
-/// Plus de 6 blocs pleins au-dessus, sans ciel : sous terre.
-pub fn sous_terre(host: &dyn Host, level: LevelRef, pos: [i32; 3], ciel: bool) -> bool {
-    terrain_au_dessus(host, level, pos, ciel, HAUTEUR_TERRAIN) > 6
-}
-
 /// Blocs regardés au-dessus d'un point pour savoir s'il est sous terre ; dans une grotte de glace,
 /// aux salles hautes, plus loin : son air reste froid sous un plafond à vingt blocs.
 const HAUTEUR_TERRAIN: i32 = 24;
 const HAUTEUR_GROTTE_DE_GLACE: i32 = 64;
 
-/// Part de grotte de glace au point et à 4 blocs de chaque côté, lue au bloc près : le climat gardé
+/// Part de grotte de glace autour du point (`climat::POINTS_DE_GLACE`), lue au bloc près : le climat gardé
 /// par tranche de chunk mêlerait deux grottes voisines.
 fn part_de_glace(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let lus: Vec<_> = [(0, 0, 0), (4, 0, 0), (-4, 0, 0), (0, 0, 4), (0, 0, -4), (0, 4, 0), (0, -4, 0)]
+    let lus: Vec<_> = climat::POINTS_DE_GLACE
         .into_iter()
-        .filter_map(|(dx, dy, dz)| level.biome_at(host, [pos[0] + dx, pos[1].saturating_add(dy), pos[2] + dz]))
+        .filter_map(|[dx, dy, dz]| level.biome_at(host, [pos[0] + dx, pos[1].saturating_add(dy), pos[2] + dz]))
         .collect();
     climat::part_de_glace(lus.iter().map(|b| b.as_str()))
 }

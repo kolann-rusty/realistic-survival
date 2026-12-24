@@ -204,7 +204,7 @@ impl Default for Reglages {
             altitude_mer: 63.0,
             blocs_par_degre: 15.0,
             temperature_cave: 12.0,
-            temperature_grotte_glace: -12.0,
+            temperature_grotte_glace: -30.0,
             temperature_nether: 60.0,
             temperature_end: -10.0,
             amplitude_saisons: None,
@@ -789,7 +789,7 @@ seuil_mort_chaud = 41.0       # dégâts mortels de chaleur / deadly heat damage
 altitude_mer = 63             # niveau Y de la mer / sea level Y
 blocs_par_degre = 15          # -1 °C tous les N blocs au-dessus / -1 °C every N blocks above sea level
 temperature_cave = 12.0       # °C en grotte (+1 °C / 8 blocs sous Y 0, max 30 °C) / cave °C (+1 °C per 8 blocks below Y 0, max 30 °C)
-temperature_grotte_glace = -12.0 # °C dans les grottes de glace, à toute profondeur (-60 à 120) / °C in ice caves, at any depth (-60 to 120)
+temperature_grotte_glace = -30.0 # °C dans les grottes de glace, à toute profondeur (-60 à 120) / °C in ice caves, at any depth (-60 to 120)
 temperature_nether = 60.0     # °C dans le Nether / Nether °C
 temperature_end = -10.0       # °C dans l'End / End °C
 # FR : écarts du climat autour de la moyenne du biome ("auto" suit la difficulté, ou nombre 0.5..2.0).
@@ -964,7 +964,7 @@ mod tests {
         let (r, _) = Reglages::depuis_texte("[climat]\ntemperature_grotte_glace = -20\n");
         assert_eq!((r.temperature_grotte_glace, r.temperature_cave), (-20.0, 12.0));
         let (r, avis) = Reglages::depuis_texte("[climat]\ntemperature_grotte_glace = -500\n");
-        assert_eq!(r.temperature_grotte_glace, -12.0);
+        assert_eq!(r.temperature_grotte_glace, -30.0);
         assert!(!avis.is_empty());
     }
 

@@ -525,6 +525,19 @@ pub fn temperature_cave(y: f64, r: &Reglages) -> f32 {
 /// Le biome des grottes de glace (Minecraft 26.4).
 pub const GROTTE_DE_GLACE: &str = "minecraft:ice_caves";
 
+/// Les points lus autour du joueur : deux tétraèdres, à 2 et à 6 blocs. Quel que soit l'axe d'une
+/// frontière plane, on la passe en quatre marches égales, sur une douzaine de blocs.
+pub const POINTS_DE_GLACE: [[i32; 3]; 8] = [
+    [2, 2, 2],
+    [2, -2, -2],
+    [-2, 2, -2],
+    [-2, -2, 2],
+    [6, 6, 6],
+    [6, -6, -6],
+    [-6, 6, -6],
+    [-6, -6, 6],
+];
+
 /// Part de grotte de glace parmi des biomes lus autour d'un point (0 sans lecture).
 pub fn part_de_glace<'a>(biomes: impl IntoIterator<Item = &'a str>) -> f32 {
     let (mut glace, mut n) = (0.0, 0.0);
@@ -537,7 +550,7 @@ pub fn part_de_glace<'a>(biomes: impl IntoIterator<Item = &'a str>) -> f32 {
     if n > 0.0 { glace / n } else { 0.0 }
 }
 
-/// L'air d'une grotte : une grotte de glace est à -12 °C à toute profondeur (Kolann, 24/12/2026 :
+/// L'air d'une grotte : une grotte de glace est à -30 °C à toute profondeur (Kolann, 24/12/2026 :
 /// « ça doit être un biome très dur à vivre »), les autres suivent `temperature_cave`. Entre les
 /// deux, en proportion de `part_glace`.
 pub fn temperature_grotte(part_glace: f32, y: f64, r: &Reglages) -> f32 {
@@ -1401,7 +1414,7 @@ mod tests {
     }
 
     #[test]
-    fn une_grotte_de_glace_est_a_moins_douze_a_toute_profondeur() {
+    fn une_grotte_de_glace_est_a_moins_trente_a_toute_profondeur() {
         let (d, meteo) = (date(42, 0.0, 28), MeteoJour::default());
         let mut e = Environnement::du_biome(GROTTE_DE_GLACE, 0.0, 0.5);
         let dehors = ambiante(&e, &d, &meteo, &r());
@@ -1409,22 +1422,34 @@ mod tests {
         for y in [100.0, 20.0, -50.0] {
             e.y = y;
             e.profondeur = 1.0;
-            assert_eq!(ambiante(&e, &d, &meteo, &r()), -12.0);
-            assert_eq!(temperature_sol(&e, &r()), -12.0);
+            assert_eq!(ambiante(&e, &d, &meteo, &r()), -30.0);
+            assert_eq!(temperature_sol(&e, &r()), -30.0);
         }
         // L'entrée se refroidit peu à peu.
         e.y = 64.0;
         e.profondeur = 0.5;
-        assert!((ambiante(&e, &d, &meteo, &r()) - (dehors - 12.0) / 2.0).abs() < 1e-3);
+        assert!((ambiante(&e, &d, &meteo, &r()) - (dehors - 30.0) / 2.0).abs() < 1e-3);
         // Les autres grottes ne changent pas ; le réglage est suivi.
         assert_eq!(part_de_glace(["minecraft:sulfur_caves"]), 0.0);
         assert_eq!(temperature_grotte(0.0, 20.0, &r()), 12.0);
         // À la frontière, pas de saut ; une part illisible vaut une grotte ordinaire.
         assert_eq!(part_de_glace([GROTTE_DE_GLACE, "minecraft:plains"]), 0.5);
-        assert_eq!(temperature_grotte(0.5, 20.0, &r()), 0.0);
+        assert_eq!(temperature_grotte(0.5, 20.0, &r()), -9.0);
         assert_eq!(temperature_grotte(f32::NAN, 20.0, &r()), 12.0);
         let doux = Reglages { temperature_grotte_glace: -2.0, ..Reglages::default() };
         assert_eq!(temperature_grotte(1.0, 20.0, &doux), -2.0);
+    }
+
+    #[test]
+    fn la_frontiere_d_une_grotte_de_glace_se_passe_en_quatre_marches() {
+        for axe in 0..3 {
+            let part = |d: i32| {
+                part_de_glace(POINTS_DE_GLACE.map(|p| if d + p[axe] >= 0 { GROTTE_DE_GLACE } else { "minecraft:plains" }))
+            };
+            let parts: Vec<f32> = (-8..=8).map(part).collect();
+            assert_eq!((parts[0], parts[16]), (0.0, 1.0));
+            assert!(parts.windows(2).all(|p| (0.0..=0.25).contains(&(p[1] - p[0]))), "{parts:?}");
+        }
     }
 
     #[test]
