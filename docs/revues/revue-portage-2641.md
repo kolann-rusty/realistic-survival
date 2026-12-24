@@ -10,7 +10,7 @@ Portage : `0741997` (SDK, version, documents) et `579ec4f` (blocs, biome et mons
 | Constat | Suite |
 |---|---|
 | Fonctionnel 1 (moyen) : la neige du jeu, posée sur la glace compactée depuis 26.4, ne fondait jamais | Corrigé (`7dd0f43`), avec un test ; vu en jeu |
-| Fonctionnel 2 et ergonomie 1 (moyen) : une grotte de glace est à 12 °C comme une autre grotte | Tranché par l'auteur : -12 °C (voir « Grottes de glace ») |
+| Fonctionnel 2 et ergonomie 1 (moyen) : une grotte de glace est à 12 °C comme une autre grotte | Tranché par l'auteur : -30 °C (voir « Grottes de glace ») |
 | Fonctionnel 3 (mineur) : `attack_entity` se déclenche aussi pour les cibles secondaires | Écarté : la musique de combat s'arme un peu plus souvent, sans autre effet |
 | Fonctionnel 4 (mineur) : une glace taillée ralentissait la fonte de la glace voisine | Corrigé (`a95f23e`), sans test propre |
 | Fonctionnel 5 et ergonomie 3 (mineur) : glaçon et stalactite classés à l'inverse | Corrigé (`b63b290`), avec un test |
@@ -49,6 +49,26 @@ Réglage `[climat] temperature_grotte_glace`. Une relecture indépendante de `9a
 En jeu (été) : 12, -5, -9 puis -12 °C en traversant la frontière ; -12 °C dans une grotte naturelle et dans une salle
 de 24 blocs de haut ; grottes voisines d'un autre biome inchangées. Joueur habitué au
 froid, sec et sans vêtements : 35,8 à 34,6 °C de corps en un peu plus de 6 minutes (hypothermie), vie intacte.
+
+### Passage à -30 °C (`5578f7f`)
+
+Demandé par l'auteur le 24/12/2026. 666 tests passent. Une relecture indépendante de `b5946f2`, faite avec -30 °C en vue ;
+`5578f7f` n'a pas été relu.
+
+| Constat | Suite |
+|---|---|
+| F1 (majeur) : un joueur nu déjà habitué au froid se stabilise à 32,08 °C de corps, au-dessus du seuil de dégâts (32) ; celui qui mine ou sprinte sans arrêt aussi | Ouvert : choix de l'auteur (-35 °C blesse aussi le joueur habitué, même s'il mine) |
+| F2 (moyen) : frontière en un saut d'environ 30 °C | Corrigé (`5578f7f`) : huit points, quatre marches |
+| F3 (moyen) : dans l'eau d'une grotte de glace, on ressent 0 °C | Ouvert, défaut ancien |
+| F4 (moyen) : âne, abeille, tatou, tortue, renifleur, grenouille et dromadaire n'y survivent pas ; cheval et mule sont à leur limite exacte | Ouvert : choix de l'auteur |
+| C2 (mineur) : `lecture::sous_terre` sans appelant | Supprimé (`5578f7f`) |
+| F5 à F8, C1 (mineurs) : hauteur de recherche qui change à la frontière, tranche de chunk pour les cultures, zone thermique d'une grotte voisine, puits ouvert, lectures de biome du vent | Laissés, notés ici |
+| R1 (mineur) : un fichier de réglages déjà écrit garderait -12 | Écarté : absent du fichier d'essai, version jamais publiée |
+
+En jeu (été) : air à 12, 2, -14, -20, -25 puis -30 °C en traversant la frontière. Corps mis à 31,8 °C, faim à 11 : 6 points de
+vie perdus en 24 s ; rassasié, la régénération du jeu compense. Corps mis à 32,1 °C, joueur habitué au froid : aucun dégât.
+Ensemble de fourrure, corps mis à 36 °C : stable sur 14 s (frissons), aucun dégât. La descente complète depuis 37 °C est
+calculée (test `une_grotte_de_glace_blesse_sans_fourrure`), pas jouée. Chauffage d'un abri à -30 °C : non essayé.
 
 ## Non essayé
 
