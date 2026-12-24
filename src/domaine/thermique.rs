@@ -245,8 +245,12 @@ fn famille_du_nom(nom: &str) -> Famille {
         "moss_block" | "moss_carpet" | "hay_block" | "pale_moss_block"
     ) {
         Famille::MousseFoin
-    } else if matches!(nom, "snow_block" | "snow" | "powder_snow") {
+    } else if matches!(nom, "snow_block" | "snow" | "powder_snow") || nom.starts_with("snow_brick") {
         Famille::Neige
+    } else if nom.starts_with("packed_ice_brick") || matches!(nom, "chiseled_packed_ice" | "brittle_ice") {
+        // Les glaces taillées ou fragiles de Minecraft 26.4 : la matière de la glace, sans réserve
+        // de froid. Elles ne refroidissent pas une pièce et n'y fondent pas.
+        Famille::Glace
     } else if nom.contains("glass") {
         Famille::Verre
     } else if nom.contains("copper") && !fin("_ore")
@@ -2460,6 +2464,16 @@ mod tests {
         assert_eq!(b("ice").rayonnement, Some((-4.0, 4.0)));
         assert_eq!(b("packed_ice").rayonnement, Some((-6.0, 4.0)));
         assert_eq!(b("blue_ice").rayonnement, Some((-8.0, 4.0)));
+        // Les blocs de Minecraft 26.4 : la neige taillée isole comme la neige, la glace taillée a la
+        // matière de la glace sans son froid. Leur nom contient « brick » : pas de la terre cuite.
+        for neige in ["snow_bricks", "snow_brick_slab", "snow_brick_stairs", "snow_brick_wall"] {
+            assert_eq!(b(neige).famille, Some(Famille::Neige), "{neige}");
+        }
+        for glace in ["packed_ice_bricks", "packed_ice_brick_wall", "chiseled_packed_ice", "brittle_ice"] {
+            let g = b(glace);
+            assert_eq!((g.famille, g.reserve, g.rayonnement), (Some(Famille::Glace), None, None), "{glace}");
+        }
+        assert_eq!(b("stone_bricks").famille, Some(Famille::Brique));
         let bougies = bloc_du_nom("red_candle", false, true, 4).rayonnement.unwrap();
         assert!((bougies.0 - 1.2).abs() < 1e-6 && bougies.1 == 1.5);
         assert_eq!(bloc_du_nom("candle", false, false, 4).rayonnement, None);

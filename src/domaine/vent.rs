@@ -112,7 +112,7 @@ const EXPOSE: [&str; 14] = [
     "eroded_badlands",
 ];
 const ALTITUDE: [&str; 3] = ["meadow", "grove", "cherry_grove"];
-const ABRITE: [&str; 23] = [
+const ABRITE: [&str; 25] = [
     // Jungles, forêts denses, marais : le couvert arrête le vent.
     "jungle",
     "sparse_jungle",
@@ -130,6 +130,8 @@ const ABRITE: [&str; 23] = [
     "deep_dark",
     "dripstone_caves",
     "lush_caves",
+    "sulfur_caves",
+    "ice_caves",
     // Nether et End.
     "nether_wastes",
     "crimson_forest",
@@ -634,7 +636,7 @@ mod tests {
         for b in ["minecraft:meadow", "minecraft:grove", "minecraft:cherry_grove"] {
             assert_eq!(regime(b), Regime::Altitude, "{b}");
         }
-        for b in ["minecraft:jungle", "minecraft:dark_forest", "minecraft:mangrove_swamp", "minecraft:savanna", "minecraft:deep_dark", "minecraft:nether_wastes", "minecraft:the_end", "minecraft:small_end_islands"] {
+        for b in ["minecraft:jungle", "minecraft:dark_forest", "minecraft:mangrove_swamp", "minecraft:savanna", "minecraft:deep_dark", "minecraft:ice_caves", "minecraft:sulfur_caves", "minecraft:nether_wastes", "minecraft:the_end", "minecraft:small_end_islands"] {
             assert_eq!(regime(b), Regime::Abrite, "{b}");
         }
         for b in ["minecraft:plains", "minecraft:forest", "minecraft:taiga", "autremod:jungle"] {

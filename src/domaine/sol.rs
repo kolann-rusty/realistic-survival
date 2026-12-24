@@ -131,7 +131,7 @@ pub fn neige_apres(c: &Colonne, ecoule: i64, tirage: f32) -> u8 {
 const DU_MOD_PORTEURS: [&str; 1] = ["realistic_survival:rock_salt_ore"];
 
 /// Le bloc `dessous` porte-t-il une couche de neige ? La règle du jeu (`SnowLayerBlock.canSurvive`) :
-/// ni glace, ni glace compactée, ni barrière ; le miel, le sable des âmes et la boue toujours ; une
+/// ni glace, ni barrière (la glace compactée la porte depuis Minecraft 26.4) ; le miel, le sable des âmes et la boue toujours ; une
 /// neige de huit couches ; sinon un dessus plein (`dessus_plein`, lu dans le monde). Jamais une
 /// culture, jamais le verre ni une vitre (arbitrage C10), jamais un bloc du mod sauf le sel gemme.
 pub fn porte_la_neige(dessous: &str, dessus_plein: bool, couches_dessous: Option<u8>) -> bool {
@@ -142,7 +142,7 @@ pub fn porte_la_neige(dessous: &str, dessus_plein: bool, couches_dessous: Option
         return DU_MOD_PORTEURS.contains(&dessous) && dessus_plein;
     }
     match dessous {
-        "minecraft:ice" | "minecraft:packed_ice" | "minecraft:barrier" => false,
+        "minecraft:ice" | "minecraft:barrier" => false,
         "minecraft:honey_block" | "minecraft:soul_sand" | "minecraft:mud" => true,
         "minecraft:snow" => couches_dessous == Some(COUCHES_PLEINES),
         _ => dessus_plein,
@@ -682,7 +682,7 @@ mod tests {
         assert!(porte_la_neige("minecraft:oak_leaves", true, None), "les feuilles la portent, comme dans le jeu");
         assert!(!porte_la_neige("minecraft:oak_fence", false, None));
         assert!(!porte_la_neige("minecraft:ice", true, None));
-        assert!(!porte_la_neige("minecraft:packed_ice", true, None));
+        assert!(porte_la_neige("minecraft:packed_ice", true, None), "depuis Minecraft 26.4");
         assert!(porte_la_neige("minecraft:soul_sand", false, None));
         assert!(porte_la_neige("minecraft:snow", true, Some(8)));
         assert!(!porte_la_neige("minecraft:snow", false, Some(3)));

@@ -408,7 +408,7 @@ pub fn respire(type_id: &str) -> bool {
         || nom.ends_with("golem")
         || nom.contains("zombie")
         || nom.contains("skeleton")
-        || matches!(nom, "husk" | "drowned" | "zoglin" | "stray" | "bogged" | "phantom" | "wither" | "giant" | "parched"))
+        || matches!(nom, "husk" | "drowned" | "zoglin" | "stray" | "bogged" | "phantom" | "wither" | "giant" | "parched" | "frostbite"))
 }
 
 // ---------------------------------------------------------------- les vertiges
