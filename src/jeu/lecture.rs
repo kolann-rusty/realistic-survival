@@ -133,8 +133,10 @@ pub fn laisse_passer_l_air(court: &str) -> bool {
         "shade_cloth",
         // Les feuilles mortes du sol des saisons : un tapis sans collision.
         "leaf_litter",
-        // Les glaçons et les cristaux des grottes de glace (Minecraft 26.4) : fins, sans paroi.
+        // Les glaçons, les cristaux de glace et les stalactites : fins, sans paroi.
         "icicle",
+        "pointed_dripstone",
+        "sulfur_spike",
         "ice_crystal",
         "torch",
         "wall_torch",
@@ -656,7 +658,7 @@ mod tests {
         assert!(!neige_mince("snow_block", "layers=1"));
         assert!(laisse_passer_l_air("leaf_litter"));
         assert!(!laisse_passer_l_air("snow_block"));
-        assert!(laisse_passer_l_air("icicle") && laisse_passer_l_air("ice_crystal"));
+        assert!(laisse_passer_l_air("icicle") && laisse_passer_l_air("pointed_dripstone"));
         assert!(!laisse_passer_l_air("brittle_ice"));
     }
 
