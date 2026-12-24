@@ -120,6 +120,8 @@ pub struct Reglages {
     pub altitude_mer: f32,
     pub blocs_par_degre: f32,
     pub temperature_cave: f32,
+    /// L'air des grottes de glace, à toute profondeur (`climat::temperature_grotte`).
+    pub temperature_grotte_glace: f32,
     pub temperature_nether: f32,
     pub temperature_end: f32,
     /// Coefficient de l'écart des saisons à la moyenne annuelle (`[climat] amplitude_saisons`, 0,5 à
@@ -202,6 +204,7 @@ impl Default for Reglages {
             altitude_mer: 63.0,
             blocs_par_degre: 15.0,
             temperature_cave: 12.0,
+            temperature_grotte_glace: -12.0,
             temperature_nether: 60.0,
             temperature_end: -10.0,
             amplitude_saisons: None,
@@ -576,6 +579,9 @@ impl Reglages {
                 self.blocs_par_degre = borne(n, 1.0, 1000.0)?
             }
             ("climat", "temperature_cave", Nombre(n)) => self.temperature_cave = temperature(n)?,
+            ("climat", "temperature_grotte_glace", Nombre(n)) => {
+                self.temperature_grotte_glace = temperature(n)?
+            }
             ("climat", "temperature_nether", Nombre(n)) => {
                 self.temperature_nether = temperature(n)?
             }
@@ -783,6 +789,7 @@ seuil_mort_chaud = 41.0       # dégâts mortels de chaleur / deadly heat damage
 altitude_mer = 63             # niveau Y de la mer / sea level Y
 blocs_par_degre = 15          # -1 °C tous les N blocs au-dessus / -1 °C every N blocks above sea level
 temperature_cave = 12.0       # °C en grotte (+1 °C / 8 blocs sous Y 0, max 30 °C) / cave °C (+1 °C per 8 blocks below Y 0, max 30 °C)
+temperature_grotte_glace = -12.0 # °C en grotte de glace, à toute profondeur / ice cave °C, at any depth
 temperature_nether = 60.0     # °C dans le Nether / Nether °C
 temperature_end = -10.0       # °C dans l'End / End °C
 # FR : écarts du climat autour de la moyenne du biome ("auto" suit la difficulté, ou nombre 0.5..2.0).

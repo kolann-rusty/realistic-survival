@@ -311,11 +311,11 @@ pub fn ambiante(env: &Environnement, date: &Date, meteo: &MeteoJour, r: &Reglage
     }
     let p = if env.profondeur.is_finite() { env.profondeur.clamp(0.0, 1.0) } else { 0.0 };
     if p >= 1.0 {
-        return temperature_cave(env.y, r);
+        return temperature_grotte(&env.biome, env.y, r);
     }
     // La seule borne de l'air de surface.
     let surface = ambiante_surface(env, date, meteo, r).clamp(AIR_SURFACE_MIN, AIR_SURFACE_MAX);
-    surface + (temperature_cave(env.y, r) - surface) * p
+    surface + (temperature_grotte(&env.biome, env.y, r) - surface) * p
 }
 
 /// Heure de l'aube des annonces (`aube`) : celle des tableaux du §7.2, au plus froid du jour.
@@ -506,7 +506,7 @@ pub fn temperature_sol(env: &Environnement, r: &Reglages) -> f32 {
         return env.profil.moyenne;
     }
     if env.sous_terre {
-        return temperature_cave(env.y, r);
+        return temperature_grotte(&env.biome, env.y, r);
     }
     env.profil.moyenne + ecart_altitude(env.y, r)
 }
@@ -516,6 +516,19 @@ pub fn temperature_cave(y: f64, r: &Reglages) -> f32 {
     let profond = if y < 0.0 { (-y as f32) / 8.0 } else { 0.0 };
     // Le plafond de 30 °C ne ramène pas en dessous d'un réglage plus chaud.
     (r.temperature_cave + profond).min(30.0_f32.max(r.temperature_cave))
+}
+
+/// Le biome des grottes de glace (Minecraft 26.4).
+pub const GROTTE_DE_GLACE: &str = "minecraft:ice_caves";
+
+/// L'air d'une grotte selon son biome : une grotte de glace est à -12 °C à toute profondeur (Kolann,
+/// 24/12/2026 : « ça doit être un biome très dur à vivre »), les autres suivent `temperature_cave`.
+pub fn temperature_grotte(biome: &str, y: f64, r: &Reglages) -> f32 {
+    if biome == GROTTE_DE_GLACE {
+        r.temperature_grotte_glace
+    } else {
+        temperature_cave(y, r)
+    }
 }
 
 /// Une source de chaleur ou de froid vue depuis le joueur.
@@ -1370,6 +1383,28 @@ mod tests {
         let mer = |k| Profil::du_biome("minecraft:ocean", 0.5, 0.5, 0.5, &au_coefficient(k));
         assert!((mer(1.8).saisons[1] - 4.0 * 1.8).abs() < 1e-4 && (mer(1.8).amplitude - 2.5 * 1.8).abs() < 1e-4);
         assert!((amplifier_saisons([-0.5, 8.0, 1.0, -7.0], 2.0).iter().sum::<f32>() - 1.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn une_grotte_de_glace_est_a_moins_douze_a_toute_profondeur() {
+        let (d, meteo) = (date(42, 0.0, 28), MeteoJour::default());
+        let mut e = Environnement::du_biome(GROTTE_DE_GLACE, 0.0, 0.5);
+        let dehors = ambiante(&e, &d, &meteo, &r());
+        e.sous_terre = true;
+        for y in [100.0, 20.0, -50.0] {
+            e.y = y;
+            e.profondeur = 1.0;
+            assert_eq!(ambiante(&e, &d, &meteo, &r()), -12.0);
+            assert_eq!(temperature_sol(&e, &r()), -12.0);
+        }
+        // L'entrée se refroidit peu à peu.
+        e.y = 64.0;
+        e.profondeur = 0.5;
+        assert!((ambiante(&e, &d, &meteo, &r()) - (dehors - 12.0) / 2.0).abs() < 1e-3);
+        // Les autres grottes ne changent pas ; le réglage est suivi.
+        assert_eq!(temperature_grotte("minecraft:sulfur_caves", 20.0, &r()), 12.0);
+        let doux = Reglages { temperature_grotte_glace: -2.0, ..Reglages::default() };
+        assert_eq!(temperature_grotte(GROTTE_DE_GLACE, 20.0, &doux), -2.0);
     }
 
     #[test]
