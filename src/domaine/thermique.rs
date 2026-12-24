@@ -2061,7 +2061,8 @@ impl Zone {
 /// la monotonie et la convergence de `equilibre_partiel` même en mur d'hiver (contre-revue FR-M1).
 /// Contre une autre glace (`autre`), elle garde son demi-bloc (revue « frigo », B1).
 fn demi_resistance(b: &Bloc, t: f32, autre: Option<&Bloc>, t_voisin: f32) -> f32 {
-    let contre_glace = autre.is_some_and(|a| a.famille == Some(Famille::Glace));
+    // Une glace taillée, sans plafond, se réchauffe comme un mur : elle ne compte pas ici.
+    let contre_glace = autre.is_some_and(|a| a.famille == Some(Famille::Glace) && a.plafond.is_some());
     match (b.famille, b.plafond, b.reserve) {
         (Some(_), Some(p), Some(_)) if t >= p - 0.01 && !contre_glace && t_voisin > p => 0.0,
         (Some(f), _, _) => f.resistance() / 2.0,
