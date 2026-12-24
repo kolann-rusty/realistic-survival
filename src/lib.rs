@@ -555,7 +555,7 @@ impl Hooks for RealisticSurvival {
         serveur::nuit_au_lit(host, event.player);
     }
 
-    fn living_heal(&self, context: &dyn LoopContext, event: &mut LivingHealEvent) -> Flow {
+    fn living_heal(&self, context: &dyn LoopContext, event: &mut LivingHealEvent<'_>) -> Flow {
         // Soif ou maladie : la régénération naturelle s'arrête (§9.1 et §9.4). Côté serveur
         // seulement : les numéros d'entité du client ne sont pas ceux de la table (G-C4).
         if context.side() == mod_api::LoopSide::Server

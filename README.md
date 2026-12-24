@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/presentation/logo.png" alt="Realistic Survival" width="420"></p>
 
 <p align="center"><b>A more demanding survival game, where staying alive is truly rewarding.</b><br>
-A native Rust mod for <a href="https://playhorizon.dev">Horizon</a> (Minecraft 26.3).</p>
+A native Rust mod for <a href="https://playhorizon.dev">Horizon</a> (Minecraft 26.4.1).</p>
 
 <p align="center"><img src="docs/presentation/titre-boucle.gif" alt="Title screen" width="640"></p>
 
@@ -56,17 +56,17 @@ pack by Hipped. The mod works with any texture pack. The title screen above is d
 
 | | |
 |---|---|
-| Game | Horizon for Minecraft 26.3, **Nightly 2026-12-20 · c666da0** only (pick it in the launcher; for Nightly 2026-12-13, keep 0.1.0-alpha.1) |
+| Game | Horizon for Minecraft 26.4.1, **Nightly 2026-12-24 · ee172b7** only (pick it in the launcher; for older builds, see *Which version?* below) |
 | Type | native mod (compiled on your machine by the Horizon launcher) |
 | Side | client and server; on a server, every player needs the mod |
 | Languages | English and French (items, blocks, title screen, HUD, notebook, tooltips, messages and `/survie` command) |
-| Version | 0.1.0-alpha.3 |
+| Version | 0.1.0-alpha.4 |
 
 ## Install
 
-Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-20 · c666da0** instance. The Horizon mod registry (*Mods* tab) still lists 0.1.0-alpha.1, for Nightly 2026-12-13 only.
+Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-24 · ee172b7** instance. The Horizon mod registry (*Mods* tab) still lists 0.1.0-alpha.1, for Nightly 2026-12-13 only.
 
-Which version? Nightly 2026-12-20: 0.1.0-alpha.3. Nightly 2026-12-13: keep 0.1.0-alpha.1 (GitHub release `v0.1.0-alpha.1`). Pin your instance so the launcher does not update the game on its own, and back up your worlds before moving them to a new build.
+Which version? Nightly 2026-12-24 (Minecraft 26.4.1): 0.1.0-alpha.4. Nightly 2026-12-20: 0.1.0-alpha.3 (GitHub release `v0.1.0-alpha.3`). Nightly 2026-12-13: keep 0.1.0-alpha.1 (GitHub release `v0.1.0-alpha.1`). Pin your instance so the launcher does not update the game on its own, and back up your worlds before moving them to a new build.
 
 ## License
 
@@ -80,7 +80,7 @@ By **Kolann**.
 ## Version française
 
 **Un jeu de survie plus exigeant, où tenir en vie apporte une vraie satisfaction.** Mod natif en Rust pour Horizon
-(Minecraft 26.3). Le climat, les saisons, la soif et les vivres résistent : chaque hiver passé, chaque troupeau
+(Minecraft 26.4.1). Le climat, les saisons, la soif et les vivres résistent : chaque hiver passé, chaque troupeau
 gardé en vie, chaque cave pleine se mérite.
 
 - **Température du corps** : le biome, l'altitude, l'heure, la météo et le vent font la température de l'air ; les
@@ -110,8 +110,8 @@ part, et de **nouvelles musiques** : un thème d'écran titre et 26 musiques d'a
 Les captures montrent le pack de textures 128 px de l'auteur (diffusé à part, pas encore publié) et le pack de
 shaders *Galaxie* de Hipped ; le mod marche avec n'importe quel pack de textures.
 
-Compatibilité : Horizon pour Minecraft 26.3, **Nightly 2026-12-20 · c666da0** seulement (pour la Nightly du 13/12, gardez la 0.1.0-alpha.1) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
+Compatibilité : Horizon pour Minecraft 26.4.1, **Nightly 2026-12-24 · ee172b7** seulement (pour une version plus ancienne, voir plus bas) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
 
-Quelle version prendre ? Nightly du 20/12 : 0.1.0-alpha.3. Nightly du 13/12 : gardez la 0.1.0-alpha.1 (release GitHub `v0.1.0-alpha.1`). Épinglez votre instance pour que le lanceur ne change pas la version du jeu tout seul, et sauvegardez vos mondes avant de les passer à une nouvelle build.
+Quelle version prendre ? Nightly du 24/12 (Minecraft 26.4.1) : 0.1.0-alpha.4. Nightly du 20/12 : 0.1.0-alpha.3 (release GitHub `v0.1.0-alpha.3`). Nightly du 13/12 : gardez la 0.1.0-alpha.1 (release GitHub `v0.1.0-alpha.1`). Épinglez votre instance pour que le lanceur ne change pas la version du jeu tout seul, et sauvegardez vos mondes avant de les passer à une nouvelle build.
 
-Version `0.1.0-alpha.3` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-20 · c666da0**) ; le registre des mods d'Horizon (onglet *Mods*) propose encore la 0.1.0-alpha.1, pour la Nightly du 13/12 seulement. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.
+Version `0.1.0-alpha.4` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-24 · ee172b7**) ; le registre des mods d'Horizon (onglet *Mods*) propose encore la 0.1.0-alpha.1, pour la Nightly du 13/12 seulement. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.
