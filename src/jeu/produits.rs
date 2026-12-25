@@ -176,7 +176,11 @@ impl mod_api::EntityPart for Mouton {
 }
 
 pub fn declarer(registrar: &mut dyn mod_api::Registrar) {
+    // Horizon ne donne `entity_part` qu'aux mods natifs ; `cargo horizon-mod check` compile aussi en wasm.
+    #[cfg(not(target_arch = "wasm32"))]
     registrar.entity_part(MOUTON, Mouton);
+    #[cfg(target_arch = "wasm32")]
+    let _ = registrar;
 }
 
 /// Hook `loot_drops` : la laine d'un mouton stressé est réduite, jamais sous un bloc.
