@@ -120,7 +120,7 @@
   "message.realistic_survival.bouteille_pleine": "The tank is full.",
   "message.realistic_survival.pompe_air_vicie": "The pump only draws fresh surface air: outdoors, above Y 0, outside a closed room.",
   "message.realistic_survival.pompe_coup": "Tank %s%% full.",
-  "message.realistic_survival.reveil_fumee": "The smoke gave you a bad night.",
+  "message.realistic_survival.reveil_fumee": "A bad night: the bedroom air was foul. Air it out, and don't leave a fire burning in it.",
   "message.realistic_survival.reveil_asphyxie": "You wake up half suffocated: a fire was burning the bedroom's air.",
   "message.realistic_survival.foyer_vide": "The hearth is empty: add wood or coal.",
   "message.realistic_survival.foyer_plein": "The hearth is full: %s loads out of %s.",

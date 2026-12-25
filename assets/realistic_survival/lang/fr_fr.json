@@ -120,7 +120,7 @@
   "message.realistic_survival.bouteille_pleine": "La bouteille est pleine.",
   "message.realistic_survival.pompe_air_vicie": "La pompe ne prend que l'air libre de la surface : dehors, au-dessus de Y 0, hors d'une pièce close.",
   "message.realistic_survival.pompe_coup": "Bouteille pleine à %s %%.",
-  "message.realistic_survival.reveil_fumee": "La fumée vous a donné une mauvaise nuit.",
+  "message.realistic_survival.reveil_fumee": "Mauvaise nuit : l'air de la chambre était vicié. Aérez-la, et n'y laissez pas brûler de feu.",
   "message.realistic_survival.reveil_asphyxie": "Vous vous réveillez à demi asphyxié : un feu brûlait l'air de la chambre.",
   "message.realistic_survival.foyer_vide": "Le foyer est vide : mettez-y du bois ou du charbon.",
   "message.realistic_survival.foyer_plein": "Le foyer est plein : %s charges sur %s.",
