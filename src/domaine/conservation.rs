@@ -322,6 +322,9 @@ pub struct Filiation {
     pub conteneur: bool,
 }
 
+/// Le bit de `Filiation::branche` d'une pile revue au chaud depuis son dernier passage au frais.
+const RECHAUFFEE: i32 = 1 << 30;
+
 impl Filiation {
     /// Une pile marquée au tic `maintenant` du calendrier, dans l'inventaire du joueur.
     pub fn du_jour(maintenant: i64) -> Filiation {
@@ -345,10 +348,35 @@ impl Filiation {
         } else {
             // Le chemin entier compte : un frigo et une cave ne se valent pas. Jamais 0 ni négatif.
             let branche = nouveau.map_or(self.branche, |r| {
-                (self.branche.wrapping_mul(31).wrapping_add(r as i32 + 1) & i32::MAX).max(1)
+                Filiation::signature(self.branche, r)
             });
             Filiation { branche, conteneur, ..self }
         }
+    }
+
+    /// La signature d'un chemin auquel s'ajoute le régime `r`. Jamais 0 ni négative ; le bit
+    /// `RECHAUFFEE` reste libre.
+    fn signature(branche: i32, r: Regime) -> i32 {
+        (branche.wrapping_mul(31).wrapping_add(r as i32 + 1) & (RECHAUFFEE - 1)).max(1)
+    }
+
+    /// Une pile qui a une branche et que l'on revoit au chaud (`t`) le retient, une seule fois :
+    /// l'air du sac redevenu froid ne l'efface pas. Revue dans un conteneur au frais, elle ouvre alors une
+    /// branche : réchauffée en route, elle ne rejoint plus celles restées au froid (contre-revue de
+    /// l'alpha.4, A4-M3). Entre 8 et 9 °C, rien ne change : un coffre au seuil ne sépare pas ses piles.
+    pub fn selon_la_chaleur(self, t: f32) -> Filiation {
+        if self.branche == 0 {
+            return self;
+        }
+        let rechauffee = self.branche & RECHAUFFEE != 0;
+        let branche = if t > REFRIGERATEUR_MAX + 1.0 {
+            self.branche | RECHAUFFEE
+        } else if t <= REFRIGERATEUR_MAX && self.conteneur && rechauffee {
+            Filiation::signature(self.branche, regime(t))
+        } else {
+            self.branche
+        };
+        Filiation { branche, ..self }
     }
 }
 

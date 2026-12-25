@@ -8,8 +8,8 @@
 //! ses heures de dégel (`degel`, règles du 17/12/2026). Quand on le revoit, le temps passé
 //! compte à la plus basse des deux températures, celle d'alors et celle de maintenant (E16) :
 //! - dans l'inventaire du joueur, une fois par minute, à la température du joueur ; les deux mains
-//!   ne sont pas réécrites (l'objet tenu ne doit pas sauter à chaque minute), mais un aliment sans
-//!   marque y est marqué une fois (F6) ;
+//!   ne le sont que rarement (l'objet tenu ne doit pas sauter à chaque minute, `tenu_a_reecrire`),
+//!   et un aliment sans marque y est marqué une fois (F6) ;
 //! - à la fermeture d'un conteneur, ce que le joueur en a sorti, mains comprises, une fois ;
 //! - dans un coffre, un tonneau du jeu, un four… à son ouverture et à sa fermeture, à la
 //!   température du lieu ;
@@ -445,7 +445,7 @@ fn filiation_apres(id: &str, m: &Marque, lieu: Lieu, t_joueur: Option<f32>) -> F
     let change = lieu.conteneur != m.filiation.conteneur
         && ((lieu.conteneur && au_frais(lieu.t) && !reste_au_frais)
             || avant.is_some_and(|a| !meme_regime(id, gele(m.gel), Some(a), lieu.t) && !a_un_cheveu(a, lieu.t)));
-    m.filiation.apres_passage(lieu.conteneur, change.then(|| conservation::regime(lieu.t)))
+    m.filiation.apres_passage(lieu.conteneur, change.then(|| conservation::regime(lieu.t))).selon_la_chaleur(lieu.t)
 }
 
 /// Un aliment sorti d'un conteneur et rangé dans la minute au même régime reprend la filiation qu'il y
@@ -1405,6 +1405,13 @@ mod tests {
         let chaud = Marque { t: Some(20.0), ..repris };
         assert_ne!(filiation_apres(id, &chaud, Lieu::conteneur(5.0), Some(5.0)), range.filiation);
         assert_ne!(filiation_apres(id, &repris, Lieu::conteneur(5.0), Some(20.0)), range.filiation);
+        // Réchauffé, puis revu au froid avant le dépôt : ouvrir un conteneur solde le sac à l'air de la
+        // chambre froide (contre-revue de l'alpha.4, A4-M3).
+        let sac = |m: &Marque, t| Marque { t: Some(t), filiation: filiation_apres(id, m, Lieu::inventaire(t), None), ..*m };
+        let solde = sac(&sac(&repris, 20.0), 5.0);
+        assert_ne!(filiation_apres(id, &solde, Lieu::conteneur(5.0), Some(5.0)), range.filiation);
+        let reste_au_froid = sac(&sac(&repris, 5.0), 4.0);
+        assert_eq!(filiation_apres(id, &reste_au_froid, Lieu::conteneur(5.0), Some(5.0)), range.filiation);
     }
 
     #[test]
