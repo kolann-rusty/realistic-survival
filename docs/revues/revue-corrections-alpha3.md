@@ -6,7 +6,7 @@ Branche `lot-peremption`, de `f5d719e` (0.1.0-alpha.3) à la suite. Fichiers : `
 ## Règle réalisée
 
 - Les aliments pris le même jour s'empilent, à la durée de conservation la plus courte.
-- La filiation d'une pile retient les régimes traversés dans l'ordre (une signature), plus leur nombre.
+- La filiation d'une pile retient les régimes traversés dans l'ordre (une signature).
 - Deux piles de même filiation restent à part au-delà de 1,5 jour d'écart, et toujours si une seule est avariée.
 - Ranger dans un conteneur à 8 °C ou moins ouvre toujours une branche, même joueur dans la chambre froide.
 - Un reste reposé au même froid dans la minute retrouve sa pile.

@@ -77,7 +77,7 @@ trace personnelle dans les fichiers, les messages et les auteurs des commits.
 
 | Constat (tous mineurs) | Suite |
 |---|---|
-| Les quatre marches de la frontière ne valent que pour une frontière droite ; en biais, une marche peut atteindre 21 °C | Ouvert : seul l'air affiché saute, le corps suit lentement |
+| Les quatre marches de la frontière ne valent que pour une frontière droite ; en biais, une marche peut atteindre 21 °C (25 °C à Y −64) | Ouvert : seul l'air affiché saute, le corps suit lentement |
 | Huit lectures de biome dès que le ciel est caché, même loin d'une grotte de glace | Laissé, coût non mesuré |
 | -30 °C non annoncé aux joueurs | Corrigé : README |
 | Traite refusée : un client distant peut voir un seau plein que le serveur n'a pas donné | Ouvert, supposé, multijoueur non essayé |

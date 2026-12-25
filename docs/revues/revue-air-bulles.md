@@ -61,3 +61,8 @@ continue ; rangée d'air et bulles crevées lisibles à 31 et 44 % ; vertige de 
 nuit à 44 %, réveil avec 2 min de nausée et de faiblesse ; aucune erreur au journal du jeu. Dans une petite pièce à
 trois feux, l'air ne reste vicié que 50 s environ avant l'asphyxie : le vertige n'a pas le temps d'y venir. Non essayés
 en jeu : l'air sous 20 %, les sons, P1 et P2 (tests unitaires seulement).
+
+## Rectification du 25/12/2026
+
+La contre-revue de l'alpha.4 a montré que E7, A2, P1, P2, P3 et A6 n'étaient pas entièrement corrigés dans l'alpha.3 ni
+l'alpha.4. Les corrections sont dans `revue-contre-revue-alpha4.md`.
