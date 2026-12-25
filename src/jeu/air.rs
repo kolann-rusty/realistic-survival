@@ -755,26 +755,28 @@ impl mod_api::ItemPart for NonReparable {
 // ---------------------------------------------------------------- sommeil, /survie, oubli
 
 /// Au réveil, après une nuit sautée : une nuit dans une pièce close à l'air vicié se paie (§8.4).
-/// L'air est lu dans la zone du dormeur, celle qui a passé la nuit (revue S3).
-pub fn reveil(host: &mut dyn ServerHost, uuid: u128) {
+/// L'air est lu dans la zone du dormeur, celle qui a passé la nuit (revue S3). Vrai si la nuit était
+/// mauvaise : le joueur en lit la raison (ou l'écran de mort), que la ligne du réveil n'efface pas
+/// (contre-revue de l'alpha.4, A4-M4).
+pub fn reveil(host: &mut dyn ServerHost, uuid: u128) -> bool {
     if !module_actif() {
-        return;
+        return false;
     }
-    let Some(player) = host.player(uuid) else { return };
+    let Some(player) = host.player(uuid) else { return false };
     // Le créatif et le spectateur ne respirent pas l'air du mod (comme à chaque seconde, P5-C-M2).
     if player.is_creative(host).unwrap_or(false) || player.is_spectator(host).unwrap_or(false) {
-        return;
+        return false;
     }
     let entite = player.entity();
-    let (Some(position), Some(living)) = (entite.position(host), host.living(entite)) else { return };
+    let (Some(position), Some(living)) = (entite.position(host), host.living(entite)) else { return false };
     let (tete, pieds) = tete_et_pieds(position);
     let dimension = player.dimension(host).map(|d| d.to_string()).unwrap_or_default();
-    let Some(air) = jeu_thermique::air_du_dormeur(uuid, &dimension, tete, pieds) else { return };
+    let Some(air) = jeu_thermique::air_du_dormeur(uuid, &dimension, tete, pieds) else { return false };
     let r = etat::reglages();
     const DEUX_MINUTES: i32 = 2 * 60 * 20;
     const TRENTE_SECONDES: i32 = 30 * 20;
     match regles::reveil(air, r.difficulte == Difficulte::Exigeante) {
-        Reveil::Bon => {}
+        Reveil::Bon => return false,
         Reveil::Lourd => {
             effet_pour(host, living, "minecraft:nausea", 0, TRENTE_SECONDES);
             dire(host, player, "reveil_lourd", vec![]);
@@ -805,6 +807,7 @@ pub fn reveil(host: &mut dyn ServerHost, uuid: u128) {
             dire(host, player, "reveil_asphyxie", vec![]);
         }
     }
+    true
 }
 
 /// La ligne de l'air pour `/survie`, traduite côté client.

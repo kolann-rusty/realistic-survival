@@ -1609,7 +1609,7 @@ pub fn temps_saute(host: &mut dyn ServerHost, dimension: &str, from: i64, to: i6
         journal(&format!("nuit au lit : l'horloge saute de {from} à {to} (cause « {cause} »)"));
     }
     let secondes = secondes_reelles(dimension, from, to);
-    nuit_sautee(host, dimension, secondes, &nuit.dormeurs);
+    let mal_reveilles = nuit_sautee(host, dimension, secondes, &nuit.dormeurs);
     if dimension != lecture::OVERWORLD {
         return;
     }
@@ -1620,19 +1620,21 @@ pub fn temps_saute(host: &mut dyn ServerHost, dimension: &str, from: i64, to: i6
     // Le temps dormi à l'horloge réelle : 1 000 tics par heure (`jour::TICS_PAR_JOUR` / 24).
     let dormi = m.tics_reels(to).saturating_sub(m.tics_reels(from)).max(0) as f32 / 1_000.0;
     let ligne = crate::jeu::jour::ligne_du_reveil(dormi, &m.ciel_a(to));
-    for uuid in nuit.dormeurs {
+    // Une mauvaise nuit dit sa raison au même endroit de l'écran : la durée du sommeil lui cède la place.
+    for uuid in nuit.dormeurs.into_iter().filter(|u| !mal_reveilles.contains(u)) {
         if let Some(p) = host.player(uuid) {
             let _ = p.action_bar(host, ligne.clone());
         }
     }
 }
 
-fn nuit_sautee(host: &mut dyn ServerHost, dimension: &str, secondes: i64, dormeurs: &[u128]) {
+/// Rend les dormeurs qu'un air vicié a mal réveillés (`air::reveil`).
+fn nuit_sautee(host: &mut dyn ServerHost, dimension: &str, secondes: i64, dormeurs: &[u128]) -> Vec<u128> {
     if secondes <= 0 {
-        return;
+        return Vec::new();
     }
     let secondes = secondes.min(24_000 / 20) as u32;
-    let Some(level) = host.level(dimension) else { return };
+    let Some(level) = host.level(dimension) else { return Vec::new() };
     let r = etat::reglages();
     let thermique = r.modules.habitat && r.modele_habitat == ModeleHabitat::Thermique;
     if thermique {
@@ -1643,11 +1645,10 @@ fn nuit_sautee(host: &mut dyn ServerHost, dimension: &str, secondes: i64, dormeu
         }
     }
     crate::jeu::foyer::nuit(host, level, secondes);
-    if thermique {
-        for uuid in dormeurs {
-            crate::jeu::air::reveil(host, *uuid);
-        }
+    if !thermique {
+        return Vec::new();
     }
+    dormeurs.iter().copied().filter(|uuid| crate::jeu::air::reveil(host, *uuid)).collect()
 }
 
 /// Une nuit au lit fait reculer la maladie, une fois par jour de jeu : se coucher et se relever en
