@@ -1,7 +1,7 @@
 //! Ce que donnent les bêtes, selon la saison et leur stress (§10 B) : lait, œufs, laine. Les règles
 //! sont dans `domaine::elevage` ; ici, les accroches du jeu.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
 use mod_api::{EntityRef, Holder, ItemStack, LightLayer, LootDrops, PlayerRef, ServerHost, Text};
@@ -260,6 +260,17 @@ pub fn laine_du_distributeur(host: &mut dyn ServerHost, id: u32, kind: &str) {
 
 // ---------------------------------------------------------------- œufs
 
+/// Le tic de la dernière ponte de chaque poule. Le jeu laisse au moins 6 000 tics entre deux pontes : un
+/// œuf qui apparaît sur elle plus tôt n'est pas le sien (une machine en boucle le doublerait sans fin,
+/// contre-revue de l'alpha.4, A4-M1).
+static PONTES: LazyLock<Mutex<HashMap<u32, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+const ENTRE_DEUX_PONTES: i64 = 6_000;
+
+/// Cette ponte est-elle possible, d'après la précédente ?
+fn ponte_possible(derniere: Option<i64>, maintenant: i64) -> bool {
+    derniere.is_none_or(|d| !(0..ENTRE_DEUX_PONTES).contains(&(maintenant.saturating_sub(d))))
+}
+
 /// Un objet apparaît : est-ce un œuf qui vient d'être pondu ? Le jeu n'annonce pas la ponte
 /// (`entity_drop_item` ne la dit pas, vu en jeu le 22/12/2026), mais il pose l'œuf exactement où est
 /// la poule ; un œuf jeté ou craché par un distributeur part d'ailleurs. Selon la saison, la lumière
@@ -270,8 +281,17 @@ pub fn oeuf_retenu(host: &mut dyn ServerHost, id: u32, pos: [f64; 3]) -> bool {
     }
     let Some(ent) = host.entity(id) else { return false };
     let objet = mod_api::ItemEntityRef::new(ent);
-    let Some(mut pile) = objet.stack(host).filter(|s| est_un_oeuf(&s.item().id(host))) else { return false };
+    // Une poule pond un œuf à la fois, et personne ne l'a lancé.
+    let Some(mut pile) = objet.stack(host).filter(|s| s.count() == 1 && est_un_oeuf(&s.item().id(host))) else { return false };
+    if objet.owner(host).is_some() {
+        return false;
+    }
     let Some(poule) = pondeuse(host, ent, pos) else { return false };
+    let maintenant = etat::game_time();
+    if !ponte_possible(etat::verrou(&PONTES).get(&poule.id()).copied(), maintenant) {
+        return false;
+    }
+    etat::verrou(&PONTES).insert(poule.id(), maintenant);
     let saison = saison_ici(host, poule).map_or(1.0, |s| elevage::ponte(s, etable_eclairee(host, poule)));
     let n = elevage::recolte(pile.count(), saison * part_du_stress(host, poule.id()), tirage(poule.id()));
     if n > pile.count() && pile.set_count(n).is_ok() {
@@ -293,11 +313,26 @@ fn pondeuse(host: &dyn ServerHost, oeuf: EntityRef, pos: [f64; 3]) -> Option<Ent
 /// La poule est dans une étable (pièce suivie, litière ou râtelier proches) et il y fait clair.
 fn etable_eclairee(host: &dyn ServerHost, ent: EntityRef) -> bool {
     let (Some(level), Some(p)) = (ent.level(host), ent.block_position(host)) else { return false };
-    level.brightness(host, LightLayer::Block, p).unwrap_or(0) >= ECLAIRAGE
+    // La lumière se lit au-dessus : sur de la terre labourée ou de la boue, la poule est dans leur bloc.
+    level.brightness(host, LightLayer::Block, [p[0], p[1] + 1, p[2]]).unwrap_or(0) >= ECLAIRAGE
         && (thermique::piece_suivie(OVERWORLD, p).is_some() || reserves::dans_une_etable(level, p))
 }
 
 /// Un tirage de 0 à 1 propre à cette bête et à ce tic.
 fn tirage(id: u32) -> f32 {
     Hasard::new(etat::game_time() as u64 ^ ((id as u64) << 20)).fraction()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn une_poule_ne_pond_pas_deux_fois_de_suite() {
+        assert!(ponte_possible(None, 10));
+        assert!(!ponte_possible(Some(10), 10) && !ponte_possible(Some(10), 6_009));
+        assert!(ponte_possible(Some(10), 6_010));
+        // L'horloge du jeu a reculé : la poule n'est pas bloquée.
+        assert!(ponte_possible(Some(9_000), 10));
+    }
 }
