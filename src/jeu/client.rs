@@ -518,6 +518,7 @@ pub fn oublier_les_couleurs() {
     DEPUIS_REPEINT.store(u32::MAX, std::sync::atomic::Ordering::Relaxed);
     FORMAT_INCONNU.store(false, std::sync::atomic::Ordering::Relaxed);
     ETAT_SON.store(0, Ordering::Relaxed);
+    SOUFFLE_DANS.store(0, Ordering::Relaxed);
     *etat::verrou(&CACHE_GROTTE) = None;
     poser_les_feuillus(None);
     oublier_la_pluie_et_la_brume();
