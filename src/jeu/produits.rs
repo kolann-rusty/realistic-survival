@@ -1,7 +1,7 @@
 //! Ce que donnent les bêtes, selon la saison et leur stress (§10 B) : lait, œufs, laine. Les règles
 //! sont dans `domaine::elevage` ; ici, les accroches du jeu.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex};
 
 use mod_api::{EntityRef, Holder, ItemStack, LightLayer, LootDrops, PlayerRef, ServerHost, Text};
@@ -152,19 +152,12 @@ pub fn retenir_detresse(id: u32, kind: &str, stress: f32) {
 
 pub fn oublier_le_monde() {
     etat::verrou(&SANS_LAINE).clear();
-    etat::verrou(&PONTES).clear();
 }
 
 /// Une bête quitte le monde (morte, déchargée) : ce qui était retenu d'elle part avec.
 pub fn oublier_la_bete(id: u32, kind: &str) {
-    match kind {
-        MOUTON => {
-            etat::verrou(&SANS_LAINE).remove(&id);
-        }
-        POULE => {
-            etat::verrou(&PONTES).remove(&id);
-        }
-        _ => {}
+    if kind == MOUTON {
+        etat::verrou(&SANS_LAINE).remove(&id);
     }
 }
 
@@ -260,10 +253,9 @@ pub fn laine_du_distributeur(host: &mut dyn ServerHost, id: u32, kind: &str) {
 
 // ---------------------------------------------------------------- œufs
 
-/// Le tic de la dernière ponte de chaque poule. Le jeu laisse au moins 6 000 tics entre deux pontes : un
-/// œuf qui apparaît sur elle plus tôt n'est pas le sien (une machine en boucle le doublerait sans fin,
-/// contre-revue de l'alpha.4, A4-M1).
-static PONTES: LazyLock<Mutex<HashMap<u32, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Le jeu laisse au moins 6 000 tics entre deux pontes : un œuf qui apparaît plus tôt sur une poule n'est
+/// pas le sien (une machine en boucle le doublerait sans fin, contre-revue de l'alpha.4, A4-M1). La
+/// date de la dernière se garde avec la bête (`EtatBete::traite`).
 const ENTRE_DEUX_PONTES: i64 = 6_000;
 
 /// Cette ponte est-elle possible, d'après la précédente ?
@@ -286,12 +278,14 @@ pub fn oeuf_retenu(host: &mut dyn ServerHost, id: u32, pos: [f64; 3]) -> bool {
     if objet.owner(host).is_some() {
         return false;
     }
-    let Some(poule) = pondeuse(host, ent, pos) else { return false };
-    let maintenant = etat::game_time();
-    if !ponte_possible(etat::verrou(&PONTES).get(&poule.id()).copied(), maintenant) {
-        return false;
-    }
-    etat::verrou(&PONTES).insert(poule.id(), maintenant);
+    let Some(maintenant) = etat::calendrier() else { return false };
+    // Des poules serrées au même point : celle qui a pu pondre.
+    let pondeuse = pondeuses(host, ent, pos).into_iter().find_map(|p| {
+        lire(host, &BETE, Holder::Entity(p.id())).filter(|b| ponte_possible(b.traite, maintenant)).map(|b| (p, b))
+    });
+    let Some((poule, mut b)) = pondeuse else { return false };
+    b.traite = Some(maintenant);
+    ecrire(host, &BETE, Holder::Entity(poule.id()), b);
     let saison = saison_ici(host, poule).map_or(1.0, |s| elevage::ponte(s, etable_eclairee(host, poule)));
     let n = elevage::recolte(pile.count(), saison * part_du_stress(host, poule.id()), tirage(poule.id()));
     if n > pile.count() && pile.set_count(n).is_ok() {
@@ -300,14 +294,15 @@ pub fn oeuf_retenu(host: &mut dyn ServerHost, id: u32, pos: [f64; 3]) -> bool {
     n == 0
 }
 
-/// La poule adulte dont la position est exactement `pos`.
-fn pondeuse(host: &dyn ServerHost, oeuf: EntityRef, pos: [f64; 3]) -> Option<EntityRef> {
-    let level = oeuf.level(host)?;
-    level.entities_in(host, pos.map(|c| c - 0.1), pos.map(|c| c + 0.1))?.into_iter().find(|e| {
+/// Les poules adultes dont la position est exactement `pos`.
+fn pondeuses(host: &dyn ServerHost, oeuf: EntityRef, pos: [f64; 3]) -> Vec<EntityRef> {
+    let Some(level) = oeuf.level(host) else { return Vec::new() };
+    let proches = level.entities_in(host, pos.map(|c| c - 0.1), pos.map(|c| c + 0.1)).unwrap_or_default();
+    proches.into_iter().filter(|e| {
         e.kind(host).is_some_and(|k| k.id(host) == POULE)
             && !mod_api::LivingRef::new(*e).baby(host).unwrap_or(true)
             && e.position(host).is_some_and(|q| (0..3).all(|i| (q[i] - pos[i]).abs() < 0.01))
-    })
+    }).collect()
 }
 
 /// La poule est dans une étable (pièce suivie, litière ou râtelier proches) et il y fait clair.

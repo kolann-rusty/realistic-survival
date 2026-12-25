@@ -533,7 +533,7 @@ pub struct EtatBete {
     pub causes: u8,
     /// Jour du calendrier où son éleveur a été prévenu de sa souffrance (E1) ; `i64::MIN` : jamais.
     pub dit_jour: i64,
-    /// Tic du calendrier de sa dernière traite ; `None` : jamais traite.
+    /// Tic du calendrier de sa dernière traite, ou de sa dernière ponte ; `None` : jamais.
     pub traite: Option<i64>,
 }
 
