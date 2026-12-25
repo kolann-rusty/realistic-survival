@@ -261,6 +261,31 @@ pub fn marque(stack: &ItemStack, m: &Marque) -> Option<ItemStack> {
     Some(s)
 }
 
+/// L'objet sans sa marque ni son reflet, tel que le jeu le cuit : ses données vides partent aussi, sinon
+/// il ne s'empilerait plus.
+pub fn sans_marque(stack: &ItemStack) -> Option<ItemStack> {
+    const DONNEES: &str = "minecraft:custom_data";
+    let mut p = stack.components().map(|c| c.as_nbt().clone()).unwrap_or_default();
+    p.remove(&REFLET.into());
+    if let Some(Tag::Compound(d)) = p.get(&DONNEES.into()) {
+        let mut d = d.clone();
+        d.remove(&CLE.into());
+        if d.is_empty() {
+            p.remove(&DONNEES.into());
+        } else {
+            p.insert(DONNEES.into(), Tag::Compound(d));
+        }
+    }
+    let mut s = stack.clone();
+    s.set_components(p).ok()?;
+    Some(s)
+}
+
+/// L'âge à `maintenant` d'un aliment de cette marque resté où il a été vu.
+pub fn age_actuel_au(id: &str, m: &Marque, maintenant: i64) -> f32 {
+    age_a_present(id, m, maintenant, m.t)
+}
+
 /// La température que voit le joueur : la pièce où il est, sinon dehors (`None` : inconnue). La
 /// seule lecture de cette température pour la fraîcheur (F14).
 pub fn temperature_de(e: &EtatJoueur) -> Option<f32> {
@@ -995,7 +1020,8 @@ pub fn conteneur_ferme(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 
     if le_sien && !serveur::en_arrivee(uuid) {
         ecrire_la_temperature(host, uuid, None);
     }
-    fours::revoir(host, player, pos, true);
+    let partage = etat::verrou(&OUVERTS).values().any(|p| *p == pos);
+    fours::revoir(host, player, pos, true, partage);
     noter_les_sorties(host, player);
     conteneur(host, player, pos);
 }

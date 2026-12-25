@@ -363,13 +363,15 @@ impl Filiation {
     /// Une pile qui a une branche et que l'on revoit au chaud (`t`) le retient, une seule fois :
     /// l'air du sac redevenu froid ne l'efface pas. Revue dans un conteneur au frais, elle ouvre alors une
     /// branche : réchauffée en route, elle ne rejoint plus celles restées au froid (contre-revue de
-    /// l'alpha.4, A4-M3). Entre 8 et 9 °C, rien ne change : un coffre au seuil ne sépare pas ses piles.
+    /// l'alpha.4, A4-M3). Dans le sac, il faut plus de 9 °C ; un conteneur au-dessus de 8 °C le note sur
+    /// toutes ses piles, pour que celle qu'on y repose reste pareille à ses sœurs.
     pub fn selon_la_chaleur(self, t: f32) -> Filiation {
         if self.branche == 0 {
             return self;
         }
         let rechauffee = self.branche & RECHAUFFEE != 0;
-        let branche = if t > REFRIGERATEUR_MAX + 1.0 {
+        let seuil = if self.conteneur { REFRIGERATEUR_MAX } else { REFRIGERATEUR_MAX + 1.0 };
+        let branche = if t > seuil {
             self.branche | RECHAUFFEE
         } else if t <= REFRIGERATEUR_MAX && self.conteneur && rechauffee {
             Filiation::signature(self.branche, regime(t))
@@ -425,22 +427,42 @@ pub struct Plats {
 
 /// La cuisson d'un aliment au four, en tics.
 const CUISSON: i64 = 200;
+/// En deçà (6 heures de jeu), un plat resté au four est frais.
+const PLATS_A_DATER: i64 = 6_000;
 
 impl Plats {
-    /// La sortie du four revue : `n` plats `id` et `crus` à cuire. Les plats comptent depuis qu'ils sont
-    /// là si leur nombre s'explique par ceux d'avant et par la cuisson en cours ; à la fermeture
-    /// (`ferme`), le joueur a pu en prendre. Sinon (un entonnoir est passé), depuis maintenant : dans le
-    /// doute, ils sont frais.
+    /// La sortie du four revue : `n` plats `id` sans marque et `crus` à cuire. Leur date se garde si leur
+    /// nombre s'explique par ceux d'avant et par la cuisson ; les nouveaux y comptent pour leur part.
+    /// Dans le doute (un entonnoir est passé, le joueur en a pris), ils sont frais : depuis maintenant.
+    /// `ferme` : le joueur vient de fermer le four, il a pu changer ce qui reste à cuire.
     pub fn revus(avant: Option<&Plats>, id: String, n: u32, crus: u32, maintenant: i64, ferme: bool) -> Plats {
         let suite = avant.filter(|a| {
-            (a.n == 0 || a.id == id) && n <= a.n.saturating_add(a.crus) && (n >= a.n || ferme)
+            (a.n == 0 || a.id == id)
+                && n >= a.n
+                && (ferme || n.saturating_add(crus) == a.n.saturating_add(a.crus))
         });
         let depuis = match suite {
-            Some(a) if a.n > 0 => a.depuis,
-            Some(a) => a.vu.saturating_add(CUISSON.saturating_mul(n as i64)),
-            None => maintenant,
+            Some(a) if n == a.n && n > 0 => a.depuis,
+            Some(a) if n > 0 => {
+                let neufs = n - a.n;
+                let cuits = a.vu.saturating_add(CUISSON * i64::from(neufs)).min(maintenant);
+                let somme = i128::from(a.depuis) * i128::from(a.n) + i128::from(cuits) * i128::from(neufs);
+                (somme / i128::from(n)) as i64
+            }
+            _ => maintenant,
         };
         Plats { id, n, crus, vu: maintenant, depuis: depuis.min(maintenant) }
+    }
+
+    /// Des plats d'âge `age` (jours) laissés au four : leur date le redit.
+    pub fn d_age(id: String, n: u32, crus: u32, maintenant: i64, age: f32) -> Plats {
+        let depuis = maintenant.saturating_sub((age_lu(age) * TICS_PAR_JOUR) as i64);
+        Plats { id, n, crus, vu: maintenant, depuis }
+    }
+
+    /// Les plats sont là depuis assez longtemps pour que leur âge compte.
+    pub fn a_dater(&self) -> bool {
+        self.n > 0 && self.vu.saturating_sub(self.depuis) >= PLATS_A_DATER
     }
 }
 
@@ -495,6 +517,10 @@ mod tests {
         let neuve = Filiation::du_jour(0);
         assert_eq!(neuve.selon_la_chaleur(30.0), neuve);
         assert_eq!(sortie.selon_la_chaleur(8.4), sortie);
+        // Un cellier à 8,5 °C : la pile sortie, passée au chaud et reposée, retrouve ses sœurs.
+        let cellier = au_frigo.apres_passage(false, None).apres_passage(true, None).selon_la_chaleur(8.5);
+        let promenee = cellier.apres_passage(false, None).selon_la_chaleur(20.0);
+        assert_eq!(promenee.apres_passage(true, None).selon_la_chaleur(8.5), cellier);
     }
 
     #[test]
@@ -504,17 +530,29 @@ mod tests {
         let mis = Plats::revus(None, String::new(), 0, 8, 1_000, true);
         let cuits = Plats::revus(Some(&mis), steak(), 8, 0, 241_000, false);
         assert_eq!(cuits.depuis, 1_000 + 8 * 200);
-        // Encore là plus tard ; le joueur en prend trois : les autres gardent leur date.
+        assert!(cuits.a_dater() && !mis.a_dater());
         let plus_tard = Plats::revus(Some(&cuits), steak(), 8, 0, 300_000, false);
         assert_eq!(plus_tard.depuis, cuits.depuis);
-        assert_eq!(Plats::revus(Some(&plus_tard), steak(), 5, 0, 300_100, true).depuis, cuits.depuis);
+        // Le joueur les prend, remet huit crus et attend le premier, menu ouvert : il est frais.
+        assert_eq!(Plats::revus(Some(&plus_tard), steak(), 1, 7, 300_300, true).depuis, 300_300);
+        // Un vieux steak laissé là ne vieillit pas toute la fournée suivante.
+        let vieux = Plats::d_age(steak(), 1, 8, 1_000_000, 10.0);
+        assert_eq!(vieux.depuis, 1_000_000 - 240_000);
+        let mele = Plats::revus(Some(&vieux), steak(), 9, 0, 1_002_000, false);
+        assert!(mele.depuis > 1_002_000 - 40_000, "{}", mele.depuis);
+        // Un four nourri et vidé par des entonnoirs pendant dix jours : ses plats sont récents.
+        let plein = Plats::revus(None, String::new(), 0, 64, 0, true);
+        assert_eq!(Plats::revus(Some(&plein), steak(), 5, 20, 240_000, false).depuis, 240_000);
         // Un entonnoir en a pris, ou en a trop apporté, ou c'est un autre plat : depuis maintenant.
         assert_eq!(Plats::revus(Some(&cuits), steak(), 5, 0, 300_000, false).depuis, 300_000);
         assert_eq!(Plats::revus(Some(&cuits), steak(), 9, 0, 300_000, false).depuis, 300_000);
         assert_eq!(Plats::revus(Some(&cuits), "minecraft:baked_potato".into(), 8, 0, 300_000, false).depuis, 300_000);
         assert_eq!(Plats::revus(None, steak(), 8, 0, 300_000, false).depuis, 300_000);
-        // Rouvert pendant la cuisson : jamais dans l'avenir.
+        // Rouvert pendant la cuisson : jamais dans l'avenir. Des dates forgées ne débordent pas.
         assert_eq!(Plats::revus(Some(&mis), steak(), 1, 7, 1_100, false).depuis, 1_100);
+        let forge = Plats { id: steak(), n: 99, crus: 99, vu: i64::MAX, depuis: i64::MIN };
+        let r = Plats::revus(Some(&forge), steak(), 100, 98, i64::MIN, false);
+        assert!(!r.a_dater());
     }
 
     #[test]
