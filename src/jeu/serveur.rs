@@ -1951,6 +1951,7 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     b.causes = elevage::causes(&espece, &conditions) | if stress_air > 0.0 { elevage::CAUSE_AIR } else { 0 };
     // Trois jours de grâce depuis que le stress s'est allumé dans ce monde (A2).
     if elevage_en_grace() {
+        crate::jeu::produits::retenir_detresse(id, kind, b.stress);
         ecrire(host, &BETE, Holder::Entity(id), b);
         return;
     }

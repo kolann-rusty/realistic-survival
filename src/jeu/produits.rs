@@ -152,6 +152,20 @@ pub fn retenir_detresse(id: u32, kind: &str, stress: f32) {
 
 pub fn oublier_le_monde() {
     etat::verrou(&SANS_LAINE).clear();
+    etat::verrou(&PONTES).clear();
+}
+
+/// Une bête quitte le monde (morte, déchargée) : ce qui était retenu d'elle part avec.
+pub fn oublier_la_bete(id: u32, kind: &str) {
+    match kind {
+        MOUTON => {
+            etat::verrou(&SANS_LAINE).remove(&id);
+        }
+        POULE => {
+            etat::verrou(&PONTES).remove(&id);
+        }
+        _ => {}
+    }
 }
 
 /// Un distributeur ne tond pas un mouton trop stressé ; la main passe par `tonte_permise`, qui dit
@@ -204,7 +218,9 @@ pub fn laine_tondue(host: &mut dyn ServerHost, contexte: &LootDrops<'_>, chute: 
 }
 
 /// Un distributeur vient de tondre un mouton : `loot_drops` ne l'annonce pas (vu en jeu le
-/// 22/12/2026), la laine est donc réduite sur les objets qu'il vient de poser au-dessus de la bête.
+/// 22/12/2026), la laine est donc réduite sur les objets qu'il vient de poser au-dessus de la bête,
+/// jamais sous un bloc : dans les secondes qui suivent un chargement, un mouton trop stressé n'est pas
+/// encore dans `SANS_LAINE` et se laisse tondre (contre-revue de l'alpha.4, A4-M2).
 pub fn laine_du_distributeur(host: &mut dyn ServerHost, id: u32, kind: &str) {
     if kind != MOUTON || !etat::reglages().modules.elevage {
         return;
@@ -219,11 +235,13 @@ pub fn laine_du_distributeur(host: &mut dyn ServerHost, id: u32, kind: &str) {
         .filter_map(|e| {
             let objet = mod_api::ItemEntityRef::new(e);
             let neuf = objet.age(host).is_some_and(|a| a <= 0);
-            let pile = objet.stack(host).filter(|s| neuf && s.item().id(host).ends_with("_wool"))?;
+            // Le jeu pose la laine droit au-dessus de la bête : celle du mouton voisin est ailleurs.
+            let la = e.position(host).is_some_and(|q| (q[0] - p[0]).abs() < 0.05 && (q[2] - p[2]).abs() < 0.05);
+            let pile = objet.stack(host).filter(|s| neuf && la && s.item().id(host).ends_with("_wool"))?;
             Some((e, pile))
         })
         .collect();
-    let mut reste = elevage::laine_gardee(laines.iter().map(|(_, s)| s.count()).sum(), part, tirage(id));
+    let mut reste = elevage::laine_gardee(laines.iter().map(|(_, s)| s.count()).sum(), part, tirage(id)).max(1);
     for (e, pile) in laines {
         let n = pile.count().min(reste);
         reste -= n;

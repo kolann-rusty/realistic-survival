@@ -599,6 +599,10 @@ impl Hooks for RealisticSurvival {
         }
     }
 
+    fn entity_leave_level(&self, _host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
+        produits::oublier_la_bete(event.entity, event.kind);
+    }
+
     fn entity_tick_post(&self, host: &mut dyn ServerHost, event: &mut EntityTickPostEvent<'_>) {
         serveur::tick_bete(host, event.dimension, event.entity, event.kind);
     }
