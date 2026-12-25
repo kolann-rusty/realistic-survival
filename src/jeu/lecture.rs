@@ -7,7 +7,7 @@ use mod_api::{BlockState, EquipmentSlot, Host, LevelRef, LightLayer};
 
 use crate::domaine::abri::{Cellule, LecteurBlocs, isolation_bloc};
 use crate::domaine::climat::{self, Environnement, Profil, SourceVue};
-use crate::domaine::saisons::famille_du_biome;
+use crate::domaine::saisons::{Famille, famille_du_biome};
 use crate::domaine::thermique;
 use crate::domaine::vetements::Piece;
 use crate::jeu::etat::{self, ClimatChunk, PARTAGE};
@@ -505,8 +505,9 @@ pub fn environnement(
     let horloge = ciel.heure_horloge_solaire(heure);
     let ici = crate::domaine::meteo::pleut_ici(climat.famille, date, horloge, globale, true, r);
     let pleut = ici.pluie;
-    // Sous le ciel, l'air est celui du dehors : rien à lire.
-    let part_glace = if ciel_visible { 0.0 } else { part_de_glace(host, level, pos) };
+    // Sous le ciel, l'air est celui du dehors ; le Nether et l'End n'ont pas ces grottes : rien à lire.
+    let hors_monde = matches!(climat.famille, Famille::Nether | Famille::End);
+    let part_glace = if ciel_visible || hors_monde { 0.0 } else { part_de_glace(host, level, pos) };
     let hauteur = if part_glace > 0.0 { HAUTEUR_GROTTE_DE_GLACE } else { HAUTEUR_TERRAIN };
     let pleins = terrain_au_dessus(host, level, pos, ciel_visible, hauteur);
     Environnement {
