@@ -863,7 +863,10 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
     }
     crate::jeu::fraicheur::nettoyer_conteneur(host, uuid);
     let r = etat::reglages();
-    if !r.modules.temperature && !r.modules.hydratation && !r.modules.nutrition {
+    // L'air des pièces closes avance avec leur chaleur, plus bas : il a besoin de ce calcul même quand
+    // les trois modules du corps sont coupés (contre-revue de l'alpha.4, A4-m3).
+    let air_des_pieces = r.modules.habitat && r.modules.air;
+    if !r.modules.temperature && !r.modules.hydratation && !r.modules.nutrition && !air_des_pieces {
         envoyer_calendrier(host, player, &r);
         return;
     }
