@@ -2,12 +2,13 @@
 //! fraîcheur y bloquerait la cuisson suivante, qui ne s'empile que sur un plat identique : four fermé,
 //! ils n'en portent pas, et le four retient lui-même depuis quand ils sont là (`etat::PLATS`). À son
 //! ouverture, des plats d'un certain âge prennent leur marque : le joueur lit leur fraîcheur et les prend
-//! avec elle. À la fermeture, ceux qui restent la perdent et le four reprend leur date.
-//! Four cassé, sa date part avec lui : les plats qui en tombent sont frais.
+//! avec elle. À la fermeture, ceux qui restent la perdent et le four reprend leur âge. Des crus posés à
+//! côté de vieux plats ne cuisent donc qu'une fois ceux-ci pris, ou le four fermé.
+//! Leur âge compte depuis le premier regard qui les a vus cuits. Four cassé, il part avec lui.
 
 use mod_api::{Holder, ItemPlace, ItemStack, LevelRef, PlayerRef, ServerHost, Tag};
 
-use crate::domaine::conservation::{self, Filiation, Lieu, Plats, Vieilli};
+use crate::domaine::conservation::{self, Filiation, Lieu, Plats};
 use crate::jeu::etat::{self, PLATS};
 use crate::jeu::fraicheur::{self, Marque};
 use crate::jeu::lecture;
@@ -39,13 +40,15 @@ pub fn revoir(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], ferme
         .map(|s| (s.item().id(host).to_string(), s))
         .filter(|(id, _)| conservation::duree(id).is_some());
     let holder = Holder::BlockEntity(pos);
+    let Some(t) = fraicheur::temperature_du_conteneur(host, player, pos) else { return };
+    let lieu = Lieu::conteneur(t);
     if let Some((id, s)) = &plat
         && let Some(m) = fraicheur::lu(s)
     {
         // Déjà marqué : ouvert par un autre joueur, ou resté tel quel après un arrêt brutal.
         if ferme && !partage && fraicheur::sans_marque(s).is_some_and(|nu| changer_la_sortie(host, level, pos, &nu)) {
-            let age = fraicheur::age_actuel_au(id, &m, maintenant);
-            ecrire_si_change(host, &PLATS, holder, Plats::d_age(id.clone(), s.count(), crus, maintenant, age));
+            let etat = conservation::vieillir(id, m.etat(), maintenant.saturating_sub(m.vu), lieu).unwrap_or(m.etat());
+            ecrire_si_change(host, &PLATS, holder, Plats { id: id.clone(), n: s.count(), crus, etat, vu: maintenant });
         }
         return;
     }
@@ -55,18 +58,17 @@ pub fn revoir(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], ferme
         return;
     }
     // Les plats datés portaient leur marque, four ouvert : ceux d'à présent, sans marque, sont neufs.
-    let avant = avant.filter(|a| !(ferme && a.a_dater()));
-    let plats = Plats::revus(avant.as_ref(), id, n, crus, maintenant, ferme);
+    let avant = avant.filter(|a| !(ferme && a.crus == 0 && a.a_dater()));
+    let plats = Plats::revus(avant.as_ref(), id, n, crus, maintenant, lieu, ferme);
     // Pendant une cuisson, la marque l'arrêterait : les plats restent nus.
     if !ferme
         && crus == 0
         && plats.a_dater()
-        && let Some((id, s)) = &plat
-        && let Some(t) = fraicheur::temperature_du_conteneur(host, player, pos)
-        && let Some(v) =
-            conservation::vieillir(id, Vieilli { age: 0.0, gel: 0.0, degel: 0.0 }, maintenant.saturating_sub(plats.depuis), Lieu::conteneur(t))
-        && let Some(date) =
-            fraicheur::marque(s, &Marque::apres(v, Filiation::de_naissance(maintenant, v.age), maintenant, Some(t)))
+        && let Some((_, s)) = &plat
+        && let Some(date) = fraicheur::marque(
+            s,
+            &Marque::apres(plats.etat, Filiation::de_naissance(maintenant, plats.etat.age), maintenant, Some(t)),
+        )
     {
         changer_la_sortie(host, level, pos, &date);
     }
@@ -94,5 +96,5 @@ fn changer_la_sortie(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], 
     }
     let mut d = mod_api::Compound::new();
     d.insert("Items".into(), Tag::List(objets));
-    four.merge_data_quiet(host, d).is_ok()
+    matches!(four.merge_data_quiet(host, d), Ok(true))
 }

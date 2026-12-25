@@ -278,7 +278,8 @@ pub fn oeuf_retenu(host: &mut dyn ServerHost, id: u32, pos: [f64; 3]) -> bool {
     if objet.owner(host).is_some() {
         return false;
     }
-    let Some(maintenant) = etat::calendrier() else { return false };
+    // Le temps du jeu, qui avance même quand le jour est arrêté.
+    let maintenant = etat::game_time();
     // Des poules serrées au même point : celle qui a pu pondre.
     let pondeuse = pondeuses(host, ent, pos).into_iter().find_map(|p| {
         lire(host, &BETE, Holder::Entity(p.id())).filter(|b| ponte_possible(b.traite, maintenant)).map(|b| (p, b))

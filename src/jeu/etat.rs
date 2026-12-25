@@ -533,7 +533,7 @@ pub struct EtatBete {
     pub causes: u8,
     /// Jour du calendrier où son éleveur a été prévenu de sa souffrance (E1) ; `i64::MIN` : jamais.
     pub dit_jour: i64,
-    /// Tic du calendrier de sa dernière traite, ou de sa dernière ponte ; `None` : jamais.
+    /// Tic du calendrier de sa dernière traite, ou tic du jeu de sa dernière ponte ; `None` : jamais.
     pub traite: Option<i64>,
 }
 
@@ -616,11 +616,21 @@ pub static ELEVAGE: AttachmentType<Elevage> = AttachmentType {
     sync: false,
 };
 
+fn plats_vides() -> crate::domaine::conservation::Plats {
+    crate::domaine::conservation::Plats {
+        id: String::new(),
+        n: 0,
+        crus: 0,
+        etat: crate::domaine::conservation::Vieilli::FRAIS,
+        vu: 0,
+    }
+}
+
 /// Les plats de la sortie d'un four, gardés sur le four (`jeu::fours`).
 pub static PLATS: AttachmentType<crate::domaine::conservation::Plats> = AttachmentType {
     namespace: MOD_ID,
     name: "plats",
-    default: Default::default,
+    default: plats_vides,
     codec: Some(AttachmentCodec {
         encode: |p| {
             let mut m = Compound::new();
@@ -629,13 +639,15 @@ pub static PLATS: AttachmentType<crate::domaine::conservation::Plats> = Attachme
             ecrire_i64(&mut m, "n", p.n as i64);
             ecrire_i64(&mut m, "crus", p.crus as i64);
             ecrire_i64(&mut m, "vu", p.vu);
-            ecrire_i64(&mut m, "depuis", p.depuis);
+            ecrire_f32(&mut m, "age", p.etat.age);
+            ecrire_f32(&mut m, "gel", p.etat.gel);
+            ecrire_f32(&mut m, "degel", p.etat.degel);
             Ok(m)
         },
         decode: |m| {
             // Une version inconnue : rien de retenu, les plats comptent depuis le prochain regard.
             if lire_i64(m, "v", 0) > 1 {
-                return Ok(Default::default());
+                return Ok(plats_vides());
             }
             let nombre = |cle| lire_i64(m, cle, 0).clamp(0, 99) as u32;
             Ok(crate::domaine::conservation::Plats {
@@ -646,7 +658,11 @@ pub static PLATS: AttachmentType<crate::domaine::conservation::Plats> = Attachme
                 n: nombre("n"),
                 crus: nombre("crus"),
                 vu: lire_i64(m, "vu", 0),
-                depuis: lire_i64(m, "depuis", 0),
+                etat: crate::domaine::conservation::Vieilli {
+                    age: lire_f32(m, "age", 0.0),
+                    gel: lire_f32(m, "gel", 0.0),
+                    degel: lire_f32(m, "degel", 0.0),
+                },
             })
         },
     }),

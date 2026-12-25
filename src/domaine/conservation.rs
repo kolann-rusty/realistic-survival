@@ -415,54 +415,44 @@ pub fn par_ages_voisins(id: &str, ages: &[f32]) -> Vec<Vec<usize>> {
 }
 
 /// Ce qu'un four retient de sa sortie entre deux regards : les plats `id`, leur nombre `n`, ce qui restait
-/// à cuire (`crus`), quand (`vu`) et depuis quand les plats sont là (`depuis`, tics du calendrier).
-#[derive(Clone, Debug, Default, PartialEq)]
+/// à cuire (`crus`), leur état (`etat`) et quand il valait (`vu`, tic du calendrier).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Plats {
     pub id: String,
     pub n: u32,
     pub crus: u32,
+    pub etat: Vieilli,
     pub vu: i64,
-    pub depuis: i64,
 }
 
-/// La cuisson d'un aliment au four, en tics.
-const CUISSON: i64 = 200;
-/// En deçà (6 heures de jeu), un plat resté au four est frais.
-const PLATS_A_DATER: i64 = 6_000;
+/// En deçà (6 heures à vitesse 1), un plat resté au four est frais.
+const PLATS_A_DATER: f32 = 0.25;
 
 impl Plats {
-    /// La sortie du four revue : `n` plats `id` sans marque et `crus` à cuire. Leur date se garde si leur
-    /// nombre s'explique par ceux d'avant et par la cuisson ; les nouveaux y comptent pour leur part.
-    /// Dans le doute (un entonnoir est passé, le joueur en a pris), ils sont frais : depuis maintenant.
-    /// `ferme` : le joueur vient de fermer le four, il a pu changer ce qui reste à cuire.
-    pub fn revus(avant: Option<&Plats>, id: String, n: u32, crus: u32, maintenant: i64, ferme: bool) -> Plats {
+    /// La sortie du four revue à `lieu` : `n` plats `id` sans marque et `crus` à cuire. Ceux d'avant ont
+    /// vieilli depuis, ceux qui s'y ajoutent sont neufs et comptent pour leur part : quand ils ont fini
+    /// de cuire ne se sait pas (le four s'arrête la nuit sautée et loin des joueurs). Dans le doute (un
+    /// entonnoir est passé, le joueur en a pris), tous sont frais. `ferme` : le joueur vient de fermer
+    /// le four, il a pu changer ce qui reste à cuire.
+    pub fn revus(avant: Option<&Plats>, id: String, n: u32, crus: u32, maintenant: i64, lieu: Lieu, ferme: bool) -> Plats {
         let suite = avant.filter(|a| {
-            (a.n == 0 || a.id == id)
+            a.n > 0
+                && a.id == id
                 && n >= a.n
                 && (ferme || n.saturating_add(crus) == a.n.saturating_add(a.crus))
         });
-        let depuis = match suite {
-            Some(a) if n == a.n && n > 0 => a.depuis,
-            Some(a) if n > 0 => {
-                let neufs = n - a.n;
-                let cuits = a.vu.saturating_add(CUISSON * i64::from(neufs)).min(maintenant);
-                let somme = i128::from(a.depuis) * i128::from(a.n) + i128::from(cuits) * i128::from(neufs);
-                (somme / i128::from(n)) as i64
-            }
-            _ => maintenant,
-        };
-        Plats { id, n, crus, vu: maintenant, depuis: depuis.min(maintenant) }
+        let etat = suite
+            .and_then(|a| {
+                let v = vieillir(&id, a.etat, maintenant.saturating_sub(a.vu), lieu)?;
+                Some(if n == a.n { v } else { Vieilli { age: v.age * (a.n as f32 / n as f32), ..Vieilli::FRAIS } })
+            })
+            .unwrap_or(Vieilli::FRAIS);
+        Plats { id, n, crus, etat, vu: maintenant }
     }
 
-    /// Des plats d'âge `age` (jours) laissés au four : leur date le redit.
-    pub fn d_age(id: String, n: u32, crus: u32, maintenant: i64, age: f32) -> Plats {
-        let depuis = maintenant.saturating_sub((age_lu(age) * TICS_PAR_JOUR) as i64);
-        Plats { id, n, crus, vu: maintenant, depuis }
-    }
-
-    /// Les plats sont là depuis assez longtemps pour que leur âge compte.
+    /// Les plats sont là depuis assez longtemps pour que leur âge compte, ou ils ont gelé.
     pub fn a_dater(&self) -> bool {
-        self.n > 0 && self.vu.saturating_sub(self.depuis) >= PLATS_A_DATER
+        self.n > 0 && (self.etat.age >= PLATS_A_DATER || gele(self.etat.gel))
     }
 }
 
@@ -524,35 +514,34 @@ mod tests {
     }
 
     #[test]
-    fn les_plats_d_un_four_comptent_depuis_leur_cuisson() {
+    fn les_plats_d_un_four_vieillissent_une_fois() {
         let steak = || "minecraft:cooked_beef".to_string();
-        // Huit steaks mis à cuire, four fermé, rouvert dix jours plus tard.
-        let mis = Plats::revus(None, String::new(), 0, 8, 1_000, true);
-        let cuits = Plats::revus(Some(&mis), steak(), 8, 0, 241_000, false);
-        assert_eq!(cuits.depuis, 1_000 + 8 * 200);
-        assert!(cuits.a_dater() && !mis.a_dater());
-        let plus_tard = Plats::revus(Some(&cuits), steak(), 8, 0, 300_000, false);
-        assert_eq!(plus_tard.depuis, cuits.depuis);
-        // Le joueur les prend, remet huit crus et attend le premier, menu ouvert : il est frais.
-        assert_eq!(Plats::revus(Some(&plus_tard), steak(), 1, 7, 300_300, true).depuis, 300_300);
+        let jour = TICS_PAR_JOUR as i64;
+        let revus = |a: &Plats, n, crus, quand, t, ferme| Plats::revus(Some(a), steak(), n, crus, quand, Lieu::conteneur(t), ferme);
+        let mis = Plats::revus(None, String::new(), 0, 8, 0, Lieu::conteneur(20.0), true);
+        // Cuits on ne sait quand : frais au premier regard.
+        let cuits = revus(&mis, 8, 0, 6 * jour, 20.0, false);
+        assert_eq!(cuits.etat, Vieilli::FRAIS);
+        assert!(!cuits.a_dater());
+        for t in [5.0, 20.0, 30.0] {
+            let deux_jours = revus(&cuits, 8, 0, 8 * jour, t, false);
+            assert_eq!(Some(deux_jours.etat), vieillir(&steak(), Vieilli::FRAIS, 2 * jour, Lieu::conteneur(t)));
+            // Ouvrir et fermer au même moment ne change rien.
+            let encore = (0..4).fold(deux_jours.clone(), |p, k| revus(&p, 8, 0, 8 * jour, t, k % 2 == 0));
+            assert_eq!(encore, deux_jours);
+        }
+        let vieux = revus(&cuits, 1, 8, 8 * jour, 20.0, false);
+        assert_eq!(vieux.etat, Vieilli::FRAIS, "un entonnoir en a pris");
         // Un vieux steak laissé là ne vieillit pas toute la fournée suivante.
-        let vieux = Plats::d_age(steak(), 1, 8, 1_000_000, 10.0);
-        assert_eq!(vieux.depuis, 1_000_000 - 240_000);
-        let mele = Plats::revus(Some(&vieux), steak(), 9, 0, 1_002_000, false);
-        assert!(mele.depuis > 1_002_000 - 40_000, "{}", mele.depuis);
-        // Un four nourri et vidé par des entonnoirs pendant dix jours : ses plats sont récents.
-        let plein = Plats::revus(None, String::new(), 0, 64, 0, true);
-        assert_eq!(Plats::revus(Some(&plein), steak(), 5, 20, 240_000, false).depuis, 240_000);
-        // Un entonnoir en a pris, ou en a trop apporté, ou c'est un autre plat : depuis maintenant.
-        assert_eq!(Plats::revus(Some(&cuits), steak(), 5, 0, 300_000, false).depuis, 300_000);
-        assert_eq!(Plats::revus(Some(&cuits), steak(), 9, 0, 300_000, false).depuis, 300_000);
-        assert_eq!(Plats::revus(Some(&cuits), "minecraft:baked_potato".into(), 8, 0, 300_000, false).depuis, 300_000);
-        assert_eq!(Plats::revus(None, steak(), 8, 0, 300_000, false).depuis, 300_000);
-        // Rouvert pendant la cuisson : jamais dans l'avenir. Des dates forgées ne débordent pas.
-        assert_eq!(Plats::revus(Some(&mis), steak(), 1, 7, 1_100, false).depuis, 1_100);
-        let forge = Plats { id: steak(), n: 99, crus: 99, vu: i64::MAX, depuis: i64::MIN };
-        let r = Plats::revus(Some(&forge), steak(), 100, 98, i64::MIN, false);
-        assert!(!r.a_dater());
+        let dix = Plats { id: steak(), n: 1, crus: 8, etat: Vieilli { age: 10.0, ..Vieilli::FRAIS }, vu: 0 };
+        let mele = revus(&dix, 9, 0, 0, 20.0, false);
+        assert!((mele.etat.age - 10.0 / 9.0).abs() < 1e-3);
+        // Un four servi et vidé pendant dix jours, même nombre par hasard : dans le doute, frais.
+        assert_eq!(revus(&dix, 1, 20, 10 * jour, 20.0, false).etat, Vieilli::FRAIS);
+        // Un autre plat ; des données forgées.
+        assert_eq!(Plats::revus(Some(&dix), "minecraft:baked_potato".into(), 1, 8, jour, Lieu::conteneur(20.0), false).etat, Vieilli::FRAIS);
+        let forge = Plats { etat: Vieilli { age: f32::NAN, gel: f32::INFINITY, degel: -1.0 }, vu: i64::MIN, ..dix };
+        assert!(revus(&forge, 1, 8, i64::MAX, 20.0, false).etat.age.is_finite());
     }
 
     #[test]

@@ -103,7 +103,7 @@ impl Marque {
     }
 
     /// L'état de l'aliment que dit la marque.
-    fn etat(&self) -> Vieilli {
+    pub fn etat(&self) -> Vieilli {
         Vieilli { age: self.age, gel: self.gel, degel: self.degel }
     }
 
@@ -279,11 +279,6 @@ pub fn sans_marque(stack: &ItemStack) -> Option<ItemStack> {
     let mut s = stack.clone();
     s.set_components(p).ok()?;
     Some(s)
-}
-
-/// L'âge à `maintenant` d'un aliment de cette marque resté où il a été vu.
-pub fn age_actuel_au(id: &str, m: &Marque, maintenant: i64) -> f32 {
-    age_a_present(id, m, maintenant, m.t)
 }
 
 /// La température que voit le joueur : la pièce où il est, sinon dehors (`None` : inconnue). La
