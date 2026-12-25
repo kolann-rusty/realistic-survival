@@ -147,7 +147,7 @@ mod tests {
         let mut v = vec![
             GOUTTE, GERME, ABRI, VENT, VENT_BRULANT, MOUILLE, FEU, BEAU, PLUIE, NEIGE, NUIT_CLAIRE,
             BROUILLARD, FLOCON, FLAMME, FLECHE_BAISSE, FLECHE_HAUSSE, EXCL, THERMO, SAISON7,
-            FLECHE_ACTION,
+            FLECHE_ACTION, BULLE_LOURDE, BULLE_VICIEE, BULLE_GOUDRON, BULLE_VIDE,
         ];
         v.extend(NUTRI);
         v

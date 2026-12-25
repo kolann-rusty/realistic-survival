@@ -140,7 +140,7 @@ pub fn dessiner(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     };
     let air = crate::domaine::air::bulles(e.air, reserve).filter(|_| !entite.is_under_water(host).unwrap_or(false));
     if let Some(pleines) = air {
-        elements::air(draw, &ecran, places::y_air(&ecran, rangs_monture(host, entite)), e.air, pleines, horloge::secousse());
+        elements::air(draw, &ecran, places::y_air(&ecran, rangs_monture(host, entite)), e.air, pleines, horloge::secousse(), reserve < 1.0);
     }
     let bas_cartes = gh - 64.0;
     // Les cartes du bas (température, soif, nutrition), rangées ensemble à la fin.

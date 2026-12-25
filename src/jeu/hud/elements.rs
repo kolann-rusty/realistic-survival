@@ -118,7 +118,8 @@ pub fn germe(draw: &mut dyn DrawContext, x: f32, y: f32, stade: u8) {
 /// La rangée d'air vicié : dix bulles calées à droite comme celles du jeu, jaunies, brunes puis
 /// engluées de goudron ; les pleines à droite.
 /// À l'asphyxie la rangée tremble : les bulles qui restent ne sont pas une marge, on perd de la vie.
-pub fn air(draw: &mut dyn DrawContext, e: &Ecran, y: f32, air: u8, pleines: u8, secousse: u8) {
+/// `du_jeu` : le jeu dessine ses bulles bleues dessous ; la rangée qui tremble les laisserait dépasser.
+pub fn air(draw: &mut dyn DrawContext, e: &Ecran, y: f32, air: u8, pleines: u8, secousse: u8, du_jeu: bool) {
     let (pleine, blesse) = match Stade::de(f32::from(air)) {
         Stade::Bon | Stade::Lourd => (g::BULLE_LOURDE, false),
         Stade::Vicie => (g::BULLE_VICIEE, false),
@@ -127,6 +128,9 @@ pub fn air(draw: &mut dyn DrawContext, e: &Ecran, y: f32, air: u8, pleines: u8, 
     for i in 0..10u8 {
         let x = e.hb_x + places::BARRE_L - 9.0 - f32::from(i) * 8.0;
         let saut = if blesse && (i + secousse).is_multiple_of(2) { 1.0 } else { 0.0 };
+        if blesse && du_jeu {
+            sprite(draw, g::BULLE_VIDE, x, y, &[]);
+        }
         sprite(draw, if i < pleines { pleine } else { g::BULLE_VIDE }, x, y - saut, &[]);
     }
 }
