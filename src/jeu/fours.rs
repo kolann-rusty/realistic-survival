@@ -5,7 +5,7 @@
 //! avec elle. À la fermeture, ceux qui restent la perdent et le four reprend leur date.
 //! Four cassé, sa date part avec lui : les plats qui en tombent sont frais.
 
-use mod_api::{Holder, ItemPlace, PlayerRef, ServerHost};
+use mod_api::{Holder, ItemPlace, ItemStack, LevelRef, PlayerRef, ServerHost, Tag};
 
 use crate::domaine::conservation::{self, Filiation, Lieu, Plats, Vieilli};
 use crate::jeu::etat::{self, PLATS};
@@ -43,8 +43,7 @@ pub fn revoir(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], ferme
         && let Some(m) = fraicheur::lu(s)
     {
         // Déjà marqué : ouvert par un autre joueur, ou resté tel quel après un arrêt brutal.
-        if ferme && !partage && let Some(nu) = fraicheur::sans_marque(s) {
-            crate::jeu::eau::remplacer(host, &place(SORTIE), nu);
+        if ferme && !partage && fraicheur::sans_marque(s).is_some_and(|nu| changer_la_sortie(host, level, pos, &nu)) {
             let age = fraicheur::age_actuel_au(id, &m, maintenant);
             ecrire_si_change(host, &PLATS, holder, Plats::d_age(id.clone(), s.count(), crus, maintenant, age));
         }
@@ -69,7 +68,31 @@ pub fn revoir(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], ferme
         && let Some(date) =
             fraicheur::marque(s, &Marque::apres(v, Filiation::de_naissance(maintenant, v.age), maintenant, Some(t)))
     {
-        crate::jeu::eau::remplacer(host, &place(SORTIE), date);
+        changer_la_sortie(host, level, pos, &date);
     }
     ecrire_si_change(host, &PLATS, holder, plats);
+}
+
+/// Les composants de l'objet en sortie remplacés par ceux de `objet`, dans les données du four. Un
+/// emplacement s'y refuse : la sortie n'accepte aucun dépôt, et l'objet partirait dans l'entrée (vu en
+/// jeu le 25/12/2026). Vrai si c'est fait.
+fn changer_la_sortie(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], objet: &ItemStack) -> bool {
+    let Some(four) = host.block_entity(level, pos) else { return false };
+    let Some(Tag::List(mut objets)) = four.data(host).and_then(|d| d.get(&"Items".into()).cloned()) else { return false };
+    let sortie = objets.iter_mut().find_map(|o| match o {
+        Tag::Compound(o) if matches!(o.get(&"Slot".into()), Some(Tag::Byte(b)) if *b as usize == SORTIE) => Some(o),
+        _ => None,
+    });
+    let Some(sortie) = sortie else { return false };
+    match objet.components().map(|c| c.as_nbt().clone()).filter(|c| !c.is_empty()) {
+        Some(c) => {
+            sortie.insert("components".into(), Tag::Compound(c));
+        }
+        None => {
+            sortie.remove(&"components".into());
+        }
+    }
+    let mut d = mod_api::Compound::new();
+    d.insert("Items".into(), Tag::List(objets));
+    four.merge_data_quiet(host, d).is_ok()
 }
