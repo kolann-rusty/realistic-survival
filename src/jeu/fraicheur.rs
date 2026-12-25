@@ -48,14 +48,15 @@ use crate::domaine::conservation::{
 };
 use crate::jeu::eau::{composant, donnees_changees};
 use crate::jeu::etat::{self, EtatJoueur, JOUEUR};
+use crate::jeu::fours;
 use crate::jeu::serveur::{self, journal_une_fois, lire};
 
 /// Clé de la marque dans les données de l'objet.
 const CLE: &str = "realistic_survival:frais";
 /// Les emplacements du sac et de la barre.
-const SAC: std::ops::Range<i32> = 0..36;
+pub const SAC: std::ops::Range<i32> = 0..36;
 /// La main gauche.
-const MAIN_GAUCHE: i32 = -106;
+pub const MAIN_GAUCHE: i32 = -106;
 /// Une passe par minute dans l'inventaire de chaque joueur.
 pub const PERIODE: i64 = 1200;
 /// Emplacements d'un conteneur regardés à chaque passe (un mod peut en offrir des milliers) : la
@@ -107,7 +108,7 @@ impl Marque {
     }
 
     /// La marque d'après un passage, vu `maintenant` à `t` °C.
-    fn apres(v: Vieilli, filiation: Filiation, maintenant: i64, t: Option<f32>) -> Marque {
+    pub fn apres(v: Vieilli, filiation: Filiation, maintenant: i64, t: Option<f32>) -> Marque {
         Marque { age: v.age, vu: maintenant, t, gel: v.gel, degel: v.degel, filiation, sortie: None }
     }
 }
@@ -249,7 +250,7 @@ fn patch_avec_reflet(patch: &Compound, reflet: bool) -> Option<Compound> {
 
 /// L'objet portant cette marque, et le reflet d'un objet enchanté s'il est congelé (module allumé ;
 /// coupé, le reflet part : rien ne dirait pourquoi l'aliment brille).
-fn marque(stack: &ItemStack, m: &Marque) -> Option<ItemStack> {
+pub fn marque(stack: &ItemStack, m: &Marque) -> Option<ItemStack> {
     let mut s = donnees_changees(stack, |d| {
         d.insert(CLE.into(), Tag::Compound(donnees_de(m)));
     })?;
@@ -922,9 +923,9 @@ pub fn conteneur(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) {
     let Some(taille) = level.capability(host, &mod_api::ITEMS, pos, None).map(|h| h.size(host)) else { return };
     let mut places = emplacements(level, pos, taille);
     // La sortie d'un four n'est pas marquée : la cuisson suivante, sans marque, ne s'y empilerait plus
-    // et le four s'arrêterait. Le joueur qui prend le plat le marque.
-    if crate::jeu::lecture::bloc_a(host, level, pos).is_some_and(|b| est_un_four(&b.nom)) {
-        places.retain(|p| !matches!(p, ItemPlace::BlockEntity { slot: SORTIE_DU_FOUR, .. }));
+    // et le four s'arrêterait. Le four retient depuis quand le plat est là (`fours`).
+    if crate::jeu::lecture::bloc_a(host, level, pos).is_some_and(|b| fours::est_un_four(&b.nom)) {
+        places.retain(|p| !matches!(p, ItemPlace::BlockEntity { slot: fours::SORTIE, .. }));
     }
     let t_joueur = temperature_du_joueur(host, player.uuid());
     let ecrits = mettre_a_jour(host, &places, maintenant, Lieu::conteneur(t), t_joueur, actif);
@@ -934,17 +935,9 @@ pub fn conteneur(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) {
     }
 }
 
-/// L'emplacement où un four pose ce qu'il a cuit.
-const SORTIE_DU_FOUR: usize = 2;
-
-/// Les blocs du jeu qui empilent leur cuisson en `SORTIE_DU_FOUR`.
-fn est_un_four(nom: &str) -> bool {
-    matches!(nom, "minecraft:furnace" | "minecraft:smoker" | "minecraft:blast_furnace")
-}
-
 /// La température du conteneur en `pos`, celle qui fait vieillir ce qu'il garde
 /// (`serveur::temperature_de_stockage`) : la seule lecture pour la fraîcheur et pour son titre.
-fn temperature_du_conteneur(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> Option<f32> {
+pub fn temperature_du_conteneur(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> Option<f32> {
     let level = player.level(host)?;
     let dimension = player.dimension(host).map(|d| d.to_string()).unwrap_or_default();
     serveur::temperature_de_stockage(host, level, &dimension, pos).filter(|t| t.is_finite())
@@ -1002,6 +995,7 @@ pub fn conteneur_ferme(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 
     if le_sien && !serveur::en_arrivee(uuid) {
         ecrire_la_temperature(host, uuid, None);
     }
+    fours::revoir(host, player, pos, true);
     noter_les_sorties(host, player);
     conteneur(host, player, pos);
 }
@@ -1415,8 +1409,8 @@ mod tests {
 
     #[test]
     fn seuls_les_fours_gardent_leur_sortie_sans_marque() {
-        assert!(["furnace", "smoker", "blast_furnace"].iter().all(|n| est_un_four(&format!("minecraft:{n}"))));
-        assert!(!est_un_four("minecraft:chest") && !est_un_four("minecraft:barrel"));
+        assert!(["furnace", "smoker", "blast_furnace"].iter().all(|n| fours::est_un_four(&format!("minecraft:{n}"))));
+        assert!(!fours::est_un_four("minecraft:chest") && !fours::est_un_four("minecraft:barrel"));
     }
 
     #[test]

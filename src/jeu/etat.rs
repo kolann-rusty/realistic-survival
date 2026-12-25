@@ -616,6 +616,44 @@ pub static ELEVAGE: AttachmentType<Elevage> = AttachmentType {
     sync: false,
 };
 
+/// Les plats de la sortie d'un four, gardés sur le four (`jeu::fours`).
+pub static PLATS: AttachmentType<crate::domaine::conservation::Plats> = AttachmentType {
+    namespace: MOD_ID,
+    name: "plats",
+    default: Default::default,
+    codec: Some(AttachmentCodec {
+        encode: |p| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", 1);
+            m.insert("id".into(), Tag::String(p.id.as_str().into()));
+            ecrire_i64(&mut m, "n", p.n as i64);
+            ecrire_i64(&mut m, "crus", p.crus as i64);
+            ecrire_i64(&mut m, "vu", p.vu);
+            ecrire_i64(&mut m, "depuis", p.depuis);
+            Ok(m)
+        },
+        decode: |m| {
+            // Une version inconnue : rien de retenu, les plats comptent depuis le prochain regard.
+            if lire_i64(m, "v", 0) > 1 {
+                return Ok(Default::default());
+            }
+            let nombre = |cle| lire_i64(m, cle, 0).clamp(0, 99) as u32;
+            Ok(crate::domaine::conservation::Plats {
+                id: match m.get(&"id".into()) {
+                    Some(Tag::String(s)) => s.to_string_lossy().to_string(),
+                    _ => String::new(),
+                },
+                n: nombre("n"),
+                crus: nombre("crus"),
+                vu: lire_i64(m, "vu", 0),
+                depuis: lire_i64(m, "depuis", 0),
+            })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
 // ---------------------------------------------------------------- cultures (par chunk)
 
 /// Au plus tant d'entrées par chunk : au-delà, une culture de plus n'est pas suivie.

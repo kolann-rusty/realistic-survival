@@ -347,6 +347,7 @@ impl Hooks for RealisticSurvival {
         // Les vivres d'un coffre vieillissent du temps passé dedans, avant d'être vus (lot E).
         if let Some(pos) = event.pos {
             fraicheur::solder_le_sac(host, joueur);
+            jeu::fours::revoir(host, joueur, pos, false);
             fraicheur::conteneur(host, joueur, pos);
         }
         Flow::Continue
