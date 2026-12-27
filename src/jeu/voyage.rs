@@ -713,6 +713,10 @@ pub fn mange(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, apport: [f32; 
     if !r.modules.voyage || joueur.is_creative(h).unwrap_or(false) {
         return;
     }
+    // « Le mal du noir » : plus aucun bonus de repas.
+    if crate::jeu::cartes_automne::sans_bonus(joueur.uuid()) {
+        return;
+    }
     let (jour, tic) = (etat::monde().jour(), etat::game_time());
     let Some(b) = modifier(h, joueur.uuid(), |x| x.repas.manger(id, apport, jour, tic)) else { return };
     let minutes = || Text::literal((regles::DUREE_REPAS / 1_200).to_string());
