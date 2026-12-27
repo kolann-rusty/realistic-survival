@@ -369,6 +369,8 @@ fn ambiante_surface(env: &Environnement, date: &Date, meteo: &MeteoJour, r: &Reg
         let part = if env.famille.chaleur_tropicale() { PART_VAGUE_TROPIQUES } else { 1.0 };
         temps += meteo.vague * part;
     }
+    // Cartes du printemps : une nuit de gelée tardive.
+    temps -= meteo.gelee * super::meteo::part_de_la_gelee(env.heure);
     base + saison + horaire - compense + altitude + temps
 }
 
@@ -1590,6 +1592,18 @@ mod tests {
             }
             avant = Some(m);
         }
+    }
+
+    #[test]
+    fn une_gelee_tardive_refroidit_la_nuit_seulement() {
+        let mut env = Environnement::du_biome("minecraft:plains", 0.8, 0.4);
+        env.heure = 2.0;
+        let d = date(10, 0.0, 28);
+        let gelee = MeteoJour { gelee: 6.0, ..MeteoJour::default() };
+        let ecart = |env: &Environnement| ambiante(env, &d, &gelee, &r()) - ambiante(env, &d, &MeteoJour::default(), &r());
+        assert!((ecart(&env) + 6.0).abs() < 1e-4);
+        env.heure = 14.0;
+        assert_eq!(ecart(&env), 0.0);
     }
 
     #[test]

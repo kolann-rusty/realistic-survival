@@ -100,6 +100,8 @@ pub struct MeteoJour {
     pub vague: f32,
     /// Vrai si une vague commence demain (annonce de la veille).
     pub vague_demain: bool,
+    /// Degrés retirés à l'air de la nuit (carte « Les gelées tardives », `domaine::cartes_printemps`).
+    pub gelee: f32,
 }
 
 impl Default for MeteoJour {
@@ -110,7 +112,19 @@ impl Default for MeteoJour {
             direction: 0.0,
             vague: 0.0,
             vague_demain: false,
+            gelee: 0.0,
         }
+    }
+}
+
+/// La part d'une gelée de la nuit à cette heure solaire : elle s'installe après le coucher, tient
+/// jusqu'à 5 h et se retire au lever.
+pub fn part_de_la_gelee(heure: f32) -> f32 {
+    let depuis_18_h = (heure - 18.0).rem_euclid(24.0);
+    if depuis_18_h.is_nan() || depuis_18_h >= 12.0 {
+        0.0
+    } else {
+        (depuis_18_h / 2.0).min(12.0 - depuis_18_h).min(1.0)
     }
 }
 
@@ -206,6 +220,7 @@ pub fn du_jour(graine: u64, date: &Date, demain: &Date) -> MeteoJour {
         direction,
         vague,
         vague_demain,
+        gelee: 0.0,
     }
 }
 
@@ -432,6 +447,14 @@ pub fn barometre(demain: &MeteoJour) -> u8 {
 mod tests {
     use super::*;
     use crate::domaine::saisons::date;
+
+    #[test]
+    fn une_gelee_tient_la_nuit_et_rien_le_jour() {
+        assert_eq!([6.0, 12.0, 17.9, 18.0].map(part_de_la_gelee), [0.0; 4]);
+        assert_eq!([20.0, 0.0, 5.0].map(part_de_la_gelee), [1.0; 3]);
+        assert_eq!([19.0, 5.5].map(part_de_la_gelee), [0.5; 2]);
+        assert_eq!(part_de_la_gelee(f32::NAN), 0.0);
+    }
 
     #[test]
     fn la_meteo_est_la_meme_pour_une_meme_graine() {

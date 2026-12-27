@@ -92,6 +92,15 @@ impl Provenance {
         (risque_lac * relatif).clamp(0.0, 1.0)
     }
 
+    /// Le risque sous « Les eaux troubles » : la fonte ajoute `points` (0,25 au rang I) aux eaux de surface.
+    /// L'eau souterraine, la mer et l'eau rendue potable n'en prennent rien.
+    pub fn risque_en_eaux_troubles(self, risque: f32, points: f32) -> f32 {
+        match self {
+            Provenance::Riviere | Provenance::Lac | Provenance::Marais | Provenance::Inconnue => (risque + points).clamp(0.0, 1.0),
+            Provenance::Souterraine | Provenance::Mer | Provenance::Pure => risque,
+        }
+    }
+
     /// Gravité ajoutée par une contamination (§9.4).
     pub fn gravite(self) -> f32 {
         match self {
