@@ -277,8 +277,9 @@ pub static CARTES: [Carte; 50] = [
         "rouille",
         Printemps,
         Fleau,
-        defi(But::Construction(&["minecraft:desert_pyramid"]), Utiliser(JARRE, Ou::Chez, true), [1, 1], "jarre").relique(JARRE),
-        defi(But::Construction(&["minecraft:village_savanna"]), Utiliser(JARRE, Ou::Chez, true), [1, 1], "jarre").relique(JARRE),
+        // Le grain se sème : `jeu::cartes_printemps::semer_la_jarre`.
+        defi(But::Construction(&["minecraft:desert_pyramid"]), Action, [1, 1], "jarre").relique(JARRE),
+        defi(But::Construction(&["minecraft:village_savanna"]), Action, [1, 1], "jarre").relique(JARRE),
     )
     .jusqu_a(Fin::SaisonSuivante)
     .laisse(JARRE),
@@ -337,7 +338,8 @@ pub static CARTES: [Carte; 50] = [
         Printemps,
         Domaine,
         defi(VILLAGE, Action, [1, 2], "echange").a_plus_de(800),
-        defi(LUXURIANTE, Rapporter("minecraft:glow_berries"), [8, 16], "baie"),
+        // Les baies se donnent aux mères.
+        defi(LUXURIANTE, Action, [8, 16], "baie"),
     ),
     mal(
         "ruches",

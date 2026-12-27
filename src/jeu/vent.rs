@@ -256,8 +256,8 @@ fn tempete_d_aujourd_hui(
     d: &crate::domaine::saisons::Date,
     meteo_jour: &meteo::MeteoJour,
 ) -> Option<vent::Tempete> {
-    // « Le ciel de cristal » (cartes de l'hiver) : aucune tempête.
-    if crate::jeu::cartes_hiver::ciel_calme() {
+    // « Le ciel de cristal » et « La pluie douce » : aucune tempête (cartes des saisons).
+    if crate::jeu::cartes_hiver::ciel_calme() || crate::jeu::cartes_printemps::sans_tempete() {
         return None;
     }
     vent::tempete_du_jour(m.graine, m.jour(), d.saison, meteo_jour)
