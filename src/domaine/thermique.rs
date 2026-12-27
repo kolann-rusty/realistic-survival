@@ -285,6 +285,8 @@ fn famille_du_nom(nom: &str) -> Famille {
             "dirt"
                 | "grass_block"
                 | "coarse_dirt"
+                // Le fumier du mod (lot « animaux ») isole comme la terre.
+                | "realistic_survival:manure"
                 | "podzol"
                 | "mycelium"
                 | "rooted_dirt"
@@ -3589,6 +3591,8 @@ mod tests {
         assert!((ailleurs.t - vide.t).abs() < 1e-3, "{} contre {}", ailleurs.t, vide.t);
         // Elle respire aussi : son occupant se note à part (`noter_occupants`).
         assert_eq!(une.puissance, vide.puissance, "les bêtes ne sont pas des feux");
+        // Le fumier du mod isole comme la terre.
+        assert_eq!(b("realistic_survival:manure").famille, Some(Famille::Terre));
     }
 
     /// Revue F1 : une galerie de mine coupée par le bord de la zone n'est pas une pièce close ; ses
