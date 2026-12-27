@@ -38,6 +38,9 @@ const MEMBRANE: &str = "minecraft:phantom_membrane";
 const GLACE_BLEUE: &str = "minecraft:blue_ice";
 const FEU: &str = "minecraft:fire";
 const TERRE_LABOUREE: &str = "minecraft:farmland";
+const SOUFRE: &str = "minecraft:sulfur";
+/// L'enclos d'un joueur : plus loin que son seuil (`cartes::RAYON_DE_LA_MAISON`).
+const RAYON_DE_L_ELEVAGE: f32 = 64.0;
 /// La marque d'une bête prise au loin, gardée avec elle.
 const SANG_NEUF: &str = "realistic_survival.sang_neuf";
 /// La marque de l'eau d'une grotte luxuriante, dans les données de la gourde.
@@ -448,7 +451,8 @@ fn remplir_les_mares(h: &mut dyn ServerHost, ici: LevelRef) {
     monde(|m| m.mares.retain(|p| !faites.contains(p)));
 }
 
-/// Les glaces bleues posées dans la rivière fondent ; chacune compte pour « L'iceberg ».
+/// Les glaces des défis fondent : les bleues dans la rivière, pour « L'iceberg » ; les autres au bord d'un
+/// champ, pour « L'eau d'en dessous », sans laisser une eau qui emporterait les semis.
 fn fondre_les_glaces(h: &mut dyn ServerHost, ici: LevelRef) {
     let maintenant = etat::game_time();
     let mures: Vec<Fonte> = match &*verrou(&MONDE) {
@@ -459,16 +463,37 @@ fn fondre_les_glaces(h: &mut dyn ServerHost, ici: LevelRef) {
         // Le poseur parti ou le chunk déchargé : la glace attend.
         let Some(joueur) = h.player(f.joueur).filter(|_| ici.is_loaded(h, f.pos)) else { continue };
         monde(|m| m.fontes.retain(|x| x != &f));
-        if nom_du_bloc(h, ici, f.pos).as_deref() != Some(GLACE_BLEUE) {
-            continue;
-        }
-        poser(h, ici, f.pos, "minecraft:water");
+        let (id, voie, reste) = match nom_du_bloc(h, ici, f.pos).as_deref() {
+            Some(GLACE_BLEUE) => ("canicule", Voie::A, "minecraft:water"),
+            Some(n) if glace_ordinaire(n) => ("secheresse", Voie::B, "minecraft:air"),
+            _ => continue,
+        };
+        poser(h, ici, f.pos, reste);
         let _ = ici.play_sound(h, "minecraft:block.fire.extinguish", centre(f.pos), SoundSource::Blocks, 0.6, 1.6);
         if let Some(c) = PARTICULES.get() {
             let _ = ici.send_particles(h, &ParticleOptions::simple(c.nuage), None, centre(f.pos), [0.4, 0.4, 0.4], 0.02, 10);
         }
-        cartes::avancer(h, joueur, "canicule", Voie::A, 1);
+        cartes::avancer(h, joueur, id, voie, 1);
     }
+}
+
+/// La glace et la glace compactée : celle d'un biome froid.
+fn glace_ordinaire(nom: &str) -> bool {
+    matches!(nom, "minecraft:ice" | "minecraft:packed_ice")
+}
+
+/// Un champ à portée de cette glace : une terre labourée, paillée ou non.
+fn pres_d_un_champ(h: &dyn Host, level: LevelRef, pos: [i32; 3]) -> bool {
+    let r = regles::GLACE_PRES_DU_CHAMP;
+    (-3..=3).any(|dy| {
+        (-r..=r).any(|dx| {
+            (-r..=r).any(|dz| {
+                dx * dx + dz * dz <= r * r
+                    && bloc_a(h, level, voisin(pos, [dx, dy, dz]))
+                        .is_some_and(|b| matches!(&*b.nom, TERRE_LABOUREE | crate::jeu::cultures::PAILLAGE))
+            })
+        })
+    })
 }
 
 // ---------------------------------------------------------------- la sécheresse
@@ -1017,7 +1042,8 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
     }
     let bleue = ouverte("canicule");
     let glaciere = ouverte("mouches");
-    if !bleue && !glaciere {
+    let champ = ouverte("secheresse");
+    if !bleue && !glaciere && !champ {
         return;
     }
     let nom = info(h, event.state).nom;
@@ -1040,6 +1066,12 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
             });
             dire(h, joueur, "ete_glace_fond", vec![]);
         }
+    } else if champ && glace_ordinaire(&nom) && pres_d_un_champ(h, level, pos) {
+        monde(|m| {
+            m.fontes.retain(|f| f.pos != pos);
+            m.fontes.push(Fonte { pos, joueur: uuid, quand: etat::game_time() + regles::FONTE_DE_LA_GLACE });
+        });
+        dire(h, joueur, "ete_glace_au_champ", vec![]);
     } else if glaciere
         && matches!(&*nom, "minecraft:ice" | "minecraft:packed_ice" | GLACE_BLEUE)
         && chez_soi(h, joueur, pos, cartes::RAYON_DE_LA_MAISON)
@@ -1057,6 +1089,8 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
             Some(n) if n < voulu => dire(h, joueur, "ete_glaciere_glaces", vec![nombre(n), nombre(voulu)]),
             _ => dire(h, joueur, "ete_glaciere_prete", vec![]),
         }
+    } else if champ && glace_ordinaire(&nom) {
+        dire(h, joueur, "ete_glace_loin_du_champ", vec![nombre(regles::GLACE_PRES_DU_CHAMP)]);
     }
 }
 
@@ -1290,6 +1324,34 @@ pub fn soigner(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, m
         let _ = e.play_sound(h, "minecraft:entity.generic.eat", 0.8, 1.0);
     }
     dire(h, joueur, "ete_bete_soignee", soins(&mal));
+    true
+}
+
+/// « Le sang neuf », l'autre voie : un bloc de soufre passé sur une bête de son enclos. Vrai si le clic s'arrête
+/// là.
+pub fn soufrer(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, main: Hand, pile: Option<&ItemStack>) -> bool {
+    let Some(pile) = pile.filter(|p| main == Hand::Main && ouverte("troupeau") && p.item().id(h) == SOUFRE) else { return false };
+    if joueur.is_spectator(h).unwrap_or(false) || !elevage::espece(kind).is_some_and(|e| !e.cave) {
+        return false;
+    }
+    let Some(bete) = u32::try_from(id).ok().and_then(|id| h.entity(id)) else { return false };
+    if !bete.block_position(h).is_some_and(|p| chez_soi(h, joueur, p, RAYON_DE_L_ELEVAGE)) {
+        dire(h, joueur, "ete_soufre_au_loin", vec![]);
+        return true;
+    }
+    user_un(h, joueur, main, pile, 1);
+    let _ = bete.play_sound(h, "minecraft:item.brush.brushing.generic", 0.8, 1.0);
+    if let (Some(c), Some(p)) = (PARTICULES.get(), bete.position(h))
+        && let Some(level) = joueur.level(h)
+    {
+        let _ = level.send_particles(h, &ParticleOptions::simple(c.nuage), None, [p[0], p[1] + 0.8, p[2]], [0.3, 0.3, 0.3], 0.01, 6);
+    }
+    cartes::avancer(h, joueur, "troupeau", Voie::B, 1);
+    if ouverte("troupeau")
+        && let Some((fait, objectif)) = cartes::progres("troupeau", Voie::B)
+    {
+        dire(h, joueur, "ete_soufre_passe", vec![nombre(fait), nombre(objectif)]);
+    }
     true
 }
 

@@ -2838,6 +2838,7 @@ MESSAGES_CARTES = {
     "cartes_approche": ("Vous approchez : %s", "You are getting close: %s"),
     "cartes_coffre_marque": ("Les coffres d'ici sont déjà vides. Un coffre marqué vous attend tout près, pour « %s ».",
                              "The chests here are already empty. A marked chest awaits you close by, for “%s”."),
+    "cartes_sel_range": ("Sel rangé : %s sur %s", "Salt stored: %s of %s"),
     "cartes_pas_chez_soi": ("Cela ne sert que chez vous, à moins de 32 blocs de votre magnétite (de votre lit si vous n'en avez pas).",
                             "This only works at home, within 32 blocks of your lodestone (or your bed if you have none)."),
     "cartes_pas_au_lieu": ("Ce n'est pas le bon endroit : voyez la carte au carnet.",

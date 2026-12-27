@@ -247,7 +247,7 @@
   "parade": "Paillage, rigoles, champs resserrés.",
   "defi": "L'eau d'en dessous",
   "voie_a": "Remplir une gourde dans une grotte luxuriante et la vider dans le chaudron de la maison.",
-  "voie_b": "Rapporter 8 blocs de glace d'un biome froid et les faire fondre près du champ.",
+  "voie_b": "Rapporter 8 blocs de glace d'un biome froid et les poser à moins de 8 blocs d'un champ : ils y fondent.",
   "lien": "L'eau profonde, versée au grand air, rappelle la pluie."
  },
  {
@@ -261,7 +261,7 @@
   "parade": "Saler, sécher, fumer le jour même. Descendre les coffres à la cave.",
   "defi": "La glacière",
   "voie_a": "Rapporter 4 blocs de glace d'un sommet et tenir une pièce sous 8 °C pendant deux jours.",
-  "voie_b": "Rapporter 12 sels d'une mine de sel gemme et remplir un tonneau.",
+  "voie_b": "Rapporter 12 sels d'une mine de sel gemme et les mettre dans un tonneau, chez soi.",
   "lien": "Le froid et le sel éloignent les mouches."
  },
  {
@@ -275,7 +275,7 @@
   "parade": "Petits enclos, quarantaine, râtelier garni.",
   "defi": "Le sang neuf",
   "voie_a": "Ramener vivantes, en laisse, montées ou en barque, deux bêtes de la même espèce prises à plus de 1 000 blocs.",
-  "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre pour traiter l'enclos.",
+  "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre et les passer sur les bêtes de l'enclos (clic droit, un par un).",
   "lien": "Des bêtes venues d'ailleurs apportent un sang résistant."
  },
  {
@@ -369,7 +369,7 @@
   "parade": "Sortir à midi, varier les repas.",
   "defi": "Au-dessus des nuages",
   "voie_a": "Voir le soleil se lever, à ciel ouvert, depuis Y 200 ou plus.",
-  "voie_b": "Rapporter 8 baies lumineuses d'une grotte luxuriante et en éclairer sa chambre.",
+  "voie_b": "Rapporter 8 baies lumineuses d'une grotte luxuriante et les planter au plafond de sa chambre, à moins de 8 blocs du lit.",
   "lien": "Une aube vue d'assez haut suffit à chasser le noir."
  },
  {
@@ -396,8 +396,8 @@
   "declencheur": "Réserve sans grille ni ouverture, ou air sous 90 %.",
   "parade": "Une grille de cuivre par cave, le grain à part.",
   "defi": "Le sel des profondeurs",
-  "voie_a": "Miner 12 sels gemmes et en garnir la réserve.",
-  "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre et y brûler une mèche.",
+  "voie_a": "Miner 12 sels dans le sel gemme et les ranger dans des coffres ou des tonneaux, chez soi.",
+  "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre et les brûler chez soi, dans un foyer ou un feu de camp allumé (clic droit, un par un).",
   "lien": "Le sel et le soufre tuent la moisissure."
  },
  {

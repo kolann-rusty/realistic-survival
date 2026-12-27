@@ -410,7 +410,8 @@ pub static CARTES: [Carte; 50] = [
         Ete,
         Domaine,
         defi(LUXURIANTE, Action, [1, 2], "gourde"),
-        defi(BIOMES_FROIDS, Rapporter("minecraft:ice|minecraft:packed_ice"), [8, 16], "glace"),
+        // La glace fond, posée au bord d'un champ (`jeu::cartes_ete`).
+        defi(BIOMES_FROIDS, Action, [8, 16], "glace"),
     )
     // Sous les tropiques, la pluie suit l'horloge et non le ciel du jour : rien à y assécher.
     .sauf(CHAUDS_ET_SECS),
@@ -419,7 +420,8 @@ pub static CARTES: [Carte; 50] = [
         Ete,
         Domaine,
         defi(SOMMETS_ENNEIGES, Action, [2, 4], "jour"),
-        defi(But::Aucun, Rapporter("realistic_survival:salt"), [12, 24], "sel"),
+        // Le sel se met dans un tonneau, chez soi (`jeu::cartes_depots`).
+        defi(But::Aucun, Action, [12, 24], "sel"),
     )
     .des_le_jour(1),
     mal(
@@ -427,7 +429,8 @@ pub static CARTES: [Carte; 50] = [
         Ete,
         Domaine,
         defi(But::Loin(1000), Action, [2, 4], "bete"),
-        defi(SOUFRE, Rapporter("minecraft:sulfur"), [8, 16], "soufre"),
+        // Le soufre se passe sur les bêtes de l'enclos (`jeu::cartes_ete::soufrer`).
+        defi(SOUFRE, Action, [8, 16], "soufre"),
     ),
     faveur("soirees", Ete),
     faveur("moisson", Ete),
@@ -463,7 +466,8 @@ pub static CARTES: [Carte; 50] = [
         Automne,
         Corps,
         defi(But::Aucun, Action, [1, 2], "aube"),
-        defi(LUXURIANTE, Rapporter("minecraft:glow_berries"), [8, 16], "baie"),
+        // Les baies se plantent autour du lit (`jeu::cartes_automne::eclairer_la_chambre`).
+        defi(LUXURIANTE, Action, [8, 16], "baie"),
     ),
     mal(
         "brume",
@@ -476,8 +480,9 @@ pub static CARTES: [Carte; 50] = [
         "moisissure",
         Automne,
         Domaine,
-        defi(But::Aucun, Rapporter("realistic_survival:salt"), [12, 24], "sel"),
-        defi(SOUFRE, Rapporter("minecraft:sulfur"), [8, 16], "soufre"),
+        // Le sel se range dans la réserve (`jeu::cartes_depots`), le soufre brûle chez soi (`jeu::cartes_hiver`).
+        defi(But::Aucun, Action, [12, 24], "sel"),
+        defi(SOUFRE, Action, [8, 16], "soufre"),
     ),
     mal(
         "tempetes",
@@ -1084,6 +1089,13 @@ impl Progres {
     }
 }
 
+/// Le progrès d'un défi où l'on range des objets, après un conteneur qui en gardait `avant` et en garde
+/// `apres` : ce qu'on y met avance, ce qu'on en reprend recule. Le même sel, sorti et remis, ne compte
+/// qu'une fois ; celui rangé avant le présage compte dès qu'on le sort pour le ranger de nouveau.
+pub fn apres_un_depot(fait: u32, avant: u32, apres: u32, objectif: u32) -> u32 {
+    (i64::from(fait) + i64::from(apres) - i64::from(avant)).clamp(0, i64::from(objectif)) as u32
+}
+
 // ---------------------------------------------------------------- état d'un joueur
 
 /// Une carte en jeu, vue d'un joueur.
@@ -1586,6 +1598,22 @@ mod tests {
         assert_eq!((p.fait[1], p.voies[1]), (8, false), "montrer ne fait pas gagner");
         p.montrer(Voie::B, 2, 8);
         assert_eq!(p.fait[1], 2);
+    }
+
+    #[test]
+    fn le_sel_range_compte_une_fois() {
+        assert_eq!(apres_un_depot(0, 0, 12, 12), 12);
+        assert_eq!(apres_un_depot(5, 30, 34, 12), 9, "ce qui était déjà là ne compte pas");
+        // Un sel sorti et remis douze fois reste un sel.
+        let mut fait = 0;
+        for _ in 0..12 {
+            fait = apres_un_depot(fait, 0, 1, 12);
+            fait = apres_un_depot(fait, 1, 0, 12);
+        }
+        assert_eq!(fait, 0);
+        // Une réserve déjà garnie : sortir les douze, puis les ranger.
+        assert_eq!(apres_un_depot(apres_un_depot(0, 12, 0, 12), 0, 12, 12), 12);
+        assert_eq!(apres_un_depot(10, 0, 64, 12), 12);
     }
 
     #[test]

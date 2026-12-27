@@ -62,6 +62,9 @@ MESSAGES = {
     "automne_noir": ("Deux jours sans voir le jour : la fatigue s'installe, repas et sommeil ne vous réconfortent plus. Passez %s min dehors en plein jour.",
                      "Two days without daylight: weariness sets in, meals and sleep no longer comfort you. Spend %s min outside in broad daylight."),
     "automne_noir_passe": ("La lumière du jour vous remet d'aplomb.", "Daylight puts you back on your feet."),
+    "automne_baies": ("Lianes lumineuses autour de votre lit : %s sur %s.", "Glowing vines around your bed: %s of %s."),
+    "automne_baies_loin": ("Pour chasser le mal du noir, plantez ces baies à moins de %s blocs de votre lit.",
+                           "To chase the dark sickness away, plant these berries within %s blocks of your bed."),
     # La brume.
     "automne_phare_bas": ("Ce feu est trop bas pour un phare : au-dessus de Y 100, et de vos toits.",
                           "This fire is too low for a lighthouse: above Y 100, and above your roofs."),

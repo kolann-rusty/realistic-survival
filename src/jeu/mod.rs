@@ -5,6 +5,7 @@ pub mod bouilloire;
 pub mod boussole;
 pub mod cartes;
 pub mod cartes_automne;
+pub mod cartes_depots;
 pub mod cartes_ete;
 pub mod cartes_hiver;
 pub mod cartes_printemps;

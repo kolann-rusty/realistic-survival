@@ -31,6 +31,7 @@ use crate::domaine::lieux::{self as geo, But};
 use crate::domaine::meteo::Hasard;
 use crate::domaine::saisons::Saison;
 use crate::domaine::{air, elevage, meteo, saisons, vent};
+use crate::jeu::bouilloire::{etat_texte, poser};
 use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, VENT};
 use crate::jeu::lieux::{self, NETHER, Recherche, SURFACE};
 use crate::jeu::{cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
@@ -97,6 +98,8 @@ struct Memoire {
     /// Secondes passées en haut pendant ce lever : jour, compte.
     aubes: HashMap<u128, (i64, u32)>,
     mats: HashMap<u128, i64>,
+    /// Les baies lumineuses qu'un joueur vient de planter.
+    baies: Vec<(u128, [i32; 3])>,
     /// Ce qui a déjà été dit : joueur, sujet, date.
     dits: HashSet<(u128, &'static str, i64)>,
     /// Les bûches malades coupées il y a peu, pour reconnaître le reste du tronc.
@@ -263,6 +266,7 @@ pub fn seconde(h: &mut dyn ServerHost, joueur: PlayerRef) {
     if present("noir") {
         noir(h, joueur);
         voir_l_aube(h, joueur, &m);
+        eclairer_la_chambre(h, joueur);
     } else {
         mem(|m| m.dans_le_noir.remove(&joueur.uuid()));
     }
@@ -315,6 +319,7 @@ pub fn oublier(uuid: u128) {
         m.dans_le_noir.remove(&uuid);
         m.aubes.remove(&uuid);
         m.mats.remove(&uuid);
+        m.baies.retain(|(u, _)| *u != uuid);
     });
 }
 
@@ -470,6 +475,52 @@ fn voir_l_aube(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
     if s == regles::SECONDES_D_AUBE {
         cartes::avancer(h, joueur, "noir", Voie::A, 1);
     }
+}
+
+const LIANE: &str = "minecraft:cave_vines";
+
+/// « Au-dessus des nuages », l'autre voie : les baies plantées autour de son lit. Une liane plantée luit
+/// aussitôt ; toutes celles qui luisent à huit blocs du lit comptent.
+fn eclairer_la_chambre(h: &mut dyn ServerHost, joueur: PlayerRef) {
+    let uuid = joueur.uuid();
+    let plantees: Vec<[i32; 3]> = mem(|m| m.baies.extract_if(.., |(u, _)| *u == uuid).map(|(_, p)| p).collect());
+    if plantees.is_empty() {
+        return;
+    }
+    let (Some(level), Some(objectif)) = (joueur.level(h).filter(|l| h.level(SURFACE) == Some(*l)), objectif_du_noir()) else { return };
+    let lit = crate::jeu::nuit::lit_du_joueur(h, joueur);
+    let Some(lit) = lit.filter(|l| plantees.iter().any(|p| regles::dans_la_chambre(*l, *p))) else {
+        eau::dire(h, joueur, "automne_baies_loin", vec![nombre(regles::BAIES_PRES_DU_LIT)]);
+        return;
+    };
+    for p in plantees.into_iter().filter(|p| regles::dans_la_chambre(lit, *p)) {
+        if let Some(t) = etat_texte(h, level, p).filter(|t| t.split('[').next() == Some(LIANE) && t.contains("berries=false")) {
+            poser(h, level, p, &t.replace("berries=false", "berries=true"));
+        }
+    }
+    let r = regles::BAIES_PRES_DU_LIT;
+    let mut n = 0;
+    for dx in -r..=r {
+        for dy in -r..=r {
+            for dz in -r..=r {
+                let p = [lit[0] + dx, lit[1] + dy, lit[2] + dz];
+                let luit = regles::dans_la_chambre(lit, p)
+                    && nom_du_bloc(h, level, p).starts_with(LIANE)
+                    && etat_texte(h, level, p).is_some_and(|t| t.contains("berries=true"));
+                n += u32::from(luit);
+            }
+        }
+    }
+    cartes::poser_le_progres(h, joueur, "noir", Voie::B, n);
+    if n < objectif {
+        eau::dire(h, joueur, "automne_baies", vec![nombre(n), nombre(objectif)]);
+    }
+}
+
+fn objectif_du_noir() -> Option<u32> {
+    let m = cartes::monde()?;
+    let c = m.trouver("noir").filter(|c| c.ouverte())?;
+    Some(c.carte()?.defi(Voie::B)?.objectif(c.rang()))
 }
 
 // ---------------------------------------------------------------- la brume
@@ -1002,6 +1053,19 @@ pub fn pose(h: &mut dyn ServerHost, event: &EntityPlaceEvent) {
     if nom.ends_with("_banner") {
         if let Some(j) = event.placer.and_then(|e| e.uuid(h)).and_then(|u| h.player(u)) {
             planter_le_mat(h, j, pos);
+        }
+        return;
+    }
+    if &*nom == LIANE {
+        // Comptée à la seconde qui vient, une fois le bloc en place.
+        if cartes::monde().is_some_and(|m| ouverte(&m, "noir"))
+            && let Some(uuid) = event.placer.and_then(|e| e.uuid(h)).filter(|u| h.player(*u).is_some())
+        {
+            mem(|m| {
+                if m.baies.len() < 256 {
+                    m.baies.push((uuid, pos));
+                }
+            });
         }
         return;
     }

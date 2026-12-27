@@ -179,7 +179,7 @@ CARTES_EN = {
         "parade": "Mulch, ditches, tighter fields.",
         "defi": "The Water Below",
         "voie_a": "Fill a canteen in a lush cave and empty it into the cauldron at home.",
-        "voie_b": "Bring back 8 blocks of ice from a cold biome and melt them near the field.",
+        "voie_b": "Bring back 8 blocks of ice from a cold biome and place them within 8 blocks of a field: they melt there.",
         "lien": "Deep water, poured out in the open, calls the rain back.",
     },
     "mouches": {
@@ -189,7 +189,7 @@ CARTES_EN = {
         "parade": "Salt, dry or smoke it the same day. Move the chests down to the cellar.",
         "defi": "The Icehouse",
         "voie_a": "Bring back 4 blocks of ice from a peak and keep a room below 8 °C for two days.",
-        "voie_b": "Bring back 12 salt from a rock salt mine and fill a cask.",
+        "voie_b": "Bring back 12 salt from a rock salt mine and put it in a barrel or a cask, at home.",
         "lien": "Cold and salt keep flies away.",
     },
     "troupeau": {
@@ -199,7 +199,7 @@ CARTES_EN = {
         "parade": "Small pens, quarantine, a stocked hay rack.",
         "defi": "New Blood",
         "voie_a": "Bring back two animals of the same kind alive from more than 1,000 blocks away, on a leash, ridden or by boat.",
-        "voie_b": "Bring back 8 blocks of sulfur from a sulfur cave to treat the pen.",
+        "voie_b": "Bring back 8 blocks of sulfur from a sulfur cave and rub them on the animals of your pen (right-click, one at a time).",
         "lien": "Animals from elsewhere bring hardy blood.",
     },
     "soirees": {
@@ -262,7 +262,7 @@ CARTES_EN = {
         "parade": "Go out at noon, vary your meals.",
         "defi": "Above the Clouds",
         "voie_a": "Watch the sun rise under the open sky from Y 200 or higher.",
-        "voie_b": "Bring back 8 glow berries from a lush cave and light your room with them.",
+        "voie_b": "Bring back 8 glow berries from a lush cave and plant them on your bedroom ceiling, within 8 blocks of your bed.",
         "lien": "A dawn seen from high enough is all it takes to chase the dark away.",
     },
     "brume": {
@@ -281,8 +281,8 @@ CARTES_EN = {
         "declencheur": "A store with no grate or opening, or air below 90%.",
         "parade": "One copper grate per cellar, the grain kept apart.",
         "defi": "Salt of the Deep",
-        "voie_a": "Mine 12 rock salt and stock the store with it.",
-        "voie_b": "Bring back 8 blocks of sulfur from a sulfur cave and burn a wick of it in the store.",
+        "voie_a": "Mine 12 salt from rock salt and put it in chests or barrels, at home.",
+        "voie_b": "Bring back 8 blocks of sulfur from a sulfur cave and burn them at home, in a lit hearth or campfire (right-click, one at a time).",
         "lien": "Salt and sulfur kill mould.",
     },
     "tempetes": {

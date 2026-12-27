@@ -308,6 +308,7 @@ impl Hooks for RealisticSurvival {
         jeu::boussole::oublier(event.player);
         jeu::nuit::oublier(event.player);
         jeu::cartes::oublier(event.player);
+        jeu::cartes_depots::oublier(event.player);
         jeu::cartes_printemps::oublier(event.player);
         jeu::cartes_ete::oublier(event.player);
         jeu::cartes_automne::oublier(event.player);
@@ -411,6 +412,8 @@ impl Hooks for RealisticSurvival {
             fraicheur::solder_le_sac(host, joueur);
             jeu::fours::revoir(host, joueur, pos, false, false);
             fraicheur::conteneur(host, joueur, pos);
+            // Lot « cartes » : le sel rangé pour un défi se compte de l'ouverture à la fermeture.
+            jeu::cartes_depots::ouvert(host, joueur, pos);
         }
         Flow::Continue
     }
@@ -535,6 +538,7 @@ impl Hooks for RealisticSurvival {
         jeu::boussole::oublier_le_monde();
         jeu::nuit::oublier_le_monde();
         jeu::cartes::oublier_le_monde();
+        jeu::cartes_depots::oublier_le_monde();
         jeu::cartes_printemps::oublier_le_monde();
         jeu::cartes_ete::oublier_le_monde();
         jeu::cartes_automne::oublier_le_monde();
@@ -846,7 +850,8 @@ impl Hooks for RealisticSurvival {
         let joueur = h.players().acting_player()?;
         // Cartes de l'hiver : la disette vide les vivres du marchand avant qu'il montre ses offres.
         jeu::cartes_hiver::marchand(h, joueur, event.entity, event.kind);
-        let arrete = jeu::cartes_ete::soigner(h, joueur, event.entity, event.kind, event.hand, event.stack)
+        let arrete = jeu::cartes_ete::soufrer(h, joueur, event.entity, event.kind, event.hand, event.stack)
+            || jeu::cartes_ete::soigner(h, joueur, event.entity, event.kind, event.hand, event.stack)
             || jeu::cartes_printemps::nourrir_la_mere(h, joueur, event.entity, event.kind, event.hand, event.stack)
             || produits::traite_refusee(h, joueur, event.entity, event.kind, event.stack)
             // Lot « animaux » : la soupe d'un bol par jour, la brosse, la couverture du cheval.
@@ -967,6 +972,7 @@ impl Hooks for RealisticSurvival {
             && let Some(j) = host.player(event.player)
         {
             fraicheur::conteneur_ferme(host, j, pos);
+            jeu::cartes_depots::ferme(host, j, pos);
         }
     }
 

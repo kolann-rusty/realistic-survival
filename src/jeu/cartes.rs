@@ -186,6 +186,13 @@ pub(crate) fn suivi(uuid: u128, id: &str) -> Option<regles::SuiviJoueur> {
     joueur_connu(uuid)?.suivi(id).cloned()
 }
 
+/// Le progrès commun d'une voie (épreuve du domaine, fléau) et son objectif.
+pub(crate) fn progres(id: &str, voie: Voie) -> Option<(u32, u32)> {
+    let m = monde()?;
+    let c = m.trouver(id)?;
+    Some((c.progres.fait[voie.index()], c.carte()?.defi(voie)?.objectif(c.rang())))
+}
+
 /// Le lieu retenu au tirage pour cette voie.
 pub fn lieu(id: &str, voie: Voie) -> Option<Lieu> {
     monde()?.trouver(id)?.lieu(voie, false).cloned()

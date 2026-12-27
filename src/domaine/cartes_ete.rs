@@ -535,6 +535,9 @@ pub fn eau_trop_loin(terre: [i32; 3], eau: [i32; 3], portee: i32) -> bool {
     (terre[0] - eau[0]).abs().max((terre[2] - eau[2]).abs()) > portee
 }
 
+/// La glace d'un biome froid fond pour le champ jusqu'à tant de blocs de lui.
+pub const GLACE_PRES_DU_CHAMP: i32 = 8;
+
 // ---------------------------------------------------------------- les mouches
 
 /// Ce qui attire les mouches : les vivres frais, ni les réserves, ni le grain.

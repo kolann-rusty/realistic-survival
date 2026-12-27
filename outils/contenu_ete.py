@@ -42,6 +42,9 @@ MESSAGES = {
     "ete_eau_profonde": ("Votre gourde garde l'eau d'en dessous : videz-la dans un chaudron, chez vous (clic droit).",
                          "Your canteen holds water from below: empty it into a cauldron at home (right-click)."),
     "ete_eau_sans_effet": ("La sécheresse est finie : gardez cette eau pour vous.", "The drought is over: keep this water for yourself."),
+    "ete_glace_au_champ": ("La glace commence à fondre : la terre du champ la boit.", "The ice starts melting: the soil of the field drinks it."),
+    "ete_glace_loin_du_champ": ("Trop loin du champ : posez la glace à moins de %s blocs d'une terre labourée.",
+                                "Too far from the field: place the ice within %s blocks of tilled soil."),
     "ete_meteo_secheresse": ("Sécheresse : pas de pluie en vue, l'eau n'irrigue que les cases proches.",
                              "Drought: no rain in sight, water only reaches the nearest tiles."),
     # La canicule.
@@ -72,6 +75,8 @@ MESSAGES = {
     "ete_bete_deja_soignee": ("Elle a déjà mangé aujourd'hui : revenez demain.", "It has already eaten today: come back tomorrow."),
     "ete_sang_neuf": ("Cette bête vient de loin : ramenez-la chez vous avec une autre de son espèce.",
                       "This animal comes from afar: bring it home with another of its kind."),
+    "ete_soufre_passe": ("Soufre passé sur les bêtes : %s sur %s.", "Sulfur rubbed on the animals: %s of %s."),
+    "ete_soufre_au_loin": ("Passez ce soufre sur les bêtes de votre enclos, chez vous.", "Rub this sulfur on the animals of your own pen, at home."),
     # La pluie d'étoiles.
     "ete_pierres_annonce": ("Le soleil se couche sur un ciel zébré : des pierres tomberont cette nuit, loin des maisons. Rentrez les bêtes.",
                             "The sun sets on a streaked sky: stones will fall tonight, far from homes. Bring the animals in."),
