@@ -1357,7 +1357,7 @@ mod tests {
                 }
                 assert!(t.contains_key(&format!("message.realistic_survival.cartes_genre_{}", c.genre.cle())));
             }
-            for code in [include_str!("cartes.rs"), include_str!("lieux.rs")] {
+            for code in [include_str!("cartes.rs"), include_str!("cartes_depots.rs"), include_str!("lieux.rs")] {
                 let code = code.split("#[cfg(test)]").next().unwrap_or_default();
                 for s in code.split('"').skip(1).step_by(2) {
                     let cle = (s.starts_with("cartes_") || s.starts_with("cmd_cartes_"))
