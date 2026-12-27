@@ -274,7 +274,7 @@
   "declencheur": "Plus de 8 bêtes dans le même enclos.",
   "parade": "Petits enclos, quarantaine, râtelier garni.",
   "defi": "Le sang neuf",
-  "voie_a": "Ramener vivantes deux bêtes de la même espèce, prises à plus de 1 000 blocs.",
+  "voie_a": "Ramener vivantes, en laisse, montées ou en barque, deux bêtes de la même espèce prises à plus de 1 000 blocs.",
   "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre pour traiter l'enclos.",
   "lien": "Des bêtes venues d'ailleurs apportent un sang résistant."
  },
@@ -575,7 +575,7 @@
   "parade": "Les réserves de l'automne, ou abattre une partie du troupeau et la saler.",
   "defi": "Le convoi",
   "voie_a": "Mener une mule ou un âne à un village situé à plus de 800 blocs, y échanger trois lots de vivres et rentrer avec la bête.",
-  "voie_b": "Ramener vivantes deux bêtes prises à plus de 1 000 blocs.",
+  "voie_b": "Ramener vivantes deux bêtes prises à plus de 1 000 blocs, en laisse, montées ou en barque.",
   "lien": "Les vivres viennent d'un pays que la disette n'a pas touché."
  },
  {

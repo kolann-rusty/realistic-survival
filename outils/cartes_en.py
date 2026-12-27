@@ -198,7 +198,7 @@ CARTES_EN = {
         "declencheur": "More than 8 animals in the same pen.",
         "parade": "Small pens, quarantine, a stocked hay rack.",
         "defi": "New Blood",
-        "voie_a": "Bring back two animals of the same kind, alive, taken more than 1,000 blocks away.",
+        "voie_a": "Bring back two animals of the same kind alive from more than 1,000 blocks away, on a leash, ridden or by boat.",
         "voie_b": "Bring back 8 blocks of sulfur from a sulfur cave to treat the pen.",
         "lien": "Animals from elsewhere bring hardy blood.",
     },
@@ -405,7 +405,7 @@ CARTES_EN = {
         "parade": "The autumn stores, or slaughter part of the herd and salt it.",
         "defi": "The Convoy",
         "voie_a": "Lead a mule or a donkey to a village more than 800 blocks away, trade for three lots of food there and come home with the animal.",
-        "voie_b": "Bring back two animals, alive, taken more than 1,000 blocks away.",
+        "voie_b": "Bring back two animals alive from more than 1,000 blocks away, on a leash, ridden or by boat.",
         "lien": "The food comes from a land the shortage has not touched.",
     },
     "loups": {
