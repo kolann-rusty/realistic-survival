@@ -451,7 +451,7 @@ fn unitaire(a: [f64; 3]) -> [f64; 3] {
 mod tests {
     use super::*;
 
-    const VRAI: ReglageJour = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28 };
+    const VRAI: ReglageJour = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28, longue_nuit: false };
 
     fn centre(q: &WorldQuad) -> [f64; 3] {
         [0, 1, 2].map(|i| q.corners.iter().map(|c| c[i]).sum::<f64>() / 4.0)

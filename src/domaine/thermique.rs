@@ -944,6 +944,12 @@ impl Zone {
         lecteur.bloc(pos).is_some_and(|b| !b.est_air())
     }
 
+    /// Le numéro de la pièce close en `pos`, le même pour toutes ses cases ; `None` dehors ou dans un bloc.
+    pub fn numero_de_piece(&self, pos: [i32; 3]) -> Option<u32> {
+        let k = *self.piece_de.get(self.indice_de(pos)?)?;
+        self.pieces.get(k as usize).is_some_and(|p| !p.exterieure).then_some(k)
+    }
+
     /// L'air à une position, ou `None` si la case est pleine ou hors de la zone.
     pub fn air_a(&self, pos: [i32; 3]) -> Option<Air> {
         let i = self.indice_de(pos)?;

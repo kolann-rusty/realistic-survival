@@ -112,6 +112,8 @@ pub struct EtatJoueur {
     /// `amplitude_jour` du serveur, en % (0 à 100).
     pub amplitude_jour: u8,
     pub jours_par_saison: u32,
+    /// « La longue nuit » court (cartes de l'hiver) : le client dessine le même soleil bas.
+    pub longue_nuit: bool,
     /// Décalage du calendrier (`/survie saison fixer`), en jours.
     pub decalage: i64,
     /// Le mod a déjà dit à ce joueur que les nuits d'hiver sont longues (E2).
@@ -167,6 +169,7 @@ impl EtatJoueur {
             actif: self.jour_actif,
             amplitude: self.amplitude_jour.min(100) as f32 / 100.0,
             jours_par_saison: self.jours_par_saison.clamp(1, 10_000),
+            longue_nuit: self.longue_nuit,
         }
     }
 }
@@ -228,6 +231,7 @@ impl Default for EtatJoueur {
             jour_actif: false,
             amplitude_jour: 100,
             jours_par_saison: 28,
+            longue_nuit: false,
             decalage: 0,
             conseil_nuit: false,
             tropiques: 0,
@@ -280,6 +284,7 @@ impl EtatJoueur {
             jour_actif: self.jour_actif,
             amplitude_jour: self.amplitude_jour,
             jours_par_saison: self.jours_par_saison,
+            longue_nuit: self.longue_nuit,
             decalage: self.decalage,
             conseil_nuit: self.conseil_nuit,
             tropiques: self.tropiques,
@@ -334,6 +339,7 @@ fn encoder_joueur(e: &EtatJoueur) -> Result<Compound, AttachmentError> {
     c.insert("jour_actif".into(), Tag::Byte(e.jour_actif as i8));
     c.insert("amplitude_jour".into(), Tag::Byte(e.amplitude_jour.min(100) as i8));
     ecrire_i64(&mut c, "jours_par_saison", e.jours_par_saison as i64);
+    c.insert("longue_nuit".into(), Tag::Byte(e.longue_nuit as i8));
     ecrire_i64(&mut c, "decalage_ciel", e.decalage);
     ecrire_i64(&mut c, "annonce_hiver", e.annonce_hiver);
     c.insert("conseil_nuit".into(), Tag::Byte(e.conseil_nuit as i8));
@@ -409,6 +415,7 @@ fn decoder_joueur(c: &Compound) -> Result<EtatJoueur, AttachmentError> {
             _ => 100,
         },
         jours_par_saison: lire_i64(c, "jours_par_saison", 28).clamp(1, 10_000) as u32,
+        longue_nuit: octet("longue_nuit") != 0,
         decalage: lire_i64(c, "decalage_ciel", 0).clamp(-MAX_JOURS, MAX_JOURS),
         annonce_hiver: lire_i64(c, "annonce_hiver", i64::MIN),
         conseil_nuit: octet("conseil_nuit") != 0,
@@ -2101,6 +2108,183 @@ pub static COLLECTION: AttachmentType<crate::domaine::cartes::Collection> = Atta
     sync: true,
 };
 
+// ---------------------------------------------------------------- cartes de l'hiver
+
+fn ecrire_date(c: &mut Compound, cle: &str, d: Option<i64>) {
+    if let Some(d) = d {
+        ecrire_i64(c, cle, d);
+    }
+}
+
+fn lire_date(c: &Compound, cle: &str) -> Option<i64> {
+    c.contains_key(&cle.into()).then(|| lire_i64(c, cle, 0))
+}
+
+/// La grippe, les engelures et le scorbut d'un joueur ; gardés à la mort.
+pub static HIVER_JOUEUR: AttachmentType<crate::domaine::cartes_hiver::CorpsHiver> = AttachmentType {
+    namespace: MOD_ID,
+    name: "hiver_joueur",
+    default: crate::domaine::cartes_hiver::CorpsHiver::default,
+    codec: Some(AttachmentCodec {
+        encode: |e| {
+            let mut c = Compound::new();
+            ecrire_i64(&mut c, "v", 1);
+            let (g, s) = (&e.grippe, &e.scorbut);
+            ecrire_i64(&mut c, "g_jour", g.jour);
+            ecrire_f32(&mut c, "g_froid", g.froid);
+            ecrire_f32(&mut c, "g_contact", g.contact);
+            ecrire_date(&mut c, "g_prise", g.prise);
+            ecrire_i64(&mut c, "g_soins", bits([g.tisane, g.lit_chaud]));
+            ecrire_i64(&mut c, "g_dite", i64::from(g.dite));
+            ecrire_f32(&mut c, "e_secondes", e.engelures.secondes);
+            ecrire_i64(&mut c, "e_coeurs", i64::from(e.engelures.coeurs));
+            ecrire_date(&mut c, "s_vegetal", s.vegetal);
+            ecrire_i64(&mut c, "s_etat", bits([s.malade, s.prevenu]));
+            ecrire_i64(&mut c, "s_repas", i64::from(s.repas));
+            ecrire_date(&mut c, "s_dernier", s.dernier_repas);
+            ecrire_i64(&mut c, "s_cueillies", i64::from(s.cueillies));
+            ecrire_i64(&mut c, "s_baies", i64::from(s.baies));
+            ecrire_date(&mut c, "s_repas_baies", s.repas_de_baies);
+            Ok(c)
+        },
+        decode: |c| {
+            use crate::domaine::cartes_hiver::{CorpsHiver, ENGELURES_MAX, Engelures, Grippe, Scorbut};
+            if lire_i64(c, "v", 0) > 1 {
+                return Ok(CorpsHiver::default());
+            }
+            let ([tisane, lit_chaud], [malade, prevenu]) = (lire_bits(c, "g_soins"), lire_bits(c, "s_etat"));
+            Ok(CorpsHiver {
+                grippe: Grippe {
+                    jour: lire_i64(c, "g_jour", 0),
+                    froid: lire_borne(c, "g_froid", 0.0, 0.0, 3_600.0),
+                    contact: lire_borne(c, "g_contact", 0.0, 0.0, 3_600.0),
+                    prise: lire_date(c, "g_prise"),
+                    tisane,
+                    lit_chaud,
+                    dite: lire_i64(c, "g_dite", 0) == 1,
+                },
+                engelures: Engelures {
+                    secondes: lire_borne(c, "e_secondes", 0.0, 0.0, 3_600.0),
+                    coeurs: lire_i64(c, "e_coeurs", 0).clamp(0, i64::from(ENGELURES_MAX)) as u8,
+                },
+                scorbut: Scorbut {
+                    vegetal: lire_date(c, "s_vegetal"),
+                    malade,
+                    prevenu,
+                    repas: lire_i64(c, "s_repas", 0).clamp(0, 100) as u8,
+                    dernier_repas: lire_date(c, "s_dernier"),
+                    cueillies: lire_u32(c, "s_cueillies").min(1_000),
+                    baies: lire_u32(c, "s_baies").min(1_000),
+                    repas_de_baies: lire_date(c, "s_repas_baies"),
+                },
+            })
+        },
+    }),
+    copy_on_death: true,
+    sync: false,
+};
+
+/// Le voile blanc de « La neige aveugle » sur l'écran du joueur, en dixièmes.
+pub static HIVER_VOILE: AttachmentType<u8> = AttachmentType {
+    namespace: MOD_ID,
+    name: "hiver_voile",
+    default: || 0,
+    codec: Some(AttachmentCodec {
+        encode: |v| {
+            let mut c = Compound::new();
+            ecrire_i64(&mut c, "voile", i64::from(*v));
+            Ok(c)
+        },
+        decode: |c| Ok(lire_i64(c, "voile", 0).clamp(0, 10) as u8),
+    }),
+    copy_on_death: false,
+    sync: true,
+};
+
+/// Le grand hiver, le bûcher, la meute, le convoi et le colporteur, gardés sur l'Overworld.
+pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::MondeHiver>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "hiver_monde",
+    default: Garde::default,
+    codec: Some(AttachmentCodec {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let m = &g.val;
+            let mut c = Compound::new();
+            ecrire_i64(&mut c, "v", 1);
+            ecrire_f32(&mut c, "froid", m.froid.part);
+            ecrire_f32(&mut c, "froid_force", m.froid.force);
+            ecrire_date(&mut c, "froid_vu", m.froid.vu);
+            if let Some(b) = &m.bucher {
+                ecrire_position(&mut c, "bucher", Some(b.pos));
+                for (cle, v) in [("bucher_brule", b.brule), ("bucher_heure", b.heure), ("bucher_tic", b.tic), ("bucher_feu", b.feu)] {
+                    ecrire_i64(&mut c, cle, v);
+                }
+            }
+            ecrire_date(&mut c, "meute", m.meute);
+            ecrire_date(&mut c, "offrande", m.offrandes.derniere);
+            ecrire_i64(&mut c, "offrandes", i64::from(m.offrandes.suite));
+            ecrire_i64(&mut c, "convoi", i64::from(m.convoi));
+            ecrire_date(&mut c, "colporteur", m.colporteur);
+            Ok(c)
+        },
+        decode: |c| {
+            use crate::domaine::cartes_hiver::{Bucher, Froid, MondeHiver, Offrandes};
+            if lire_i64(c, "v", 0) > 1 {
+                return Ok(Garde { inconnu: Some(c.clone()), ..Garde::default() });
+            }
+            let val = MondeHiver {
+                froid: Froid {
+                    part: lire_borne(c, "froid", 0.0, 0.0, 1.0),
+                    force: lire_borne(c, "froid_force", 1.0, 1.0, 2.0),
+                    vu: lire_date(c, "froid_vu"),
+                },
+                bucher: lire_position(c, "bucher").map(|pos| Bucher {
+                    pos,
+                    brule: lire_i64(c, "bucher_brule", 0).clamp(0, 24_000),
+                    heure: lire_i64(c, "bucher_heure", 0),
+                    tic: lire_i64(c, "bucher_tic", 0),
+                    feu: lire_i64(c, "bucher_feu", 0),
+                }),
+                meute: lire_date(c, "meute"),
+                offrandes: Offrandes { derniere: lire_date(c, "offrande"), suite: lire_u32(c, "offrandes").min(1_000) },
+                convoi: lire_i64(c, "convoi", 0) == 1,
+                colporteur: lire_date(c, "colporteur"),
+            };
+            Ok(Garde { val, inconnu: None })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
+/// La toux d'une bête et le lieu où un joueur l'a prise. Écrite seulement quand il y a de quoi.
+pub static HIVER_BETE: AttachmentType<crate::domaine::cartes_hiver::BeteHiver> = AttachmentType {
+    namespace: MOD_ID,
+    name: "hiver_bete",
+    default: crate::domaine::cartes_hiver::BeteHiver::default,
+    codec: Some(AttachmentCodec {
+        encode: |b| {
+            let mut c = Compound::new();
+            ecrire_date(&mut c, "toux", b.toux);
+            ecrire_i64(&mut c, "contagion", b.contagion);
+            ecrire_position(&mut c, "origine", b.origine);
+            Ok(c)
+        },
+        decode: |c| {
+            Ok(crate::domaine::cartes_hiver::BeteHiver {
+                toux: lire_date(c, "toux"),
+                contagion: lire_i64(c, "contagion", 0),
+                origine: lire_position(c, "origine"),
+            })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
 // ---------------------------------------------------------------- état partagé en mémoire
 
 /// Ce que le serveur sait du monde à cet instant, pour les hooks qui ne lisent pas le temps.
@@ -2169,8 +2353,11 @@ impl ContexteMonde {
     /// l'horloge avance à 1, ou par un saut du calendrier), avec les réglages du moment (D4).
     pub fn caler_ciel(&mut self, r: &Reglages) {
         let jour = self.jour();
-        if jour != self.jour_du_ciel {
-            self.reglage_ciel = crate::domaine::jour::ReglageJour::de(r);
+        // « La longue nuit » commence ou finit au lever : les cartes avancent juste après ce calcul.
+        let longue_nuit = crate::jeu::cartes_hiver::longue_nuit();
+        let au_lever = self.day_time.rem_euclid(24_000) < 200;
+        if jour != self.jour_du_ciel || (au_lever && longue_nuit != self.reglage_ciel.longue_nuit) {
+            self.reglage_ciel = crate::domaine::jour::ReglageJour { longue_nuit, ..crate::domaine::jour::ReglageJour::de(r) };
             self.ciel = crate::domaine::jour::CielDuJour::du_jour(jour, &self.reglage_ciel);
             self.jour_du_ciel = jour;
         }
@@ -2544,6 +2731,44 @@ pub static RECHAUDS: AttachmentType<Popotes> = AttachmentType {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn les_etats_de_l_hiver_font_l_aller_retour() {
+        use crate::domaine::cartes_hiver::*;
+        fn tour<T: Clone>(t: &AttachmentType<T>, v: &T) -> T {
+            let c = t.codec.as_ref().unwrap();
+            (c.decode)(&(c.encode)(v).unwrap()).unwrap()
+        }
+        let mut e = CorpsHiver::default();
+        e.grippe = Grippe { jour: 90, froid: 12.0, contact: 3.0, prise: Some(-5), tisane: true, lit_chaud: false, dite: true };
+        e.engelures = Engelures { secondes: 4.0, coeurs: 2 };
+        e.scorbut = Scorbut {
+            vegetal: Some(7), malade: true, prevenu: true, repas: 2, dernier_repas: Some(8), cueillies: 5, baies: 3, repas_de_baies: None,
+        };
+        assert_eq!(tour(&HIVER_JOUEUR, &e), e);
+        let m = MondeHiver {
+            froid: Froid { part: 0.5, force: 1.5, vu: Some(3) },
+            bucher: Some(Bucher { pos: [1, 70, -3], brule: 500, heure: 13_000, tic: 9, feu: 8 }),
+            meute: Some(92),
+            offrandes: Offrandes { derniere: Some(91), suite: 2 },
+            convoi: true,
+            colporteur: None,
+        };
+        let g = Garde { val: m, inconnu: None };
+        assert_eq!(tour(&HIVER_MONDE, &g), g);
+        let b = BeteHiver { toux: Some(3), contagion: 44, origine: Some([5, 6, 7]) };
+        assert_eq!(tour(&HIVER_BETE, &b), b);
+        assert_eq!(tour(&HIVER_VOILE, &7), 7);
+        // Un état vide (monde de l'alpha.4) se lit comme un hiver sans rien.
+        let vide = Compound::new();
+        assert_eq!((HIVER_JOUEUR.codec.as_ref().unwrap().decode)(&vide).unwrap(), CorpsHiver::default());
+        assert_eq!((HIVER_MONDE.codec.as_ref().unwrap().decode)(&vide).unwrap().val.froid.ecart(), 0.0);
+        // Une version plus récente est gardée telle quelle.
+        let mut neuf = Compound::new();
+        ecrire_i64(&mut neuf, "v", 9);
+        let lu = (HIVER_MONDE.codec.as_ref().unwrap().decode)(&neuf).unwrap();
+        assert_eq!((HIVER_MONDE.codec.as_ref().unwrap().encode)(&lu).unwrap(), neuf);
+    }
 
     #[test]
     fn l_etat_du_joueur_fait_l_aller_retour() {

@@ -125,6 +125,7 @@ impl Hooks for RealisticSurvival {
         jeu::couchage::retenir(registrar);
         // Lot « cartes » : les cartes gagnées et les reliques.
         jeu::lieux::retenir(registrar);
+        jeu::cartes_hiver::retenir(registrar);
     }
 
     fn blocks(&self, _context: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
@@ -269,6 +270,8 @@ impl Hooks for RealisticSurvival {
         }
         if let HostSide::Server(h) = host {
             serveur::objet_consomme(h, event.entity, event.stack);
+            // Cartes de l'hiver : la tisane de la grippe, les végétaux du scorbut.
+            jeu::cartes_hiver::mange(h, event.entity, event.stack);
         }
     }
 
@@ -429,6 +432,7 @@ impl Hooks for RealisticSurvival {
                     let pris = eau::clic_bloc(h, joueur, c.pos, c.stack)
                         // Partie « voyage » : monter et plier une tente, l'eau sur le réchaud.
                         || jeu::voyage::clic(h, joueur, c.hand, c.pos, c.hit.face, c.stack)
+                        || jeu::cartes_hiver::clic(h, joueur, c.hand, c.pos, c.stack)
                         || bouilloire::clic(h, joueur, c.hand, c.pos, c.stack)
                         || foyer::clic(h, joueur, c.hand, c.pos, c.stack)
                         || air::clic_pompe(h, joueur, c.hand, c.pos, c.stack, etat::game_time())
@@ -452,6 +456,7 @@ impl Hooks for RealisticSurvival {
                 joueur.level(h).is_some_and(|level| {
                     matches!(eau::sur_le_feu(h, level, c.pos, c.stack), eau::Feu::Refus(_))
                         || jeu::voyage::clic_client(h, joueur, level, c.hand, c.pos, c.hit.face, c.stack)
+                        || jeu::cartes_hiver::clic_client(h, joueur, level, c.pos, c.stack)
                         || bouilloire::clic_client(h, joueur, level, c.hand, c.pos, c.stack)
                         || foyer::clic_client_des_mains(h, joueur, level, c.hand, c.pos, c.stack)
                         || air::clic_pompe_client(h, level, c.pos, c.stack)
@@ -532,6 +537,7 @@ impl Hooks for RealisticSurvival {
         jeu::musique::oublier_client(host);
         jeu::cartes::oublier_client();
         jeu::voyage::oublier_client();
+        jeu::cartes_hiver::oublier_client();
     }
 
     fn loot_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LootDropsEvent<'_>) {
@@ -549,6 +555,7 @@ impl Hooks for RealisticSurvival {
     #[listener(priority = i32::MIN)]
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> Flow {
         jeu::cartes::mort(host, event.kind, event.source);
+        jeu::cartes_hiver::mort(host, event.entity, event.kind, event.source);
         Flow::Continue
     }
 
@@ -638,6 +645,8 @@ impl Hooks for RealisticSurvival {
         if let Some(uuid) = event.player {
             jeu::boussole::mort(host, uuid, event.drops);
         }
+        // Cartes de l'hiver : la meute emporte sa proie.
+        jeu::cartes_hiver::butin(event.entity, event.source, event.drops);
         Flow::Continue
     }
 
@@ -650,6 +659,8 @@ impl Hooks for RealisticSurvival {
             let dimension = cultures::nom_dimension(event.dimension);
             jeu::boussole::casse(&dimension, [event.pos.x, event.pos.y, event.pos.z], event.breaker, event.drops);
         }
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        jeu::cartes_hiver::coeur_du_grinceur(level, event.state, pos, event.breaker.is_some(), event.drops);
         Flow::Continue
     }
 
@@ -681,7 +692,7 @@ impl Hooks for RealisticSurvival {
         // Soif ou maladie : la régénération naturelle s'arrête (§9.1 et §9.4). Côté serveur
         // seulement : les numéros d'entité du client ne sont pas ceux de la table (G-C4).
         if context.side() == mod_api::LoopSide::Server
-            && serveur::soin_refuse(event.entity, event.amount)
+            && (serveur::soin_refuse(event.entity, event.amount) || jeu::cartes_hiver::soin_refuse(event.entity, event.amount))
         {
             return Flow::Cancel;
         }
@@ -749,6 +760,8 @@ impl Hooks for RealisticSurvival {
     fn entity_interact(&self, host: HostSide, event: &mut EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
         let HostSide::Server(h) = host else { return None };
         let joueur = h.players().acting_player()?;
+        // Cartes de l'hiver : la disette vide les vivres du marchand avant qu'il montre ses offres.
+        jeu::cartes_hiver::marchand(h, joueur, event.entity, event.kind);
         let arrete = produits::traite_refusee(h, joueur, event.entity, event.kind, event.stack)
             // Lot « animaux » : la soupe d'un bol par jour, la brosse, la couverture du cheval.
             || produits::soupe_refusee(h, joueur, event.entity, event.kind, event.stack)
@@ -791,7 +804,35 @@ impl Hooks for RealisticSurvival {
         } else if !event.default_result && sol::naissance_sur_la_neige(host, event.level, event.kind, pos) {
             // L'herbe sous la neige du mod reste une herbe pour les bêtes (lot « sol », F13).
             *event.result = SpawnCheck::Succeed;
+        } else {
+            jeu::cartes_hiver::apparition(host, event);
         }
+    }
+
+    // ------------------------------------------------------------ cartes de l'hiver
+
+    fn mob_spawn_position_check(&self, host: &dyn mod_api::Host, event: &mut mod_api::MobSpawnPositionCheckEvent<'_>) {
+        jeu::cartes_hiver::place(host, event);
+    }
+
+    fn item_fished(&self, host: &mut dyn ServerHost, event: &mut mod_api::ItemFishedEvent<'_>) -> Flow {
+        jeu::cartes_hiver::peche(host, event.player, event.fished.position, event.drops);
+        Flow::Continue
+    }
+
+    fn player_trade(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerTradeEvent<'_>) {
+        jeu::cartes_hiver::echange(host, event.player);
+    }
+
+    #[listener(priority = i32::MIN)]
+    fn animal_tame(&self, host: &mut dyn ServerHost, event: &mut mod_api::AnimalTameEvent<'_>) -> Flow {
+        jeu::cartes_hiver::apprivoisee(host, event.tamer, event.entity, event.kind);
+        Flow::Continue
+    }
+
+    fn block_burn(&self, _level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockBurnEvent) -> Flow {
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        if jeu::cartes_hiver::epargne_par_le_feu(pos) { Flow::Cancel } else { Flow::Continue }
     }
 
     /// Une litière posée marque l'étable (lot E, A1 et A3) ; refusée par le quota de son chunk, la
@@ -873,6 +914,7 @@ impl Hooks for RealisticSurvival {
         jeu::couchage::reconnaitre(host);
         jeu::ciel::tick(host);
         jeu::musique::tick_client(host);
+        jeu::cartes_hiver::tic_client(host);
     }
 
     fn screen_opening(
@@ -897,6 +939,7 @@ impl Hooks for RealisticSurvival {
     }
 
     fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
+        jeu::cartes_hiver::dessiner_le_voile(event.layer, event.draw);
         client::dessiner_hud(host, event.layer, event.draw);
     }
 

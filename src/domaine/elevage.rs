@@ -362,6 +362,8 @@ pub const CAUSE_FAIM: u8 = 4;
 pub const CAUSE_CIEL: u8 = 8;
 /// L'air vicié d'une étable close : posé par l'adaptateur (règle du lot C).
 pub const CAUSE_AIR: u8 = 16;
+/// « La toux des étables » (cartes de l'hiver) : posée par l'adaptateur. La bête ne donne plus rien.
+pub const CAUSE_TOUX: u8 = 32;
 
 /// Les causes de stress de ces conditions.
 pub fn causes(e: &Espece, c: &Conditions) -> u8 {
@@ -440,6 +442,11 @@ pub struct EffetsStress {
     pub produits: f32,
     /// Cœurs perdus par jour de jeu.
     pub degats_par_jour: f32,
+}
+
+/// Ce que la bête laisse de ses produits, d'après son stress et ses causes : rien si elle tousse.
+pub fn produits(stress: f32, causes: u8) -> f32 {
+    if causes & CAUSE_TOUX != 0 { 0.0 } else { effets(stress).produits }
 }
 
 pub fn effets(stress: f32) -> EffetsStress {

@@ -159,7 +159,7 @@ fn jouer(host: &mut dyn ServerHost, dimension: &str, uuid: u128, lit: Option<[i3
         etapes.push(Etape {
             dt,
             chambre: interieur.unwrap_or(t_amb),
-            ressenti: climat::detail_ressenti(&env, t_amb, &x).total(),
+            ressenti: crate::jeu::cartes_hiver::adoucir_le_vent(climat::detail_ressenti(&env, t_amb, &x)).total(),
         });
     }
     let piece = pieces.is_some() || abri.is_some();
@@ -167,7 +167,7 @@ fn jouer(host: &mut dyn ServerHost, dimension: &str, uuid: u128, lit: Option<[i3
     let dormeur = Dormeur {
         t_corps: e.t_corps,
         acclimatation: e.acclimatation,
-        fievre: if r.modules.hydratation { e.maladie.symptomes(0).fievre } else { 0.0 },
+        fievre: if r.modules.hydratation { e.maladie.symptomes(0).fievre } else { 0.0 } + crate::jeu::cartes_hiver::fievre(uuid),
         homeostasie: faim > SEUIL_MANQUE && e.soif.niveau > SEUIL_MANQUE,
         vetements,
         mouillure: e.mouillure,
@@ -277,6 +277,8 @@ fn effet_de_la_chambre(host: &mut dyn ServerHost, player: PlayerRef, v: &Vecue) 
         return;
     }
     let (cle, args): (&str, Vec<Text>) = match regles::chambre(b.chambre) {
+        // La grippe retire le bonus du lit (cartes de l'hiver).
+        Chambre::Chaude if crate::jeu::cartes_hiver::fievre(player.uuid()) > 0.0 => ("hiver_grippe_nuit", vec![]),
         Chambre::Chaude => {
             coeur_dore(host, player);
             ("nuit_au_chaud", vec![])
@@ -298,15 +300,16 @@ fn identifiant_coeur() -> Option<mod_api::Identifier> {
     mod_api::Identifier::from_parts(crate::MOD_ID, "nuit_au_chaud").ok()
 }
 
-/// Un cœur doré de dix minutes. Le jeu borne l'absorption à `max_absorption` (0 pour un joueur) : le
+/// Un cœur doré de dix minutes (deux ou quatre sous « Le ciel de cristal »). Le jeu borne l'absorption à `max_absorption` (0 pour un joueur) : le
 /// cœur a besoin de son modificateur, retiré avec lui.
 fn coeur_dore(host: &mut dyn ServerHost, player: PlayerRef) {
     let Some(id) = identifiant_coeur() else { return };
     let l = LivingRef::new(player.entity());
-    let m = mod_api::AttributeModifier::new(id, 2.0, mod_api::AttributeOperation::AddValue);
+    let points = crate::jeu::cartes_hiver::coeurs_dores();
+    let m = mod_api::AttributeModifier::new(id, f64::from(points), mod_api::AttributeOperation::AddValue);
     let _ = l.replace_attribute_modifier(host, ATTRIBUT_COEUR, m, mod_api::ModifierLifetime::Transient);
     let deja = l.absorption(host).unwrap_or(0.0);
-    let _ = l.set_absorption(host, deja.max(2.0));
+    let _ = l.set_absorption(host, deja.max(points));
     memoire(|m| m.coeurs.insert(player.uuid(), etat::game_time() + COEUR_DORE));
 }
 
