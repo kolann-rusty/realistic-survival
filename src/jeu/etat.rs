@@ -2027,6 +2027,9 @@ pub static VUE_CARTES: AttachmentType<crate::domaine::cartes::VueCartes> = Attac
                     ecrire_i64(&mut m, "direction", i64::from(l.direction));
                     ecrire_i64(&mut m, "demi_journees", i64::from(l.demi_journees));
                     ecrire_i64(&mut m, "blocs", i64::from(l.blocs));
+                    if let Some(t) = l.nuit {
+                        ecrire_i64(&mut m, "nuit", i64::from(t));
+                    }
                     Some(Tag::Compound(m))
                 });
                 m.insert("lieux".into(), Tag::List(lieux.collect()));
@@ -2052,6 +2055,7 @@ pub static VUE_CARTES: AttachmentType<crate::domaine::cartes::VueCartes> = Attac
                             demi_journees: lire_u32(l, "demi_journees"),
                             blocs: lire_u32(l, "blocs"),
                             proche,
+                            nuit: l.contains_key(&"nuit".into()).then(|| lire_i64(l, "nuit", 0).clamp(-100, 150) as i32),
                         });
                     }
                 }
@@ -2365,6 +2369,177 @@ pub fn modifier_memoire(uuid: u128, f: impl FnOnce(&mut Memoire)) {
         f(m.entry(uuid).or_default());
     }
 }
+
+// ---------------------------------------------------------------- voyage (partie « voyage » des cartes)
+
+const VERSION_VOYAGE: i64 = 1;
+
+/// La page « Route » d'un joueur : haltes, relevé de la maison, repas, bilan. Gardée à la mort, copiée à son
+/// client, qui la montre au carnet.
+pub static ROUTE: AttachmentType<Garde<crate::domaine::voyage::Route>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "route",
+    default: Garde::default,
+    codec: Some(AttachmentCodec {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let r = &g.val;
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_VOYAGE);
+            ecrire_position(&mut m, "maison", r.maison);
+            let haltes = r.haltes.iter().map(|h| {
+                let mut m = Compound::new();
+                ecrire_position(&mut m, "pos", Some(h.pos));
+                ecrire_texte(&mut m, "biome", &h.biome);
+                ecrire_i64(&mut m, "vue", h.vue);
+                Tag::Compound(m)
+            });
+            m.insert("haltes".into(), Tag::List(haltes.collect()));
+            if let Some(x) = &r.releve {
+                let mut c = Compound::new();
+                ecrire_i64(&mut c, "jour", x.jour);
+                ecrire_f32(&mut c, "vivres", x.vivres);
+                if let Some(f) = x.foin {
+                    ecrire_f32(&mut c, "foin", f);
+                }
+                ecrire_f32(&mut c, "bois", x.bois);
+                m.insert("releve".into(), Tag::Compound(c));
+            }
+            let p = &r.repas;
+            ecrire_i64(&mut m, "chaud", p.chaud_jusqua);
+            ecrire_i64(&mut m, "minage", p.minage_jusqua);
+            ecrire_i64(&mut m, "jour_repas", p.jour);
+            ecrire_i64(&mut m, "groupes", i64::from(p.groupes));
+            if let Some(b) = &r.bilan {
+                let mut c = Compound::new();
+                for (cle, v) in
+                    [("annee", b.annee), ("jours", b.jours), ("conjurees", b.conjurees), ("traversees", b.traversees), ("betes", b.betes)]
+                {
+                    ecrire_i64(&mut c, cle, i64::from(v));
+                }
+                if let Some(v) = b.vivres {
+                    ecrire_i64(&mut c, "vivres", i64::from(v));
+                }
+                m.insert("bilan".into(), Tag::Compound(c));
+            }
+            ecrire_i64(&mut m, "almanach", i64::from(r.almanach));
+            Ok(m)
+        },
+        decode: |m| {
+            use crate::domaine::voyage::{BilanVu, HALTES_MAX, Halte, JOURS_MAX, Releve, Repas, Route};
+            if lire_i64(m, "v", 0) > VERSION_VOYAGE {
+                return Ok(Garde { inconnu: Some(m.clone()), ..Garde::default() });
+            }
+            let halte = |c: &Compound| {
+                Some(Halte { pos: lire_position(c, "pos")?, biome: lire_texte(c, "biome")?, vue: lire_jour(c, "vue")? })
+            };
+            let sous = |cle: &str| match m.get(&cle.into()) {
+                Some(Tag::Compound(c)) => Some(c),
+                _ => None,
+            };
+            let jours = |c: &Compound, cle: &str| lire_borne(c, cle, 0.0, 0.0, JOURS_MAX);
+            let releve = sous("releve").and_then(|c| {
+                Some(Releve {
+                    jour: lire_jour(c, "jour")?,
+                    vivres: jours(c, "vivres"),
+                    foin: c.contains_key(&"foin".into()).then(|| jours(c, "foin")),
+                    bois: jours(c, "bois"),
+                })
+            });
+            let bilan = sous("bilan").map(|c| BilanVu {
+                annee: lire_u32(c, "annee"),
+                jours: lire_u32(c, "jours"),
+                conjurees: lire_u32(c, "conjurees"),
+                traversees: lire_u32(c, "traversees"),
+                betes: lire_u32(c, "betes"),
+                vivres: c.contains_key(&"vivres".into()).then(|| lire_u32(c, "vivres")),
+            });
+            Ok(Garde {
+                val: Route {
+                    maison: lire_position(m, "maison"),
+                    haltes: compounds(m, "haltes").filter_map(halte).take(HALTES_MAX).collect(),
+                    releve,
+                    repas: Repas {
+                        chaud_jusqua: lire_i64(m, "chaud", 0),
+                        minage_jusqua: lire_i64(m, "minage", 0),
+                        jour: lire_i64(m, "jour_repas", 0),
+                        groupes: (lire_i64(m, "groupes", 0) & 0b1111) as u8,
+                    },
+                    bilan,
+                    almanach: lire_i64(m, "almanach", 0) != 0,
+                },
+                inconnu: None,
+            })
+        },
+    }),
+    copy_on_death: true,
+    sync: true,
+};
+
+/// Au plus tant de réchauds garnis par niveau.
+pub const MAX_RECHAUDS: usize = 256;
+
+/// Ce qui chauffe sur les réchauds d'un niveau : la bouteille ou la gourde telle que posée, et ses secondes de feu.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Popotes {
+    pub popotes: Vec<([i32; 3], Popote)>,
+    /// Pièce jointe d'une version plus récente du mod : gardée telle quelle, jamais réécrite.
+    pub inconnu: Option<Compound>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Popote {
+    pub objet: String,
+    pub composants: Compound,
+    pub secondes: u32,
+}
+
+pub static RECHAUDS: AttachmentType<Popotes> = AttachmentType {
+    namespace: MOD_ID,
+    name: "rechauds",
+    default: Popotes::default,
+    codec: Some(AttachmentCodec {
+        encode: |p| {
+            if let Some(brut) = &p.inconnu {
+                return Ok(brut.clone());
+            }
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_VOYAGE);
+            let liste = p.popotes.iter().map(|(pos, x)| {
+                let mut c = Compound::new();
+                ecrire_position(&mut c, "pos", Some(*pos));
+                ecrire_texte(&mut c, "objet", &x.objet);
+                c.insert("composants".into(), Tag::Compound(x.composants.clone()));
+                ecrire_i64(&mut c, "secondes", i64::from(x.secondes));
+                Tag::Compound(c)
+            });
+            m.insert("popotes".into(), Tag::List(liste.collect()));
+            Ok(m)
+        },
+        decode: |m| {
+            if lire_i64(m, "v", 0) > VERSION_VOYAGE {
+                return Ok(Popotes { inconnu: Some(m.clone()), ..Popotes::default() });
+            }
+            let liste: &[Tag] = match m.get(&"popotes".into()) {
+                Some(Tag::List(l)) => l,
+                _ => &[],
+            };
+            let popote = |t: &Tag| {
+                let Tag::Compound(c) = t else { return None };
+                let composants = match c.get(&"composants".into()) {
+                    Some(Tag::Compound(x)) => x.clone(),
+                    _ => Compound::new(),
+                };
+                Some((lire_position(c, "pos")?, Popote { objet: lire_texte(c, "objet")?, composants, secondes: lire_u32(c, "secondes") }))
+            };
+            Ok(Popotes { popotes: liste.iter().take(MAX_RECHAUDS).filter_map(popote).collect(), inconnu: None })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
 
 #[cfg(test)]
 mod tests {
@@ -2974,7 +3149,7 @@ mod tests {
         let codec = COLLECTION.codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&j.collection).unwrap()).unwrap(), j.collection);
 
-        let vu = LieuVu { id: "minecraft:ice_caves".into(), construction: false, direction: 3, demi_journees: 5, blocs: 0, proche: true };
+        let vu = LieuVu { id: "minecraft:ice_caves".into(), construction: false, direction: 3, demi_journees: 5, blocs: 0, proche: true, nuit: Some(-30) };
         let v = VueCartes {
             actif: true,
             boussole: true,
@@ -2993,5 +3168,35 @@ mod tests {
         let codec = VUE_CARTES.codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&v).unwrap()).unwrap(), v);
         assert_eq!((codec.decode)(&Compound::new()).unwrap(), VueCartes::default());
+    }
+
+    #[test]
+    fn la_route_et_les_rechauds_font_l_aller_retour() {
+        use crate::domaine::voyage::{BilanVu, Halte, Releve, Repas, Route};
+        let codec = ROUTE.codec.as_ref().unwrap();
+        let r = Route {
+            maison: Some([-5, 70, 12]),
+            haltes: vec![Halte { pos: [900, 64, -3], biome: "minecraft:taiga".into(), vue: 61 }],
+            releve: Some(Releve { jour: 60, vivres: 14.5, foin: Some(9.0), bois: 6.25 }),
+            repas: Repas { chaud_jusqua: 9_600, minage_jusqua: 0, jour: 60, groupes: 0b1010 },
+            bilan: Some(BilanVu { annee: 1, jours: 63, conjurees: 2, traversees: 3, betes: 1, vivres: Some(14) }),
+            almanach: true,
+        };
+        for val in [r.clone(), Route { releve: r.releve.map(|x| Releve { foin: None, ..x }), bilan: None, maison: None, ..r }] {
+            let g = Garde { val, inconnu: None };
+            assert_eq!((codec.decode)(&(codec.encode)(&g).unwrap()).unwrap(), g);
+        }
+        assert_eq!((codec.decode)(&Compound::new()).unwrap(), Garde::default(), "un monde d'avant");
+        let mut futur = Compound::new();
+        ecrire_i64(&mut futur, "v", 9);
+        assert_eq!((codec.encode)(&(codec.decode)(&futur).unwrap()).unwrap(), futur);
+
+        let codec = RECHAUDS.codec.as_ref().unwrap();
+        let mut composants = Compound::new();
+        ecrire_i64(&mut composants, "x", 3);
+        let popote = Popote { objet: "minecraft:potion".into(), composants, secondes: 12 };
+        let p = Popotes { popotes: vec![([1, -20, 3], popote)], inconnu: None };
+        assert_eq!((codec.decode)(&(codec.encode)(&p).unwrap()).unwrap(), p);
+        assert_eq!((codec.encode)(&(codec.decode)(&futur).unwrap()).unwrap(), futur);
     }
 }

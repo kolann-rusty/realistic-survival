@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "CCC",
+    "SSS"
+  ],
+  "key": {
+    "C": "realistic_survival:linen_cloth",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "realistic_survival:tent",
+    "count": 1
+  }
+}

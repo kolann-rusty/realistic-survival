@@ -15,6 +15,7 @@ pub mod elements;
 pub mod glyphes;
 pub mod places;
 pub mod textes;
+pub mod voyage;
 
 use std::sync::Mutex;
 

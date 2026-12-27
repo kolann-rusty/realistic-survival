@@ -300,10 +300,13 @@ pub enum Onglet {
     Saison,
     /// Les cartes des saisons (lot « cartes »).
     Cartes,
+    /// La maison, les haltes, le repas et le bilan (partie « voyage »).
+    Route,
 }
 
 impl Onglet {
-    pub const TOUS: [Onglet; 5] = [Onglet::Corps, Onglet::Eau, Onglet::Nutrition, Onglet::Saison, Onglet::Cartes];
+    pub const TOUS: [Onglet; 6] =
+        [Onglet::Corps, Onglet::Eau, Onglet::Nutrition, Onglet::Saison, Onglet::Cartes, Onglet::Route];
 
     /// La clé du titre de l'onglet.
     pub fn cle(self) -> &'static str {
@@ -313,6 +316,7 @@ impl Onglet {
             Onglet::Nutrition => "onglet_nutrition",
             Onglet::Saison => "onglet_saison",
             Onglet::Cartes => "onglet_cartes",
+            Onglet::Route => "onglet_route",
         }
     }
 
@@ -328,6 +332,7 @@ impl Onglet {
             Onglet::Nutrition => glyphes::NUTRI[0],
             Onglet::Saison => glyphes::SAISON7,
             Onglet::Cartes => glyphes::CARTES7,
+            Onglet::Route => glyphes::ROUTE7,
         }
     }
 
@@ -348,6 +353,7 @@ impl Onglet {
             Onglet::Nutrition => m.nutrition,
             Onglet::Saison => m.saisons || m.meteo,
             Onglet::Cartes => m.cartes_des_saisons(),
+            Onglet::Route => m.voyage && m.saisons,
         }
     }
 
@@ -960,7 +966,7 @@ mod tests {
     #[test]
     fn les_onglets_suivent_les_modules() {
         let mut r = Reglages::default();
-        assert_eq!(Onglet::actifs(&r).len(), 5);
+        assert_eq!(Onglet::actifs(&r).len(), 6);
         r.modules.hydratation = false;
         r.modules.saisons = false;
         assert_eq!(Onglet::actifs(&r), vec![Onglet::Corps, Onglet::Nutrition, Onglet::Saison]);

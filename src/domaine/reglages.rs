@@ -76,6 +76,9 @@ pub struct Modules {
     /// Cartes des saisons (lot « cartes ») : épreuves, fléaux et faveurs tirés à chaque saison ; coupé,
     /// ou saisons coupées, aucune carte n'agit et rien n'est calculé.
     pub cartes: bool,
+    /// Voyage : tente qui abrite, réchaud, haltes, repas d'expédition, page « Route » du carnet. Coupé, la tente et
+    /// le réchaud ne sont plus que des blocs.
+    pub voyage: bool,
 }
 
 /// Le soleil, la lune et les étoiles du mod (réglage du client, `[ambiance] astres_du_mod`).
@@ -244,6 +247,7 @@ impl Default for Reglages {
                 feuilles: true,
                 jour_saisons: true,
                 cartes: true,
+                voyage: true,
             },
             difficulte: Difficulte::Moderee,
             jours_par_saison: 28,
@@ -615,6 +619,7 @@ impl Reglages {
             ("modules", "feuilles", Booleen(b)) => m.feuilles = b,
             ("modules", "jour_saisons", Booleen(b)) => m.jour_saisons = b,
             ("modules", "cartes", Booleen(b)) => m.cartes = b,
+            ("modules", "voyage", Booleen(b)) => m.voyage = b,
             ("general", "difficulte", Texte(t)) => {
                 self.difficulte = match sans_accents(&t).as_str() {
                     "accessible" => Difficulte::Accessible,
@@ -874,6 +879,7 @@ feuilles = true       # feuilles mortes d'automne au sol / autumn leaf litter on
 jour_saisons = true   # vraie durée du jour (latitude 46°), soleil bas l'hiver ; avant retrait du mod : /time rate 1
                       # real day length (46° latitude), low winter sun; before removing the mod, run: /time rate 1
 cartes = true         # cartes des saisons : épreuves, fléaux, faveurs / season cards: trials, plagues, boons
+voyage = true         # tente, réchaud, haltes, repas de route, page Route / tent, camp stove, camps, travel meals, Route page
 
 [saisons]
 jours_par_saison = 28         # jours par saison (1 à 10000) / days per season (1..10000), 4 seasons per year
@@ -1127,6 +1133,13 @@ mod tests {
         let (r, refus) = Reglages::depuis_texte("[modules]\nfeuilles = false\n");
         assert!(refus.is_empty(), "{refus:?}");
         assert!(r.modules.neige && !r.modules.feuilles);
+    }
+
+    #[test]
+    fn le_module_voyage_se_coupe() {
+        assert!(Reglages::default().modules.voyage && Reglages::depuis_texte(TEXTE_PAR_DEFAUT).0.modules.voyage);
+        let (r, refus) = Reglages::depuis_texte("[modules]\nvoyage = false\n");
+        assert!(refus.is_empty() && !r.modules.voyage && r.modules.cartes, "{refus:?}");
     }
 
     #[test]

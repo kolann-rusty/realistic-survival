@@ -116,6 +116,9 @@ pub const FLAMME: Glyphe = &["...b...", "..bb...", "..bbb.b", ".bbwbb.", ".bwwwb
 /// Onglet Cartes : deux cartes l'une sur l'autre.
 pub const CARTES7: Glyphe = &["wwww...", "w..w...", "w.bbbbb", "w.b...b", "wwb.b.b", "..b...b", "..bbbbb"];
 
+/// Onglet Route : une tente sur le chemin.
+pub const ROUTE7: Glyphe = &["...w...", "..wbw..", "..wbw..", ".wbgbw.", ".wbgbw.", "wbgggbw", "wwwwwww"];
+
 pub const FLECHE_BAISSE: Glyphe = &[".g.", ".g.", ".g.", "ggg", ".g."];
 pub const FLECHE_HAUSSE: Glyphe = &[".b.", "bbb", ".b.", ".b.", ".b."];
 pub const EXCL: Glyphe = &["w", "w", "w", ".", "w"];
@@ -149,7 +152,7 @@ mod tests {
     fn tous() -> Vec<Glyphe> {
         let mut v = vec![
             GOUTTE, GERME, ABRI, VENT, VENT_BRULANT, MOUILLE, FEU, BEAU, PLUIE, NEIGE, NUIT_CLAIRE,
-            BROUILLARD, FLOCON, FLAMME, FLECHE_BAISSE, FLECHE_HAUSSE, EXCL, THERMO, SAISON7,
+            BROUILLARD, FLOCON, FLAMME, FLECHE_BAISSE, FLECHE_HAUSSE, EXCL, THERMO, SAISON7, ROUTE7,
             FLECHE_ACTION, BULLE_LOURDE, BULLE_VICIEE, BULLE_GOUDRON, BULLE_VIDE,
         ];
         v.extend(NUTRI);

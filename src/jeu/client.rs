@@ -71,6 +71,7 @@ pub fn tick(host: &mut dyn ClientHost) {
     // Hors du verrou : le jeu peut redemander les couleurs (`couleurs_biome`) pendant l'appel.
     let vue = etat::vue_client();
     crate::jeu::cartes::tic_client(host);
+    crate::jeu::voyage::tic_client(host);
     super::hud::tick(&vue);
     respirer(host, &vue);
     rafraichir_couleurs(host, &vue);

@@ -337,8 +337,8 @@ pub fn filtrer(p: Provenance) -> Result<Provenance, &'static str> {
 /// Les blocs qui, sous une bouilloire ou un chaudron, font bouillir l'eau (cahier §9.3) ; le feu
 /// de camp seulement allumé. Le feu des âmes est froid dans tout le mod. Une seule liste : le mod
 /// en tire aussi les blocs à surveiller (`jeu::bouilloire`).
-pub const SOURCES_DE_CHALEUR: [&str; 4] =
-    ["minecraft:campfire", "minecraft:fire", "minecraft:lava", "minecraft:magma_block"];
+pub const SOURCES_DE_CHALEUR: [&str; 5] =
+    ["minecraft:campfire", "minecraft:fire", "minecraft:lava", "minecraft:magma_block", super::voyage::RECHAUD];
 
 /// Ce bloc, sous une bouilloire ou un chaudron, fait-il bouillir l'eau ?
 pub fn chauffe_l_eau(nom: &str, allume: bool) -> bool {
@@ -346,7 +346,7 @@ pub fn chauffe_l_eau(nom: &str, allume: bool) -> bool {
     SOURCES_DE_CHALEUR
         .iter()
         .any(|s| s.rsplit(':').next() == Some(court))
-        && (court != "campfire" || allume)
+        && (!matches!(court, "campfire" | "camp_stove") || allume)
 }
 
 // ---------------------------------------------------------------- bouilloire
@@ -711,6 +711,7 @@ mod tests {
     fn ce_qui_fait_bouillir_l_eau() {
         assert!(chauffe_l_eau("minecraft:campfire", true));
         assert!(!chauffe_l_eau("minecraft:campfire", false));
+        assert!(chauffe_l_eau(crate::domaine::voyage::RECHAUD, true) && !chauffe_l_eau(crate::domaine::voyage::RECHAUD, false));
         assert!(!chauffe_l_eau("minecraft:soul_campfire", true));
         assert!(!chauffe_l_eau("minecraft:soul_fire", true));
         assert!(chauffe_l_eau("minecraft:lava", false));

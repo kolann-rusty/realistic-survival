@@ -498,6 +498,8 @@ pub fn source_du_nom(nom: &str, allume: bool, bougies: u8) -> Source {
             (PUISSANCE_CHEMINEE, Some((12.0, 8.0)), Souffle::Foyer { sans_conduit: qualite::CONSO_FEU_DE_CAMP })
         }
         crate::domaine::chauffage::POELE if allume => (PUISSANCE_POELE, Some((10.0, 8.0)), Souffle::Foyer { sans_conduit: 0.0 }),
+        // Le réchaud de voyage (partie « voyage ») : un petit feu de charbon, qui mange de l'air sans conduit.
+        crate::domaine::voyage::RECHAUD if allume => (600.0, Some((8.0, 5.0)), Souffle::Foyer { sans_conduit: -1.0 }),
         // Chaque bougie chauffe un peu et brûle un peu d'air.
         _ if bougie && allume => (40.0 * n, Some((RAYONNEMENT_BOUGIE * n, 1.5)), Souffle::Feu { conso: -0.2 * n, etouffe: true }),
         "moss_block" | "moss_carpet" | "azalea_leaves" | "azalea" | "cave_vines" | "cave_vines_plant" => {

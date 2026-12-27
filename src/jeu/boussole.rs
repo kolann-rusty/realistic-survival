@@ -382,7 +382,11 @@ fn ligne_de_la_boussole(host: &mut dyn ServerHost, joueur: PlayerRef) {
         .filter(|s| s.item().id(host) == BOUSSOLE)
         .find_map(|s| reliee(&s));
     let dimension = joueur.dimension(host).map(|d| d.to_string()).unwrap_or_default();
+    // Accroupi, la dernière halte (partie « voyage »).
+    let accroupi = joueur.entity().is_shift_key_down(host).unwrap_or(false);
+    let halte = if accroupi { crate::jeu::voyage::derniere_halte(uuid) } else { None };
     let vers = match (cible, dimension.as_str()) {
+        (Some(_), OVERWORLD) if halte.is_some() => halte.map(|p| ("voyage_halte", p)),
         (Some(p), OVERWORLD) => Some(("retour_maison", p)),
         (Some(_), NETHER) => serveur::lire(host, &RETOUR, Holder::Player(uuid)).and_then(|e| e.portail).map(|p| ("retour_portail", p)),
         _ => None,
@@ -508,6 +512,8 @@ fn prevenir_du_demi_tour(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut E
     let uuid = joueur.uuid();
     let dehors = joueur.dimension(host).is_some_and(|d| d.to_string() == OVERWORLD);
     let (Some(maison), Some(ici)) = (e.maison.filter(|_| dehors), position(host, joueur)) else { return };
+    // La maison, ou une halte plus proche (partie « voyage »).
+    let (maison, halte) = crate::jeu::voyage::refuge(uuid, ici, maison);
     let m = etat::monde();
     let ciel = m.ciel_du_jour();
     // Secondes réelles jusqu'au coucher : le jour dure `duree` heures de 50 s.
@@ -518,7 +524,8 @@ fn prevenir_du_demi_tour(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut E
     if reste > 0.0 && regles::demi_tour(avant, marge, blocs, e.demi_tour_dit == jour) {
         e.demi_tour_dit = jour;
         let (duree, nombre) = regles::duree_en_mots(regles::jours_de_marche(blocs, minutes_de_jour()));
-        ecrire_message(host, joueur, "retour_demi_tour", vec![message(cap(ici, maison).cle(), vec![]), duree_texte(duree, nombre)]);
+        let cle = if halte { "voyage_demi_tour_halte" } else { "retour_demi_tour" };
+        ecrire_message(host, joueur, cle, vec![message(cap(ici, maison).cle(), vec![]), duree_texte(duree, nombre)]);
     }
 }
 

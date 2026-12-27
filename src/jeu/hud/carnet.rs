@@ -666,6 +666,7 @@ fn dessiner_page(
     }
     let mut page = match actif {
         Onglet::Cartes => Page::default(),
+        Onglet::Route => super::voyage::page_du_client(host, v, day_time, &l),
         Onglet::Corps => {
             let etat_corps = e.etat_corps(r);
             let danger = places::danger(etat_corps);

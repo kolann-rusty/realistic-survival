@@ -306,6 +306,9 @@ pub fn infobulle_traduite(id: &str) -> Option<&'static str> {
         "realistic_survival:straw_hat" => "straw_hat",
         "realistic_survival:fruit_juice" => "fruit_juice",
         "realistic_survival:rehydration_salts" => "rehydration_salts",
+        // Partie « voyage ».
+        crate::domaine::voyage::TENTE_PLIEE => "tent",
+        crate::jeu::voyage::ALMANACH => "complete_almanac",
         // Lot « cartes » : la clé d'une relique est son identifiant.
         relique if crate::domaine::cartes::objets::RELIQUES.contains(&relique) => {
             return crate::domaine::cartes::objets::RELIQUES
@@ -448,6 +451,7 @@ pub fn blocs() -> Vec<mod_api::Block> {
     tous.extend(blocs_des_champs());
     tous.extend(blocs_des_reserves());
     tous.extend(blocs_des_couchages());
+    tous.extend(crate::jeu::voyage::blocs());
     tous
 }
 

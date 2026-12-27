@@ -725,13 +725,15 @@ fn dire_le_presage(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
 
 /// Le bilan de l'année passée, une fois, au printemps.
 fn dire_le_bilan(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
-    let Some(b) = m.bilan_passe.filter(|b| b.annee + 1 == m.bilan.annee && b.conjurees + b.traversees > 0) else { return };
+    let Some(b) = m.bilan_passe.filter(|b| b.annee + 1 == m.bilan.annee && b.jours > 0) else { return };
     if modifier_joueur(h, joueur.uuid(), |j| j.bilan_dit.replace(b.annee) != Some(b.annee)) != Some(true) {
         return;
     }
     let n = |v: u32| Text::literal(v.to_string());
     let an = Text::literal((b.annee + 1).to_string());
     eau::ecrire(h, joueur, "cartes_bilan", vec![an, n(b.jours), n(b.conjurees), n(b.traversees), n(b.betes_perdues)]);
+    // Les vivres qui restent, et la page du carnet (partie « voyage »).
+    crate::jeu::voyage::bilan(h, joueur, &b);
 }
 
 /// Combien d'objets du défi le joueur porte ; `ids` séparés par « | ».
@@ -908,6 +910,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
         .and_then(|_| joueur.entity().block_position(h));
     // L'horloge avance de 1 000 tics réels par heure du ciel : 50 s.
     let minutes = etat::monde().ciel_du_jour().duree() * 50.0 / 60.0;
+    let hote: &dyn Host = h;
     // « Le bon cap » donne la distance exacte.
     let exacte = m.faveur("boncap").is_some();
     let lieu_vu = |c: &CarteEnJeu, voie: Voie, suivi: &regles::SuiviJoueur| {
@@ -921,6 +924,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
             demi_journees: geo::demi_journees(d, minutes),
             blocs: if exacte { d.round() as u32 } else { 0 },
             proche: ici.is_some_and(|p| geo::distance(p, l.pos) <= RAYON_D_APPROCHE),
+            nuit: crate::jeu::voyage::nuit_au_lieu(hote, l),
         })
     };
     let mut cartes: Vec<CarteVue> = m

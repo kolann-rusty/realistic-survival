@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "lit=false,popote=non": {
+      "model": "realistic_survival:block/camp_stove"
+    },
+    "lit=false,popote=eau": {
+      "model": "realistic_survival:block/camp_stove_flask"
+    },
+    "lit=false,popote=prete": {
+      "model": "realistic_survival:block/camp_stove_boiled"
+    },
+    "lit=true,popote=non": {
+      "model": "realistic_survival:block/camp_stove_lit"
+    },
+    "lit=true,popote=eau": {
+      "model": "realistic_survival:block/camp_stove_lit_flask"
+    },
+    "lit=true,popote=prete": {
+      "model": "realistic_survival:block/camp_stove_lit_boiled"
+    }
+  }
+}
