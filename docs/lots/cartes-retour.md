@@ -74,6 +74,9 @@ n'en dépend pas.
 
 ## À essayer en jeu
 
+`/time set` remet l'horloge au jour 0 et recule le calendrier du mod : le faire avant `/survie saison fixer` et avant de
+poser les cartes. Ensuite, avancer seulement, par `/time add`.
+
 | Essai | Résultat attendu |
 |---|---|
 | Créer un monde ; `/survie saison` | Jour 50, fin d'été. Rouvrir : la date suit. Monde de l'alpha.4 : date inchangée |
@@ -85,9 +88,9 @@ n'en dépend pas.
 | `/summon tnt` contre la magnétite du présage | Elle reste |
 | Casser la magnétite du présage à la pioche | L'objet garde la ligne « Donnée par le présage » ; message de la maison perdue |
 | `/kill` loin de la maison | La boussole n'est pas au sol ; elle revient en 5 s après la réapparition |
-| Jeter la boussole dans la lave, `/time set 0` le lendemain | Une boussole reliée et son message |
+| Jeter la boussole dans la lave, `/time add` jusqu'au lendemain matin | Une boussole reliée et son message |
 | Entrer dans le Nether par un portail, s'éloigner, boussole en main | « Portail : … » |
-| Lit dans une pièce, `/time set 13000`, dormir | Durée de sommeil, message selon la chambre, soif −2, faim −1 |
+| Lit dans une pièce, `/time add` jusqu'au tic 13000 du jour, dormir | Durée de sommeil, message selon la chambre, soif −2, faim −1 |
 | Pièce chauffée à plus de 16 °C, dormir | Un cœur doré, parti après 10 min |
 | `/survie corps 34.6`, lit nu dehors par grand froid (`/survie saison fixer 98`), dormir | Réveil en pleine nuit à 34,0 °C, message du froid, météo inchangée |
 | `/survie corps 34.1`, même lieu, se coucher | Refusé : « Vous avez trop froid pour dormir » |

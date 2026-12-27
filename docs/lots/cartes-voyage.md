@@ -66,6 +66,9 @@ sans aucune épreuve a aussi son bilan.
 
 ★ : repose sur un crochet ou un appel jamais éprouvé par le mod.
 
+`/time set` remet l'horloge au jour 0 et recule le calendrier du mod : le faire avant `/survie saison fixer` et avant de
+poser les cartes. Ensuite, avancer seulement, par `/time add`.
+
 | Essai | Résultat attendu |
 |---|---|
 | Démarrage | Au journal, ni bloc `pitched_tent` ou `camp_stove` refusé, ni recette ou butin refusé |
@@ -85,7 +88,7 @@ sans aucune épreuve a aussi son bilan.
 | `/tp` à 600 blocs, tente et feu de camp, rester 10 s | « Halte notée au carnet : … » ; onglet Route : nom, direction, durée |
 | Boussole reliée en main, puis accroupi | « Maison : … », puis « Halte : … » |
 | Éteindre le feu, plier la tente, rester 10 s | « Campement levé », la halte quitte le carnet |
-| Loin de chez soi, halte à 300 blocs, `/time set` vers le soir | « Demi-tour : … rejoindre votre halte » |
+| Loin de chez soi, halte à 300 blocs, `/time add` vers le soir | « Demi-tour : … rejoindre votre halte » |
 | Manger un ragoût de lapin par grand froid | ★ Deux messages ; le corps baisse moins vite ; la pierre se casse 10 % plus vite pendant 8 min |
 | `/kill` puis réapparition pendant l'effet | ★ Le minage accéléré revient en 10 s au plus |
 | Rester une minute chez soi, coffre avec 40 pains, 10 bûches et 4 balles, deux vaches nommées | Route : vivres 25 jours, foin 21, bois 1 (un grand coffre ne compte pas double ★) |

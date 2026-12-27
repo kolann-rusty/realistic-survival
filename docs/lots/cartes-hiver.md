@@ -70,6 +70,9 @@ Les effets, les parades et les défis des 13 cartes de l'hiver (`docs/conception
 Monde d'essai en survie, âgé de plus de 28 jours pour les fléaux. Pour chaque carte : `/survie cartes poser <id>`, attendre
 l'annonce, puis `/survie cartes commencer`. ★ : repose sur un crochet jamais éprouvé.
 
+`/time set` remet l'horloge au jour 0 et recule le calendrier du mod : le faire avant `/survie saison fixer` et avant de
+poser les cartes. Ensuite, avancer seulement, par `/time add`.
+
 | Essai | Résultat attendu |
 |---|---|
 | Ouvrir un monde de l'alpha.4 | Aucune erreur au journal, air et durée du jour inchangés |
@@ -85,7 +88,7 @@ l'annonce, puis `/survie cartes commencer`. ★ : repose sur un crochet jamais �
 | `poser neigeaveugle`, tête nue sur la neige à midi, `/weather clear` | ★ l'écran blanchit sous le HUD, Cécité à deux minutes ; un casque l'arrête |
 | `poser toux`, treize vaches dans une pièce close, 10 s | « Une bête tousse », « toux » à l'inspection, plus de lait ; `/time add 24000` : une de plus |
 | Soufre sur la cheminée allumée de l'étable, puis loin des bêtes | Progrès à chaque clic, le bloc ne se pose pas ; loin des bêtes, le refus |
-| `poser loups`, vache nommée dehors, `/time set 14000` trois nuits de suite, rester éveillé | ★ une des trois nuits, la meute vient, mord, la vache part sans butin ; au journal « hiver : une meute » |
+| `poser loups`, vache nommée dehors, `/time add` jusqu'au tic 14000 du jour trois nuits de suite, rester éveillé | ★ une des trois nuits, la meute vient, mord, la vache part sans butin ; au journal « hiver : une meute » |
 | Le même avec une clôture, puis un chien apprivoisé, puis des loups tués | ★ passage après 45 s ; « Votre chien gronde » ; « La meute est repoussée » |
 | Le même en dormant | Une bête en moins au matin, ou le message du chien |
 | `/tp` dans une vieille taïga | ★ « Des traces fraîches », une louve cendrée et nommée ; un os ou la mort conjure la carte |
@@ -96,7 +99,7 @@ l'annonce, puis `/survie cartes commencer`. ★ : repose sur un crochet jamais �
 | Vache en laisse prise à 1 000 blocs, ramenée | ★ « Bête prise à … blocs », le progrès monte chez soi |
 | `poser gel`, `/survie meteo` avant, puis après `/time add 48000` | 15 °C de moins au HUD, à l'aube annoncée et pour les bêtes ; −7 à mi-chemin |
 | `/survie cartes conjurer gel`, puis `/time add 48000` | « Le grand froid recule », l'air revient |
-| 64 bûches posées à la main par le même joueur en forêt noire (`/fill` ne compte pas), briquet, `/time set 12500`, veiller puis dormir | ★ « Le bûcher est dressé », les bûches tiennent, au matin elles ont disparu et la voie A avance |
+| 64 bûches posées à la main par le même joueur en forêt noire (`/fill` ne compte pas), briquet, `/time add` jusqu'au tic 12500 du jour, veiller puis dormir | ★ « Le bûcher est dressé », les bûches tiennent, au matin elles ont disparu et la voie A avance |
 | Pot de fleurs sur du magma du Nether, rentrer, clic sur la cheminée garnie | ★ le pot à braise, « Braise : 9 min », la cheminée s'allume, conjurée ; après dix minutes, refusée |
 | `poser nuit`, attendre un lever de soleil | ★ jour de cinq minutes, soleil bas, `/survie jour` cohérent, creepers dès l'après-midi, pas d'à-coup à l'aube |
 | Casser un cœur de grinceur sauvage à la hache, le brûler chez soi | ★ un cœur tombe, « Le cœur pâle brûle » |
