@@ -1040,7 +1040,7 @@
   "message.realistic_survival.cartes_dir_ouest": "west",
   "message.realistic_survival.cartes_dir_nord_ouest": "northwest",
   "message.realistic_survival.cartes_album_vues": "Cards seen: %s of %s",
-  "message.realistic_survival.cartes_album_maitres": "Trials mastered: %s of %s",
+  "message.realistic_survival.cartes_album_maitres": "Mastered: %s of %s",
   "message.realistic_survival.cartes_album_inconnue": "Card never seen",
   "message.realistic_survival.cartes_album_conjuree": "Lifted %s times, year %s",
   "message.realistic_survival.cartes_album_traversee": "Endured %s times",
