@@ -18,7 +18,7 @@ use crate::domaine::cartes::{CarteEnJeu, Evenement, Voie, objets};
 use crate::domaine::cartes_hiver::{
     self as regles, AvisScorbut, Baie, BeteHiver, Bucher, CorpsHiver, EtatGrippe, MondeHiver, NuitBleue, Source, SuiteDuBucher,
 };
-use crate::domaine::chauffage;
+use crate::domaine::chauffage::{self, Foyer};
 use crate::domaine::climat::{self, DetailRessenti};
 use crate::domaine::couchage::Sorte;
 use crate::domaine::elevage;
@@ -414,13 +414,14 @@ pub fn toit_enneige(h: &dyn Host, level: LevelRef, pos: [i32; 3]) -> bool {
     sous(1).is_some_and(|b| !b.passable) && (sous(2).is_some_and(|b| b.passable) || sous(3).is_some_and(|b| b.passable))
 }
 
-/// « Le bois sec » : ce qui multiplie la durée du combustible.
-pub fn duree_du_bois() -> f32 {
-    regles::duree_du_bois(cartes::faveur("boissec"))
+/// « Le bois sec » : ce qui multiplie la durée du combustible de ce foyer. Le réchaud brûle du charbon : rien n'y
+/// change.
+pub fn duree_du_bois(foyer: Foyer) -> f32 {
+    if foyer == Foyer::Rechaud { 1.0 } else { regles::duree_du_bois(cartes::faveur("boissec")) }
 }
 
-pub fn secondes_de_bois(debut: i64, n: u32) -> u32 {
-    regles::secondes_de_bois(debut, n, duree_du_bois())
+pub fn secondes_de_bois(foyer: Foyer, debut: i64, n: u32) -> u32 {
+    regles::secondes_de_bois(debut, n, duree_du_bois(foyer))
 }
 
 /// La fièvre de la grippe de ce joueur, en °C.
@@ -1981,7 +1982,7 @@ mod tests {
     #[test]
     fn sans_carte_l_hiver_n_a_aucun_effet() {
         assert_eq!((ecart_de_l_air(), longue_nuit(), ciel_calme()), (0.0, false, false));
-        assert_eq!((coeurs_dores(), duree_du_bois(), secondes_de_bois(7, 1)), (2.0, 1.0, 1));
+        assert_eq!((coeurs_dores(), duree_du_bois(Foyer::Poele), secondes_de_bois(Foyer::Rechaud, 7, 1)), (2.0, 1.0, 1));
         let d = DetailRessenti { vent: -8.0, ..DetailRessenti::default() };
         assert_eq!(adoucir_le_vent(d), d);
         let mut s = Symptomes { soif: 1.0, ..Symptomes::default() };
