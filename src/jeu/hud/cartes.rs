@@ -592,8 +592,7 @@ mod tests {
     #[test]
     fn la_marche_se_dit_en_demi_journees() {
         let l = essais::francais();
-        assert_eq!([1, 2, 3, 4, 5].map(|n| marche(&l, n)), [
-            "une demi-journée", "un jour", "un jour et demi", "2 jours", "3 jours"
-        ]);
+        let voulu = ["une demi-journée", "un jour", "un jour et demi", "2 jours", "3 jours"].map(|t| format!("{t} de marche"));
+        assert_eq!([1, 2, 3, 4, 5].map(|n| marche(&l, n)), voulu);
     }
 }
