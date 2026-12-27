@@ -17,6 +17,8 @@ from blocs import (plante, fleur_lin, BLOCS, FER_BOUILLOIRE, CHENE, CHENE_V, SEL
                    POELE_PORTE_ETEINTE, CUIVRE, epi, ORGE_JEUNE, ORGE_MUR, SEIGLE_JEUNE, SEIGLE_MUR,
                    CULTURE_MORTE, CULTURE_MORTE_FANEE, PAILLAGE, PAILLAGE_COTE, VOILE, OMBRIERE_TOILE, ETATS)
 
+import contenu_retour  # noqa: E402  (lot « partir et revenir »)
+
 NS = "realistic_survival"
 DATA = MOD / "data" / NS
 ASSETS = MOD / "assets" / NS
@@ -2485,6 +2487,7 @@ def onglets():
     entrees = [(o[0], o[-1]) for o in OBJETS_A1 + OBJETS_B + OBJETS_C + OBJETS_D + OBJETS_E]
     entrees += [(v[0], COMBAT) for v in VETEMENTS_A2]
     entrees += list(BLOCS_B.items()) + list(BLOCS_C.items()) + list(BLOCS_E.items())
+    entrees += contenu_retour.onglets(FONCTIONNELS)
     for ident, onglet in entrees:
         par_onglet.setdefault(onglet, []).append(f"{NS}:{ident}")
     # Un fichier Rust : la construction du jeu ne recopie que les sources Rust du mod.
@@ -2529,7 +2532,7 @@ def main():
     langues(objets(), culture_lin(), objets_b(), blocs_b(), textes_b(), objets_c(), blocs_c(), textes_c(),
             objets_d(), cultures_d(), blocs_d(), textes_d(), objets_e(), blocs_e(), textes_e(), objets_a2(),
             textes_a2(), textes_sol(), textes_jour(), textes_amplitudes(), textes_langue(), textes_passe5(),
-            textes_restants(), textes_vent(), textes_anglais_alpha())
+            textes_restants(), textes_vent(), textes_anglais_alpha(), contenu_retour.textes(sys.modules[__name__]))
     onglets()
     sources()
     fermiers()
@@ -2539,6 +2542,8 @@ def main():
     recettes_d()
     recettes_e()
     recettes_a2()
+    contenu_retour.blocs(sys.modules[__name__])
+    contenu_retour.recettes(sys.modules[__name__])
     print("contenu des lots A1, A2, B, C, D, E, du sol et du jour écrit")
 
 

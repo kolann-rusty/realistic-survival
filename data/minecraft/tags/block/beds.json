@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:sleeping_bag",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:straw_mattress",
+      "required": false
+    }
+  ]
+}

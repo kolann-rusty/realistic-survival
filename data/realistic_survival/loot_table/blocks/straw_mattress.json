@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "realistic_survival:straw_mattress",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "realistic_survival:straw_mattress",
+            "state": {
+              "part": "head"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "realistic_survival:blocks/straw_mattress"
+}

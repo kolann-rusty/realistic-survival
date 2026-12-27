@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#realistic_survival:toile_a_sac",
+    "#realistic_survival:toile_a_sac",
+    "#realistic_survival:toile_a_sac",
+    "realistic_survival:fur",
+    "realistic_survival:fur",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "realistic_survival:sleeping_bag",
+    "count": 1
+  }
+}
