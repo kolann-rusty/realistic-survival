@@ -1476,6 +1476,403 @@ pub static MUSIQUE: AttachmentType<ActiviteMusique> = AttachmentType {
     sync: true,
 };
 
+// ---------------------------------------------------------------- cartes des saisons
+
+/// Un état gardé entier quand il vient d'une version plus récente du mod : le mod n'y touche pas et le
+/// réécrit à l'identique ; `val` est alors vide.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Garde<T> {
+    pub val: T,
+    pub inconnu: Option<Compound>,
+}
+
+const VERSION_CARTES: i64 = 1;
+/// Bornes de ce qui se lit d'une sauvegarde : jamais plus de cartes que la table n'en compte.
+const MAX_CARTES_LUES: usize = 64;
+
+fn ecrire_texte(c: &mut Compound, cle: &str, v: &str) {
+    c.insert(cle.into(), Tag::String(v.into()));
+}
+
+fn lire_texte(c: &Compound, cle: &str) -> Option<String> {
+    match c.get(&cle.into()) {
+        Some(Tag::String(s)) => s.to_string().ok().filter(|s| s.len() <= 96),
+        _ => None,
+    }
+}
+
+fn lire_u32(c: &Compound, cle: &str) -> u32 {
+    lire_i64(c, cle, 0).clamp(0, i64::from(u32::MAX)) as u32
+}
+
+fn lire_jour(c: &Compound, cle: &str) -> Option<i64> {
+    c.contains_key(&cle.into()).then(|| lire_i64(c, cle, 0).clamp(-MAX_JOURS, MAX_JOURS))
+}
+
+fn compounds<'a>(c: &'a Compound, cle: &str) -> impl Iterator<Item = &'a Compound> {
+    let liste: &[Tag] = match c.get(&cle.into()) {
+        Some(Tag::List(l)) => l,
+        _ => &[],
+    };
+    liste.iter().take(MAX_CARTES_LUES).filter_map(|t| if let Tag::Compound(c) = t { Some(c) } else { None })
+}
+
+/// L'identifiant d'une carte du jeu ; une carte inconnue (retirée, écrite à la main) ne se lit pas.
+fn lire_carte(c: &Compound) -> Option<String> {
+    lire_texte(c, "id").filter(|id| crate::domaine::cartes::carte(id).is_some())
+}
+
+/// Deux booléens en un nombre.
+fn bits(b: [bool; 2]) -> i64 {
+    i64::from(b[0]) | (i64::from(b[1]) << 1)
+}
+
+fn lire_bits(c: &Compound, cle: &str) -> [bool; 2] {
+    let b = lire_i64(c, cle, 0);
+    [b & 1 != 0, b & 2 != 0]
+}
+
+fn ecrire_progres(m: &mut Compound, p: &crate::domaine::cartes::Progres) {
+    ecrire_i64(m, "fait_a", i64::from(p.fait[0]));
+    ecrire_i64(m, "fait_b", i64::from(p.fait[1]));
+    ecrire_i64(m, "voies", bits(p.voies));
+}
+
+fn lire_progres(m: &Compound) -> crate::domaine::cartes::Progres {
+    crate::domaine::cartes::Progres { fait: [lire_u32(m, "fait_a"), lire_u32(m, "fait_b")], voies: lire_bits(m, "voies") }
+}
+
+fn encoder_carte_en_jeu(c: &crate::domaine::cartes::CarteEnJeu) -> Compound {
+    let mut m = Compound::new();
+    ecrire_texte(&mut m, "id", &c.id);
+    ecrire_i64(&mut m, "saison", c.saison);
+    ecrire_i64(&mut m, "debut", c.debut);
+    ecrire_i64(&mut m, "fin", c.fin);
+    ecrire_i64(&mut m, "conjurations", i64::from(c.conjurations));
+    ecrire_progres(&mut m, &c.progres);
+    if let Some(j) = c.conjuree {
+        ecrire_i64(&mut m, "conjuree", j);
+    }
+    ecrire_i64(&mut m, "etapes", bits([c.exposee, c.commencee]));
+    ecrire_i64(&mut m, "reliques", bits(c.reliques));
+    let lieux = c.lieux.iter().enumerate().filter_map(|(k, l)| {
+        let l = l.as_ref()?;
+        let mut m = Compound::new();
+        ecrire_i64(&mut m, "place", k as i64);
+        ecrire_texte(&mut m, "id", &l.id);
+        ecrire_i64(&mut m, "construction", i64::from(l.construction));
+        m.insert("pos".into(), Tag::IntArray(l.pos.to_vec()));
+        Some(Tag::Compound(m))
+    });
+    m.insert("lieux".into(), Tag::List(lieux.collect()));
+    m
+}
+
+fn decoder_carte_en_jeu(m: &Compound) -> Option<crate::domaine::cartes::CarteEnJeu> {
+    let mut lieux = [const { None }; 4];
+    for l in compounds(m, "lieux") {
+        let place = lire_i64(l, "place", -1);
+        if let (Some(id), Some(Tag::IntArray(p)), Ok(k @ 0..=3)) = (lire_texte(l, "id"), l.get(&"pos".into()), usize::try_from(place))
+            && let [x, y, z] = p[..]
+        {
+            lieux[k] = Some(crate::domaine::lieux::Lieu { pos: [x, y, z], id, construction: lire_i64(l, "construction", 0) != 0 });
+        }
+    }
+    let [exposee, commencee] = lire_bits(m, "etapes");
+    Some(crate::domaine::cartes::CarteEnJeu {
+        id: lire_carte(m)?,
+        saison: lire_jour(m, "saison")?,
+        debut: lire_jour(m, "debut")?,
+        fin: lire_jour(m, "fin")?,
+        lieux,
+        conjurations: lire_u32(m, "conjurations"),
+        progres: lire_progres(m),
+        conjuree: lire_jour(m, "conjuree"),
+        exposee,
+        commencee,
+        reliques: lire_bits(m, "reliques"),
+    })
+}
+
+fn encoder_bilan(b: &crate::domaine::cartes::Bilan) -> Tag {
+    let mut m = Compound::new();
+    ecrire_i64(&mut m, "annee", b.annee);
+    for (cle, v) in
+        [("jours", b.jours), ("conjurees", b.conjurees), ("traversees", b.traversees), ("betes", b.betes_perdues)]
+    {
+        ecrire_i64(&mut m, cle, i64::from(v));
+    }
+    Tag::Compound(m)
+}
+
+fn decoder_bilan(c: &Compound, cle: &str) -> Option<crate::domaine::cartes::Bilan> {
+    let Some(Tag::Compound(m)) = c.get(&cle.into()) else { return None };
+    Some(crate::domaine::cartes::Bilan {
+        annee: lire_jour(m, "annee")?,
+        jours: lire_u32(m, "jours"),
+        conjurees: lire_u32(m, "conjurees"),
+        traversees: lire_u32(m, "traversees"),
+        betes_perdues: lire_u32(m, "betes"),
+    })
+}
+
+/// Les cartes du monde : la main, les lieux, les progrès communs, les rangs, le bilan de l'année.
+/// Gardées sur l'Overworld. Un monde d'avant les cartes les lit vides : son premier tirage vient au
+/// prochain changement de saison (`CartesMonde::journee`).
+pub static CARTES_MONDE: AttachmentType<Garde<crate::domaine::cartes::CartesMonde>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_monde",
+    default: Garde::default,
+    codec: Some(AttachmentCodec {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let c = &g.val;
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_CARTES);
+            if let Some(s) = c.saison_tiree {
+                ecrire_i64(&mut m, "saison_tiree", s);
+            }
+            m.insert("en_jeu".into(), Tag::List(c.en_jeu.iter().map(|c| Tag::Compound(encoder_carte_en_jeu(c))).collect()));
+            let passees = c.passees.iter().map(|p| {
+                let mut m = Compound::new();
+                ecrire_texte(&mut m, "id", &p.id);
+                ecrire_i64(&mut m, "saison", p.saison);
+                ecrire_i64(&mut m, "sort", bits([p.levee, p.subie]));
+                Tag::Compound(m)
+            });
+            m.insert("passees".into(), Tag::List(passees.collect()));
+            let conjurations = c.conjurations.iter().map(|(id, n)| {
+                let mut m = Compound::new();
+                ecrire_texte(&mut m, "id", id);
+                ecrire_i64(&mut m, "n", i64::from(*n));
+                Tag::Compound(m)
+            });
+            m.insert("conjurations".into(), Tag::List(conjurations.collect()));
+            if let Some(a) = c.annee_fleau {
+                ecrire_i64(&mut m, "annee_fleau", a);
+            }
+            ecrire_i64(&mut m, "climat", i64::from(c.climat));
+            m.insert("bilan".into(), encoder_bilan(&c.bilan));
+            if let Some(b) = &c.bilan_passe {
+                m.insert("bilan_passe".into(), encoder_bilan(b));
+            }
+            Ok(m)
+        },
+        decode: |m| {
+            if lire_i64(m, "v", 0) > VERSION_CARTES {
+                return Ok(Garde { inconnu: Some(m.clone()), ..Garde::default() });
+            }
+            let passees = compounds(m, "passees").filter_map(|p| {
+                let [levee, subie] = lire_bits(p, "sort");
+                Some(crate::domaine::cartes::CartePassee { id: lire_carte(p)?, saison: lire_jour(p, "saison")?, levee, subie })
+            });
+            Ok(Garde {
+                val: crate::domaine::cartes::CartesMonde {
+                    saison_tiree: lire_jour(m, "saison_tiree"),
+                    en_jeu: compounds(m, "en_jeu").filter_map(decoder_carte_en_jeu).collect(),
+                    passees: passees.collect(),
+                    conjurations: compounds(m, "conjurations").filter_map(|c| Some((lire_carte(c)?, lire_u32(c, "n")))).collect(),
+                    annee_fleau: lire_jour(m, "annee_fleau"),
+                    climat: famille_connue(lire_i64(m, "climat", 0).clamp(0, 255) as u8).map_or(0, |f| f as u8),
+                    bilan: decoder_bilan(m, "bilan").unwrap_or_default(),
+                    bilan_passe: decoder_bilan(m, "bilan_passe"),
+                },
+                inconnu: None,
+            })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
+fn encoder_collection(c: &crate::domaine::cartes::Collection) -> Tag {
+    let liste = c.iter().map(|(id, s)| {
+        let mut m = Compound::new();
+        ecrire_texte(&mut m, "id", id);
+        ecrire_i64(&mut m, "traversees", i64::from(s.traversees));
+        ecrire_i64(&mut m, "conjurees", i64::from(s.conjurees));
+        ecrire_i64(&mut m, "annee", i64::from(s.annee));
+        Tag::Compound(m)
+    });
+    Tag::List(liste.collect())
+}
+
+fn decoder_collection(m: &Compound) -> crate::domaine::cartes::Collection {
+    compounds(m, "collection")
+        .filter_map(|c| {
+            let s = crate::domaine::cartes::Souvenir {
+                traversees: lire_u32(c, "traversees"),
+                conjurees: lire_u32(c, "conjurees"),
+                annee: lire_u32(c, "annee"),
+            };
+            Some((lire_carte(c)?, s))
+        })
+        .collect()
+}
+
+/// Les cartes d'un joueur : ses progrès sur les épreuves du corps, les lieux où il est passé, sa
+/// collection. Non synchronisé : `VUE_CARTES` et `COLLECTION` disent au client ce qu'il montre.
+pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJoueur>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_joueur",
+    default: Garde::default,
+    codec: Some(AttachmentCodec {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let j = &g.val;
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_CARTES);
+            let suivis = j.suivis.iter().map(|s| {
+                let mut m = Compound::new();
+                ecrire_texte(&mut m, "id", &s.id);
+                ecrire_i64(&mut m, "saison", s.saison);
+                ecrire_progres(&mut m, &s.progres);
+                ecrire_i64(&mut m, "visite", bits(s.visite));
+                ecrire_i64(&mut m, "sort", bits([s.conjuree, s.subie]));
+                Tag::Compound(m)
+            });
+            m.insert("suivis".into(), Tag::List(suivis.collect()));
+            m.insert("collection".into(), encoder_collection(&j.collection));
+            for (cle, v) in [("presage_dit", j.presage_dit), ("bilan_dit", j.bilan_dit)] {
+                if let Some(v) = v {
+                    ecrire_i64(&mut m, cle, v);
+                }
+            }
+            Ok(m)
+        },
+        decode: |m| {
+            if lire_i64(m, "v", 0) > VERSION_CARTES {
+                return Ok(Garde { inconnu: Some(m.clone()), ..Garde::default() });
+            }
+            let suivis = compounds(m, "suivis").filter_map(|s| {
+                let [conjuree, subie] = lire_bits(s, "sort");
+                Some(crate::domaine::cartes::SuiviJoueur {
+                    id: lire_carte(s)?,
+                    saison: lire_jour(s, "saison")?,
+                    progres: lire_progres(s),
+                    visite: lire_bits(s, "visite"),
+                    conjuree,
+                    subie,
+                })
+            });
+            Ok(Garde {
+                val: crate::domaine::cartes::CartesJoueur {
+                    suivis: suivis.collect(),
+                    collection: decoder_collection(m),
+                    presage_dit: lire_jour(m, "presage_dit"),
+                    bilan_dit: lire_jour(m, "bilan_dit"),
+                },
+                inconnu: None,
+            })
+        },
+    }),
+    copy_on_death: true,
+    sync: false,
+};
+
+/// La main telle que le joueur la voit, recalculée par le serveur (`jeu::cartes`) et copiée au client :
+/// les lieux n'y sont que quand sa boussole montre la maison.
+pub static VUE_CARTES: AttachmentType<crate::domaine::cartes::VueCartes> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_vue",
+    default: crate::domaine::cartes::VueCartes::default,
+    codec: Some(AttachmentCodec {
+        encode: |v| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_CARTES);
+            ecrire_i64(&mut m, "actif", bits([v.actif, v.boussole]));
+            let cartes = v.cartes.iter().map(|c| {
+                let mut m = Compound::new();
+                ecrire_texte(&mut m, "id", &c.id);
+                ecrire_i64(&mut m, "debut", c.debut);
+                ecrire_i64(&mut m, "fin", c.fin);
+                ecrire_i64(&mut m, "conjurations", i64::from(c.conjurations));
+                ecrire_i64(&mut m, "sort", bits([c.commencee, c.conjuree]));
+                ecrire_i64(&mut m, "doublee", i64::from(c.doublee));
+                ecrire_progres(&mut m, &c.progres);
+                let lieux = c.lieux.iter().enumerate().filter_map(|(k, l)| {
+                    let l = l.as_ref()?;
+                    let mut m = Compound::new();
+                    ecrire_i64(&mut m, "voie", k as i64);
+                    ecrire_texte(&mut m, "id", &l.id);
+                    ecrire_i64(&mut m, "sorte", bits([l.construction, l.proche]));
+                    ecrire_i64(&mut m, "direction", i64::from(l.direction));
+                    ecrire_i64(&mut m, "demi_journees", i64::from(l.demi_journees));
+                    ecrire_i64(&mut m, "blocs", i64::from(l.blocs));
+                    Some(Tag::Compound(m))
+                });
+                m.insert("lieux".into(), Tag::List(lieux.collect()));
+                Tag::Compound(m)
+            });
+            m.insert("cartes".into(), Tag::List(cartes.collect()));
+            Ok(m)
+        },
+        decode: |m| {
+            use crate::domaine::cartes::{CarteVue, LieuVu, VueCartes};
+            if lire_i64(m, "v", 0) > VERSION_CARTES {
+                return Ok(VueCartes::default());
+            }
+            let carte = |c: &Compound| {
+                let mut lieux = [const { None }; 2];
+                for l in compounds(c, "lieux") {
+                    if let (Some(id), Ok(k @ 0..=1)) = (lire_texte(l, "id"), usize::try_from(lire_i64(l, "voie", -1))) {
+                        let [construction, proche] = lire_bits(l, "sorte");
+                        lieux[k] = Some(LieuVu {
+                            id,
+                            construction,
+                            direction: lire_i64(l, "direction", 0).clamp(0, 7) as u8,
+                            demi_journees: lire_u32(l, "demi_journees"),
+                            blocs: lire_u32(l, "blocs"),
+                            proche,
+                        });
+                    }
+                }
+                let [commencee, conjuree] = lire_bits(c, "sort");
+                Some(CarteVue {
+                    id: lire_carte(c)?,
+                    debut: lire_jour(c, "debut")?,
+                    fin: lire_jour(c, "fin")?,
+                    conjurations: lire_u32(c, "conjurations"),
+                    commencee,
+                    conjuree,
+                    doublee: lire_i64(c, "doublee", 0) != 0,
+                    progres: lire_progres(c),
+                    lieux,
+                })
+            };
+            let [actif, boussole] = lire_bits(m, "actif");
+            Ok(VueCartes { actif, boussole, cartes: compounds(m, "cartes").filter_map(carte).collect() })
+        },
+    }),
+    copy_on_death: true,
+    sync: true,
+};
+
+/// La collection du joueur, copiée au client pour la page de l'album : à part de `VUE_CARTES`, elle ne
+/// repart que quand une carte y entre.
+pub static COLLECTION: AttachmentType<crate::domaine::cartes::Collection> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_collection",
+    default: crate::domaine::cartes::Collection::new,
+    codec: Some(AttachmentCodec {
+        encode: |c| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_CARTES);
+            m.insert("collection".into(), encoder_collection(c));
+            Ok(m)
+        },
+        decode: |m| {
+            Ok(if lire_i64(m, "v", 0) > VERSION_CARTES { Default::default() } else { decoder_collection(m) })
+        },
+    }),
+    copy_on_death: true,
+    sync: true,
+};
+
 // ---------------------------------------------------------------- état partagé en mémoire
 
 /// Ce que le serveur sait du monde à cet instant, pour les hooks qui ne lisent pas le temps.
@@ -2254,5 +2651,74 @@ mod tests {
         ecrire_i64(&mut futur, "v", 2);
         ecrire_i64(&mut futur, "combat", 9);
         assert_eq!((codec.decode)(&futur).unwrap(), ActiviteMusique::default());
+    }
+
+    #[test]
+    fn les_cartes_font_l_aller_retour_et_un_vieux_monde_les_lit_vides() {
+        use crate::domaine::cartes::*;
+        use crate::domaine::lieux::Lieu;
+        let lieu = Some(Lieu { pos: [-1200, 0, 640], id: "minecraft:igloo".into(), construction: true });
+        let mut c = CarteEnJeu::nouvelle(carte("neigeaveugle").unwrap(), 3, 28, 1, [lieu, None, None, None]);
+        c.progres = Progres { fait: [1, 2], voies: [true, false] };
+        (c.exposee, c.reliques, c.conjuree) = (true, [true, false], Some(90));
+        let mut m = CartesMonde { saison_tiree: Some(3), annee_fleau: Some(0), climat: 1, ..CartesMonde::default() };
+        m.en_jeu = vec![c];
+        m.passees = vec![CartePassee { id: "bois".into(), saison: 2, levee: false, subie: true }];
+        m.conjurations.insert("grippe".into(), 2);
+        m.bilan = Bilan { annee: 1, jours: 4, conjurees: 2, traversees: 1, betes_perdues: 3 };
+        m.bilan_passe = Some(Bilan::default());
+        let codec = CARTES_MONDE.codec.as_ref().unwrap();
+        let g = Garde { val: m, inconnu: None };
+        assert_eq!((codec.decode)(&(codec.encode)(&g).unwrap()).unwrap(), g);
+        // Un monde de l'alpha.4 n'a rien : l'état neuf, sans main ni saison tirée.
+        assert_eq!((codec.decode)(&Compound::new()).unwrap(), Garde::default());
+        // Une carte inconnue est laissée de côté, le reste est lu.
+        let mut abime = g.clone();
+        abime.val.en_jeu[0].id = "carte_retiree".into();
+        assert!((codec.decode)(&(codec.encode)(&abime).unwrap()).unwrap().val.en_jeu.is_empty());
+        // Une version plus récente est réécrite à l'identique.
+        let mut futur = Compound::new();
+        ecrire_i64(&mut futur, "v", 99);
+        ecrire_i64(&mut futur, "x", 7);
+        let lu = (codec.decode)(&futur).unwrap();
+        assert_eq!((codec.encode)(&lu).unwrap(), futur);
+
+        let mut j = CartesJoueur { presage_dit: Some(3), bilan_dit: Some(0), ..CartesJoueur::default() };
+        j.noter_victoire("grippe", 1);
+        j.collection.entry("bois".into()).or_default().traversees = 2;
+        j.suivis.push(SuiviJoueur {
+            id: "grippe".into(),
+            saison: 3,
+            progres: Progres { fait: [0, 1], voies: [false, true] },
+            visite: [false, true],
+            conjuree: true,
+            subie: true,
+        });
+        let codec = CARTES_JOUEUR.codec.as_ref().unwrap();
+        let g = Garde { val: j.clone(), inconnu: None };
+        assert_eq!((codec.decode)(&(codec.encode)(&g).unwrap()).unwrap(), g);
+        assert_eq!((codec.decode)(&Compound::new()).unwrap(), Garde::default());
+        let codec = COLLECTION.codec.as_ref().unwrap();
+        assert_eq!((codec.decode)(&(codec.encode)(&j.collection).unwrap()).unwrap(), j.collection);
+
+        let vu = LieuVu { id: "minecraft:ice_caves".into(), construction: false, direction: 3, demi_journees: 5, blocs: 0, proche: true };
+        let v = VueCartes {
+            actif: true,
+            boussole: true,
+            cartes: vec![CarteVue {
+                id: "grippe".into(),
+                debut: 84,
+                fin: 112,
+                conjurations: 1,
+                commencee: true,
+                conjuree: false,
+                doublee: false,
+                progres: Progres::default(),
+                lieux: [Some(vu), None],
+            }],
+        };
+        let codec = VUE_CARTES.codec.as_ref().unwrap();
+        assert_eq!((codec.decode)(&(codec.encode)(&v).unwrap()).unwrap(), v);
+        assert_eq!((codec.decode)(&Compound::new()).unwrap(), VueCartes::default());
     }
 }
