@@ -70,7 +70,7 @@ MESSAGES = {
     "hiver_offrande_peu": ("Viandes au sol : %s sur %s", "Meat on the ground: %s of %s"),
     "hiver_offrande": ("La meute viendra manger ici. Nuit %s sur %s, sans en manquer une.", "The pack will feed here. Night %s of %s, without missing one."),
     # La disette.
-    "hiver_disette_vivres": ("La disette : ce village n'a plus de vivres à vendre.", "Famine: this village has no food left to sell."),
+    "hiver_disette_vivres": ("La disette : ce village n'a plus de vivres à vendre.", "The Lean Season: this village has no food left to sell."),
     "hiver_disette_peche": ("Le poisson manque : rien au bout de la ligne.", "Fish are scarce: nothing on the line."),
     "hiver_convoi_sans_bete": ("Pour le convoi, venez avec une mule, un âne ou un lama apprivoisé.",
                                "For the convoy, come with a tamed mule, donkey or llama."),

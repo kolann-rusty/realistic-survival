@@ -2797,7 +2797,7 @@ MESSAGES_CARTES = {
     "cartes_progres": ("%s : %s sur %s", "%s: %s of %s"),
     "cartes_lieu": ("%s, %s de la maison, %s", "%s, %s of home, %s"),
     "cartes_lieu_loin": ("À plus de %s blocs de la maison", "More than %s blocks from home"),
-    "cartes_boussole": ("Reliez votre boussole pour connaître la direction", "Link your compass to learn the direction"),
+    "cartes_boussole": ("Reliez votre boussole pour connaître la direction", "Bind your compass to learn the direction"),
     "cartes_proche": ("Vous approchez", "You are getting close"),
     "cartes_sans_lieu": ("Aucun lieu connu à portée", "No known place within reach"),
     "cartes_blocs": ("%s blocs", "%s blocks"),

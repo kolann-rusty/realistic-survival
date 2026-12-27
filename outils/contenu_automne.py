@@ -55,7 +55,7 @@ MESSAGES = {
     "automne_raide": ("Mouillé, vos articulations se raidissent : vous minez moins vite et ne courez plus. Séchez-vous.",
                       "Soaked, your joints stiffen: you mine slower and cannot run. Dry off."),
     "automne_souple": ("Vous êtes assez sec : vos articulations se dénouent.", "You are dry enough: your joints loosen."),
-    "automne_etuve_perdue": ("Coup de chaleur : l'étuve est à reprendre du début.", "Heatstroke: the steam cure has to start over."),
+    "automne_etuve_perdue": ("Coup de chaleur : l'étuve est à reprendre du début.", "Heatstroke: the Steam Room has to start over."),
     # Le mal du noir.
     "automne_noir_avis": ("Presque pas de jour aujourd'hui. Demain encore sans %s min de lumière du jour, et le mal du noir vous prendra.",
                           "Hardly any daylight today. One more day with less than %s min of it, and the dark sickness takes you."),
@@ -129,7 +129,7 @@ MESSAGES = {
     "automne_pillards_partis": ("Les pillards sont loin, avec leur butin.", "The pillagers are gone, with their loot."),
     # Le bon cap.
     "automne_revele": ("Le bon cap vous révèle un lieu : %s, %s de la maison, à %s blocs. Il est noté au carnet.",
-                       "True course reveals a place: %s, %s of home, %s blocks away. It is noted in the notebook."),
+                       "The Right Heading reveals a place: %s, %s of home, %s blocks away. It is noted in the notebook."),
     # /survie automne.
     "cmd_automne_tempetes": ("Grandes tempêtes : jours %s", "Great storms: days %s"),
     "cmd_automne_patrouille": ("Prochaine patrouille : au soir du jour %s", "Next patrol: evening of day %s"),

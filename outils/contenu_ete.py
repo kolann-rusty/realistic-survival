@@ -54,13 +54,13 @@ MESSAGES = {
     # Les mouches.
     "ete_glace_sans_sommet": ("Cette glace fait du froid, mais les mouches ne craignent que celle d'un sommet enneigé.",
                               "This ice keeps things cold, but flies only fear the ice of a snowy peak."),
-    "ete_glaciere_glaces": ("Glacière : %s glaces sur %s.", "Ice room: %s blocks of ice out of %s."),
+    "ete_glaciere_glaces": ("Glacière : %s glaces sur %s.", "Icehouse: %s blocks of ice out of %s."),
     "ete_glaciere_prete": ("Glacière prête : tenez cette pièce à 8 °C ou moins pendant deux jours. Le temps ne compte que si vous êtes chez vous.",
-                           "Ice room ready: keep this room at 8 °C or below for two days. Time only counts while you are home."),
+                           "Icehouse ready: keep this room at 8 °C or below for two days. Time only counts while you are home."),
     "ete_glaciere_glace_perdue": ("Une glace de la glacière a fondu : il en reste %s sur %s.",
-                                  "A block of the ice room has melted: %s left out of %s."),
+                                  "A block of the icehouse has melted: %s left out of %s."),
     "ete_glaciere_perdue": ("La glacière a dépassé 8 °C : les deux jours repartent de zéro.",
-                            "The ice room rose above 8 °C: the two days start over."),
+                            "The icehouse rose above 8 °C: the two days start over."),
     # Le mal du troupeau.
     "ete_bete_malade": ("Mal du troupeau : %s est malade. Éloignez les autres de plus de 6 blocs, et nourrissez-la deux jours de suite.",
                         "Herd sickness: %s is ill. Keep the others more than 6 blocks away, and feed it two days in a row."),

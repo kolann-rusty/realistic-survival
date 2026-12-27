@@ -60,7 +60,7 @@ MESSAGES = {
                             "The watch fire went out, or you left it: this night does not count."),
     # Les mises bas difficiles.
     "printemps_mise_bas": ("Le petit n'a pas survécu et la mère est blessée. Il lui faut une étable à %s °C, avec une litière.",
-                           "The young did not survive and the mother is hurt. She needs a barn at %s °C, with bedding."),
+                           "The young did not survive and the mother is hurt. She needs a stable at %s °C, with bedding."),
     "printemps_berger_voisin": ("Ce berger est du pays : cherchez-en un à plus de %s blocs de chez vous.",
                                 "This shepherd is a neighbour: look for one more than %s blocks from home."),
     "printemps_baies_d_ici": ("Il faut des baies d'une grotte luxuriante : allez d'abord les y cueillir.",
