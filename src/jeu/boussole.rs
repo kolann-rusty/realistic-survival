@@ -227,8 +227,10 @@ fn magnetite_en(host: &mut dyn ServerHost, pos: [i32; 3], charger: bool) -> Opti
     lecture::bloc_a(host, level, pos).map(|b| &*b.nom == MAGNETITE)
 }
 
-/// Ce que le joueur a pour rentrer, et la magnétite où relier une boussole neuve.
-fn constater(host: &mut dyn ServerHost, player: PlayerRef, e: &EtatRetour, pres_du_lit: bool) -> (Constat, Option<[i32; 3]>) {
+/// Ce que le joueur a pour rentrer, et la magnétite où relier une boussole neuve. `charger` : lire le
+/// chunk de la magnétite s'il n'est pas chargé ; sinon, une magnétite qu'on ne voit pas compte comme en
+/// place (la boussole du jeu se délie toute seule quand elle disparaît).
+fn constater(host: &mut dyn ServerHost, player: PlayerRef, e: &EtatRetour, pres_du_lit: bool, charger: bool) -> (Constat, Option<[i32; 3]>) {
     let uuid = player.uuid();
     let lit = lit_du_joueur(host, player).filter(|_| pres_du_lit);
     let chez_lui = |p: [i32; 3]| lit.is_none_or(|l| distance(l, p) <= regles::RAYON_MAISON);
@@ -242,7 +244,7 @@ fn constater(host: &mut dyn ServerHost, player: PlayerRef, e: &EtatRetour, pres_
     let mut maison = None;
     for (candidat, par_la_boussole) in [(visee, true), (e.maison, false), (posee, false)] {
         let Some(p) = candidat.filter(|p| chez_lui(*p)) else { continue };
-        if magnetite_en(host, p, true) == Some(true) {
+        if magnetite_en(host, p, charger) != Some(false) {
             reliee = par_la_boussole;
             maison = Some(p);
             break;
@@ -258,7 +260,8 @@ fn constater(host: &mut dyn ServerHost, player: PlayerRef, e: &EtatRetour, pres_
     (constat, maison)
 }
 
-/// Ce qui manque au joueur pour rentrer ; donne magnétite et boussole si `donner`.
+/// Ce qui manque au joueur pour rentrer ; donne magnétite et boussole si `donner`. Sans `donner`, rien
+/// n'est chargé ni dit : les cartes peuvent le demander souvent.
 pub fn garantir(host: &mut dyn ServerHost, joueur: PlayerRef, donner: bool) -> Retour {
     // Coupé, le retour ne retient personne : les cartes montrent leurs lieux sans condition.
     if !etat::reglages().retour_garanti {
@@ -267,7 +270,7 @@ pub fn garantir(host: &mut dyn ServerHost, joueur: PlayerRef, donner: bool) -> R
     let holder = Holder::Player(joueur.uuid());
     let Some(mut e) = serveur::lire(host, &RETOUR, holder) else { return Retour::AFaire };
     let avant = e.clone();
-    let (constat, maison) = constater(host, joueur, &e, true);
+    let (constat, maison) = constater(host, joueur, &e, true, donner);
     let besoin = regles::besoin(constat);
     if besoin == Besoin::Rien {
         retenir_la_maison(&mut e, joueur.uuid(), maison);
@@ -473,7 +476,7 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
             // Le paquet tombé au sol a disparu sans être ramassé : il revient.
             let ecrit = e.clone();
             serveur::ecrire_si_change(host, &RETOUR, holder, EtatRetour { donne_le: None, ..ecrit });
-            if matches!(regles::besoin(constater(host, joueur, &e, true).0), Besoin::Donner { .. }) {
+            if matches!(regles::besoin(constater(host, joueur, &e, true, true).0), Besoin::Donner { .. }) {
                 garantir(host, joueur, true);
             }
             return;
@@ -490,7 +493,7 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
 /// La boussole perdue, jetée ou brûlée est remplacée au lever du jour, déjà reliée, si la magnétite
 /// existe toujours.
 fn au_lever_du_jour(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut EtatRetour) {
-    let (constat, maison) = constater(host, joueur, e, false);
+    let (constat, maison) = constater(host, joueur, e, false, true);
     if let (Besoin::BoussoleReliee, Some(p)) = (regles::besoin(constat), maison)
         && donner_boussole(host, joueur, e, Some(p))
     {
@@ -719,7 +722,7 @@ pub fn infobulle(stack: &ItemStack) -> Option<Text> {
 /// L'état du retour pour `/survie boussole`.
 pub fn lignes_etat(host: &mut dyn ServerHost, joueur: PlayerRef) -> Vec<Text> {
     let Some(e) = serveur::lire(host, &RETOUR, Holder::Player(joueur.uuid())) else { return Vec::new() };
-    let (constat, maison) = constater(host, joueur, &e, true);
+    let (constat, maison) = constater(host, joueur, &e, true, false);
     let mut l = vec![message(
         match regles::besoin(constat) {
             Besoin::Rien => "cmd_boussole_prete",
