@@ -128,7 +128,7 @@ CARTES_EN = {
         "lien": "These winds have a master: a Breeze, in a trial chamber.",
         "defi": "The Master of the Wind",
         "voie_a": "Defeat a Breeze in a trial chamber and plant its rod on top of your house.",
-        "voie_b": "Light three fires on top of three hills, on the same day.",
+        "voie_b": "On the same day, light a fire under the open sky on top of three hills, more than 300 blocks apart.",
         "reste": "Before 11 am you can still cover 1,400 blocks on foot.",
     },
     "canicule": {

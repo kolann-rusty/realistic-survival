@@ -96,6 +96,8 @@ MESSAGES = {
                             "Higher: plant it in the open, at the highest point of your house."),
     "ete_feu_de_colline": ("Feux allumés sur les collines : %s sur %s. Les autres doivent brûler avant demain.",
                            "Fires lit on the hills: %s out of %s. The others must burn before tomorrow."),
+    "ete_feu_refuse": ("Ce feu n'est pas au sommet d'une colline, à ciel ouvert, ou il est à moins de %s blocs d'un autre.",
+                       "This fire is not on a hilltop under the open sky, or it is within %s blocks of another."),
     # La belle étoile.
     "ete_belle_etoile": ("La belle étoile : vous avez dormi comme dans une chambre chaude.",
                          "Under the stars: you slept as well as in a warm room."),

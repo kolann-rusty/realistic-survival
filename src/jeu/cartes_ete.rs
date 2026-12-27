@@ -132,6 +132,8 @@ struct Passager {
     comptees: Vec<([i32; 3], i64)>,
     /// L'obsidienne d'un portail du Nether que l'on casse.
     portail: Option<[i32; 3]>,
+    /// Les feux qu'un joueur vient d'allumer pendant « Le maître du vent », à juger à la seconde qui vient.
+    feux_poses: Vec<(u128, [i32; 3])>,
     /// La dernière température lue dans la glacière.
     glaciere: Option<f32>,
     /// Dernier passage auprès des bêtes, en tics du calendrier.
@@ -655,12 +657,29 @@ fn user_un(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, pile: &ItemSta
     }
 }
 
+fn au_sommet(h: &mut dyn ServerHost, level: LevelRef, [x, y, z]: [i32; 3]) -> bool {
+    let Ok(autour) = h.surface_heights(OVERWORLD, &regles::couronne(x, z), Heightmap::MotionBlockingNoLeaves) else { return false };
+    let mer = level.sea_level(h).unwrap_or(63);
+    regles::au_sommet_d_une_colline(y, &autour, mer)
+}
+
+fn feu_allume(h: &dyn Host, level: LevelRef, p: [i32; 3]) -> bool {
+    bloc_a(h, level, p).is_some_and(|b| &*b.nom == FEU || (b.allume && matches!(&*b.nom, "minecraft:campfire" | "minecraft:soul_campfire")))
+}
+
+/// Retient un feu que ce joueur vient d'allumer : `feux_des_collines` dira s'il compte.
+fn noter_un_feu(uuid: u128, p: [i32; 3]) {
+    passager(|t| {
+        if t.feux_poses.len() < 64 && !t.feux_poses.contains(&(uuid, p)) {
+            t.feux_poses.push((uuid, p));
+        }
+    });
+}
+
 /// Un feu allumé près du joueur, au sommet d'une colline : le premier trouvé.
 fn feu_au_sommet(h: &mut dyn ServerHost, ici: &Ici) -> Option<[i32; 3]> {
     let [x, _, z] = ici.pos;
-    let autour = h.surface_heights(OVERWORLD, &regles::couronne(x, z), Heightmap::MotionBlockingNoLeaves).ok()?;
-    let mer = ici.level.sea_level(h).unwrap_or(63);
-    if !regles::au_sommet_d_une_colline(ici.pos[1], &autour, mer) {
+    if !au_sommet(h, ici.level, ici.pos) {
         return None;
     }
     let mut trouve = None;
@@ -668,9 +687,7 @@ fn feu_au_sommet(h: &mut dyn ServerHost, ici: &Ici) -> Option<[i32; 3]> {
         for dz in -3..=3 {
             for dy in -2..=2 {
                 let p = [x + dx, ici.pos[1] + dy, z + dz];
-                let feu = bloc_a(h, ici.level, p)
-                    .is_some_and(|b| &*b.nom == FEU || (b.allume && matches!(&*b.nom, "minecraft:campfire" | "minecraft:soul_campfire")));
-                if feu && ici.level.can_see_sky(h, voisin(p, [0, 1, 0])).unwrap_or(false) {
+                if feu_allume(h, ici.level, p) && ici.level.can_see_sky(h, voisin(p, [0, 1, 0])).unwrap_or(false) {
                     trouve = Some(p);
                 }
             }
@@ -693,13 +710,33 @@ fn feux_des_collines(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
     if deja.is_none() {
         compter(h, joueur, "vents", Voie::B, 0);
     }
-    let Some(p) = feu_au_sommet(h, ici) else { return };
-    let Some(Some(n)) = monde(|m| m.feux.allumer(jour, p).then_some(m.feux.collines.len() as u32)) else { return };
+    // Ceux qu'il vient d'allumer, même s'il s'en est éloigné ; puis celui près duquel il se tient.
+    let poses: Vec<[i32; 3]> = passager(|t| t.feux_poses.extract_if(.., |(u, _)| *u == ici.uuid).map(|(_, p)| p).collect());
+    for p in poses {
+        if !feu_allume(h, ici.level, p) {
+            continue;
+        }
+        let bon = au_sommet(h, ici.level, p) && ici.level.can_see_sky(h, voisin(p, [0, 1, 0])).unwrap_or(false);
+        // Un second feu au même endroit n'est pas un refus : la colline compte déjà.
+        let deja = monde(|m| m.feux.collines.iter().any(|c| geo::distance(*c, p) <= 8.0)).unwrap_or(false);
+        if !(bon && compter_la_colline(h, joueur, jour, p)) && !deja {
+            dire(h, joueur, "ete_feu_refuse", vec![nombre(regles::ENTRE_COLLINES)]);
+        }
+    }
+    if let Some(p) = feu_au_sommet(h, ici) {
+        compter_la_colline(h, joueur, jour, p);
+    }
+}
+
+/// Une colline de plus éclairée aujourd'hui ? Faux si une autre, trop proche, l'est déjà.
+fn compter_la_colline(h: &mut dyn ServerHost, joueur: PlayerRef, jour: i64, p: [i32; 3]) -> bool {
+    let Some(Some(n)) = monde(|m| m.feux.allumer(jour, p).then_some(m.feux.collines.len() as u32)) else { return false };
     compter(h, joueur, "vents", Voie::B, n);
     let o = objectif("vents", Voie::B).unwrap_or(3);
     if n < o {
         ecrire(h, joueur, "ete_feu_de_colline", vec![nombre(n), nombre(o)]);
     }
+    true
 }
 
 // ---------------------------------------------------------------- la pluie d'étoiles
@@ -1022,6 +1059,12 @@ pub fn clic(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, pos: [i32; 3]
             doubler_l_oreiller(h, joueur, main, pos, pile);
             true
         }
+        // Le jeu allume lui-même le feu ; ici, on retient où.
+        "minecraft:flint_and_steel" | "minecraft:fire_charge" if ouverte("vents") => {
+            noter_un_feu(joueur.uuid(), pos);
+            noter_un_feu(joueur.uuid(), voisin(pos, face));
+            false
+        }
         _ => false,
     }
 }
@@ -1043,13 +1086,18 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
     let bleue = ouverte("canicule");
     let glaciere = ouverte("mouches");
     let champ = ouverte("secheresse");
-    if !bleue && !glaciere && !champ {
+    let collines = ouverte("vents");
+    if !bleue && !glaciere && !champ && !collines {
         return;
     }
     let nom = info(h, event.state).nom;
     let Some(joueur) = event.placer.and_then(|p| p.uuid(h)).and_then(|u| h.player(u)) else { return };
     let (uuid, pos) = (joueur.uuid(), [event.pos.x, event.pos.y, event.pos.z]);
     let Some(level) = joueur.level(h).filter(|l| h.level(OVERWORLD) == Some(*l)) else { return };
+    if collines && matches!(&*nom, FEU | "minecraft:campfire" | "minecraft:soul_campfire") {
+        noter_un_feu(uuid, pos);
+        return;
+    }
     if bleue && &*nom == GLACE_BLEUE {
         let riviere = level.biome_at(h, pos).is_some_and(|b| regles::est_une_riviere(&b)) && chez_soi(h, joueur, pos, regles::RIVIERE_PROCHE);
         let dans_l_eau = VOISINS.iter().any(|d| {
@@ -1879,7 +1927,10 @@ pub fn renaissance(h: &mut dyn ServerHost, uuid: u128) {
 /// Un joueur s'en va : son état est déjà écrit.
 pub fn oublier(uuid: u128) {
     verrou(&JOUEURS).remove(&uuid);
-    passager(|p| p.joueurs.remove(&uuid));
+    passager(|p| {
+        p.joueurs.remove(&uuid);
+        p.feux_poses.retain(|(u, _)| *u != uuid);
+    });
 }
 
 /// Le monde se ferme.

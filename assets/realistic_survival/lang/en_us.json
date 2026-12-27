@@ -1176,7 +1176,7 @@
   "carte.realistic_survival.vents.lien": "These winds have a master: a Breeze, in a trial chamber.",
   "carte.realistic_survival.vents.defi": "The Master of the Wind",
   "carte.realistic_survival.vents.voie_a": "Defeat a Breeze in a trial chamber and plant its rod on top of your house.",
-  "carte.realistic_survival.vents.voie_b": "Light three fires on top of three hills, on the same day.",
+  "carte.realistic_survival.vents.voie_b": "On the same day, light a fire under the open sky on top of three hills, more than 300 blocks apart.",
   "carte.realistic_survival.vents.reste": "Before 11 am you can still cover 1,400 blocks on foot.",
   "carte.realistic_survival.canicule.nom": "The Heatwave",
   "carte.realistic_survival.canicule.effet": "10 °C more. In the afternoon it is 39 °C on the plains, and ponds dry up.",
@@ -1770,5 +1770,6 @@
   "message.realistic_survival.ete_soufre_passe": "Sulfur rubbed on the animals: %s of %s.",
   "message.realistic_survival.ete_soufre_au_loin": "Rub this sulfur on the animals of your own pen, at home.",
   "message.realistic_survival.automne_baies": "Glowing vines around your bed: %s of %s.",
-  "message.realistic_survival.automne_baies_loin": "To chase the dark sickness away, plant these berries within %s blocks of your bed."
+  "message.realistic_survival.automne_baies_loin": "To chase the dark sickness away, plant these berries within %s blocks of your bed.",
+  "message.realistic_survival.ete_feu_refuse": "This fire is not on a hilltop under the open sky, or it is within %s blocks of another."
 }

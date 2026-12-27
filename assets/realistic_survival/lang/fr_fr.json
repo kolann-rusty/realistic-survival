@@ -1176,7 +1176,7 @@
   "carte.realistic_survival.vents.lien": "Ces vents ont un maître : un Breeze, dans une chambre d'épreuve.",
   "carte.realistic_survival.vents.defi": "Le maître du vent",
   "carte.realistic_survival.vents.voie_a": "Vaincre un Breeze dans une chambre d'épreuve et planter son bâton au sommet de sa maison.",
-  "carte.realistic_survival.vents.voie_b": "Allumer trois feux au sommet de trois collines, le même jour.",
+  "carte.realistic_survival.vents.voie_b": "Allumer, le même jour, un feu au sommet de trois collines, à ciel ouvert, à plus de 300 blocs l'une de l'autre.",
   "carte.realistic_survival.vents.reste": "Avant 11 h, on fait encore 1 400 blocs à pied.",
   "carte.realistic_survival.canicule.nom": "La canicule",
   "carte.realistic_survival.canicule.effet": "10 °C de plus. L'après-midi, il fait 39 °C en plaine, et les mares s'assèchent.",
@@ -1770,5 +1770,6 @@
   "message.realistic_survival.ete_soufre_passe": "Soufre passé sur les bêtes : %s sur %s.",
   "message.realistic_survival.ete_soufre_au_loin": "Passez ce soufre sur les bêtes de votre enclos, chez vous.",
   "message.realistic_survival.automne_baies": "Lianes lumineuses autour de votre lit : %s sur %s.",
-  "message.realistic_survival.automne_baies_loin": "Pour chasser le mal du noir, plantez ces baies à moins de %s blocs de votre lit."
+  "message.realistic_survival.automne_baies_loin": "Pour chasser le mal du noir, plantez ces baies à moins de %s blocs de votre lit.",
+  "message.realistic_survival.ete_feu_refuse": "Ce feu n'est pas au sommet d'une colline, à ciel ouvert, ou il est à moins de %s blocs d'un autre."
 }
