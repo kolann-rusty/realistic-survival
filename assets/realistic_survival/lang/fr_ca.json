@@ -1682,9 +1682,9 @@
   "message.realistic_survival.ete_glace_fond": "La glace commence à fondre dans la rivière…",
   "message.realistic_survival.ete_glace_sans_sommet": "Cette glace fait du froid, mais les mouches ne craignent que celle d'un sommet enneigé.",
   "message.realistic_survival.ete_glaciere_glaces": "Glacière : %s glaces sur %s.",
-  "message.realistic_survival.ete_glaciere_prete": "Glacière prête : tenez cette pièce à 8 °C ou moins pendant deux jours. Le temps ne compte que si vous êtes chez vous.",
+  "message.realistic_survival.ete_glaciere_prete": "Glacière prête : tenez cette pièce à 8 °C ou moins pendant %s jours. Le temps ne compte que si vous êtes chez vous.",
   "message.realistic_survival.ete_glaciere_glace_perdue": "Une glace de la glacière a fondu : il en reste %s sur %s.",
-  "message.realistic_survival.ete_glaciere_perdue": "La glacière a dépassé 8 °C : les deux jours repartent de zéro.",
+  "message.realistic_survival.ete_glaciere_perdue": "La glacière a dépassé 8 °C : le compte des jours repart de zéro.",
   "message.realistic_survival.ete_bete_malade": "Mal du troupeau : %s est malade. Éloignez les autres de plus de 6 blocs, et nourrissez-la deux jours de suite.",
   "message.realistic_survival.ete_bete_guerie": "Mal du troupeau : %s est guérie.",
   "message.realistic_survival.ete_bete_morte": "Mal du troupeau : %s est morte, faute de soins.",
@@ -1772,5 +1772,6 @@
   "message.realistic_survival.automne_baies": "Lianes lumineuses autour de votre lit : %s sur %s.",
   "message.realistic_survival.automne_baies_loin": "Pour chasser le mal du noir, plantez ces baies à moins de %s blocs de votre lit.",
   "message.realistic_survival.ete_feu_refuse": "Ce feu n'est pas au sommet d'une colline, à ciel ouvert, ou il est à moins de %s blocs d'un autre.",
-  "message.realistic_survival.printemps_gourde_pas_vide": "Videz d'abord votre gourde : l'eau de la source s'y mélangerait."
+  "message.realistic_survival.printemps_gourde_pas_vide": "Videz d'abord votre gourde : l'eau de la source s'y mélangerait.",
+  "message.realistic_survival.cartes_defi_rang": "À ce rang, le défi demande davantage : fiez-vous aux barres."
 }

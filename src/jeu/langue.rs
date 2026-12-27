@@ -228,6 +228,7 @@ pub const CLES_CLIENT: &[&str] = &[
     "cartes_faveur_sans_defi",
     "cartes_deux_voies",
     "cartes_une_des_voies",
+    "cartes_defi_rang",
     "cartes_voie_reussie",
     "cartes_progres",
     "cartes_lieu",

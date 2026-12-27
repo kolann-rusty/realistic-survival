@@ -272,6 +272,10 @@ pub fn lignes_defi(c: &CarteVue, boussole: bool, l: &Langue, lire: Lire, mesure:
         t.bloc(&l.texte("cartes_etat_conjuree"), OR, false);
     } else {
         t.bloc(&l.texte(if rang.deux_voies() { "cartes_deux_voies" } else { "cartes_une_des_voies" }), GRIS, false);
+        // Les textes des voies disent les nombres du rang I ; les barres, ceux du rang de la carte.
+        if carte.defis.iter().flatten().any(|d| d.objectif(rang) > d.objectif(Rang::I)) {
+            t.bloc(&l.texte("cartes_defi_rang"), g::BRAISE_CLAIRE, false);
+        }
     }
     for (voie, nom) in Voie::TOUTES.into_iter().zip(["voie_a", "voie_b"]) {
         let Some(defi) = carte.defi(voie) else { continue };
@@ -579,6 +583,13 @@ mod tests {
         assert!(texte.contains("Grottes de soufre, au nord-est de la maison, un jour et demi de marche"), "{texte}");
         assert!(texte.contains("nuit vers -20"), "{texte}");
         assert_eq!(lignes.iter().filter_map(|l| l.barre).next(), Some(0.625));
+        // Au rang II, le défi demande plus que son texte ne le dit.
+        assert!(!texte.contains("davantage"), "{texte}");
+        let plus_dure = CarteVue { conjurations: 1, ..c.clone() };
+        let texte = joint(&lignes_defi(&plus_dure, true, &l, &lire, &mesure));
+        assert!(texte.contains("demande davantage") && texte.contains("soufre : 5 sur 16"), "{texte}");
+        let jarre = CarteVue { conjurations: 1, ..vue_de("rouille") };
+        assert!(!joint(&lignes_defi(&jarre, true, &l, &lire, &mesure)).contains("davantage"), "une jarre reste une jarre");
         // Sans boussole reliée, le lieu reste caché.
         let texte = joint(&lignes_defi(&c, false, &l, &lire, &mesure));
         assert!(!texte.contains("nord-est") && texte.contains("boussole"), "{texte}");

@@ -1682,9 +1682,9 @@
   "message.realistic_survival.ete_glace_fond": "The ice starts melting in the river…",
   "message.realistic_survival.ete_glace_sans_sommet": "This ice keeps things cold, but flies only fear the ice of a snowy peak.",
   "message.realistic_survival.ete_glaciere_glaces": "Icehouse: %s blocks of ice out of %s.",
-  "message.realistic_survival.ete_glaciere_prete": "Icehouse ready: keep this room at 8 °C or below for two days. Time only counts while you are home.",
+  "message.realistic_survival.ete_glaciere_prete": "Icehouse ready: keep this room at 8 °C or below for %s days. Time only counts while you are home.",
   "message.realistic_survival.ete_glaciere_glace_perdue": "A block of the icehouse has melted: %s left out of %s.",
-  "message.realistic_survival.ete_glaciere_perdue": "The icehouse rose above 8 °C: the two days start over.",
+  "message.realistic_survival.ete_glaciere_perdue": "The icehouse rose above 8 °C: the count of days starts over.",
   "message.realistic_survival.ete_bete_malade": "Herd sickness: %s is ill. Keep the others more than 6 blocks away, and feed it two days in a row.",
   "message.realistic_survival.ete_bete_guerie": "Herd sickness: %s has recovered.",
   "message.realistic_survival.ete_bete_morte": "Herd sickness: %s died for lack of care.",
@@ -1772,5 +1772,6 @@
   "message.realistic_survival.automne_baies": "Glowing vines around your bed: %s of %s.",
   "message.realistic_survival.automne_baies_loin": "To chase the dark sickness away, plant these berries within %s blocks of your bed.",
   "message.realistic_survival.ete_feu_refuse": "This fire is not on a hilltop under the open sky, or it is within %s blocks of another.",
-  "message.realistic_survival.printemps_gourde_pas_vide": "Empty your canteen first: the spring water would get mixed."
+  "message.realistic_survival.printemps_gourde_pas_vide": "Empty your canteen first: the spring water would get mixed.",
+  "message.realistic_survival.cartes_defi_rang": "At this rank the quest asks for more: trust the bars."
 }

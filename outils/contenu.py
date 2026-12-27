@@ -2793,6 +2793,8 @@ MESSAGES_CARTES = {
                                 "A boon has no quest. Lift every trial of the season, or a plague, to double it."),
     "cartes_deux_voies": ("Les deux voies, dans la même saison :", "Both ways, in the same season:"),
     "cartes_une_des_voies": ("L'une de ces deux voies :", "Either of these two ways:"),
+    "cartes_defi_rang": ("À ce rang, le défi demande davantage : fiez-vous aux barres.",
+                         "At this rank the quest asks for more: trust the bars."),
     "cartes_voie_reussie": ("Voie réussie", "Way completed"),
     "cartes_progres": ("%s : %s sur %s", "%s: %s of %s"),
     "cartes_lieu": ("%s, %s de la maison, %s", "%s, %s of home, %s"),

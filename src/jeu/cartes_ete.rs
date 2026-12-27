@@ -1135,7 +1135,7 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
         let voulu = regles::GLACES_DE_LA_GLACIERE;
         match n {
             Some(n) if n < voulu => dire(h, joueur, "ete_glaciere_glaces", vec![nombre(n), nombre(voulu)]),
-            _ => dire(h, joueur, "ete_glaciere_prete", vec![]),
+            _ => dire(h, joueur, "ete_glaciere_prete", vec![nombre(objectif("mouches", Voie::A).unwrap_or(2))]),
         }
     } else if champ && glace_ordinaire(&nom) {
         dire(h, joueur, "ete_glace_loin_du_champ", vec![nombre(regles::GLACE_PRES_DU_CHAMP)]);
