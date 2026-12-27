@@ -92,6 +92,49 @@ pub fn asseche_les_mares(part: f32, horloge: f32) -> bool {
     part >= PART_POUR_ASSECHER && entre_heures(horloge, HEURES_SECHES)
 }
 
+/// Les cases retenues, rendues mare par mare : celles qui se touchent.
+pub fn mares_distinctes(cases: &[[i32; 3]]) -> Vec<Vec<[i32; 3]>> {
+    let mut restantes: std::collections::BTreeSet<[i32; 3]> = cases.iter().copied().collect();
+    let mut mares = Vec::new();
+    while let Some(depart) = restantes.pop_first() {
+        let mut mare = vec![depart];
+        let mut k = 0;
+        while k < mare.len() {
+            let [x, y, z] = mare[k];
+            for q in [[x + 1, y, z], [x - 1, y, z], [x, y + 1, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1]] {
+                if restantes.remove(&q) {
+                    mare.push(q);
+                }
+            }
+            k += 1;
+        }
+        mares.push(mare);
+    }
+    mares
+}
+
+/// Le creux d'une mare est-il resté tel quel ? Rien de bâti dedans, au bord ni au fond, et rien au-dessus que des
+/// feuilles. `nom` : le bloc d'une case ; `libre` : la première hauteur libre d'une colonne, feuillage ignoré.
+/// `None` : un bout du creux n'est pas chargé.
+pub fn mare_intacte(
+    mare: &[[i32; 3]],
+    nom: &mut dyn FnMut([i32; 3]) -> Option<String>,
+    libre: &mut dyn FnMut(i32, i32) -> Option<i32>,
+) -> Option<bool> {
+    for &[x, y, z] in mare {
+        for q in [[x, y, z], [x + 1, y, z], [x - 1, y, z], [x, y, z + 1], [x, y, z - 1], [x, y - 1, z]] {
+            if trace_d_une_maison(&nom(q)?) {
+                return Some(false);
+            }
+        }
+        let haut = libre(x, z)?;
+        if haut > y + 1 && !mare.contains(&[x, haut - 1, z]) && !vegetation(&nom([x, haut - 1, z])?) {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+
 /// Une glace bleue posée dans la rivière met tant de tics à fondre.
 pub const FONTE_DE_LA_GLACE: i64 = 10 * 20;
 /// La rivière compte jusqu'à cette distance de la maison.
@@ -1052,6 +1095,36 @@ mod tests {
         assert!(!eau_trop_loin(terre, [2, 64, -2], portee_de_l_irrigation(1.0)));
         assert!(eau_trop_loin(terre, [3, 64, 0], portee_de_l_irrigation(1.0)));
         assert!(eau_trop_loin(terre, [2, 64, 0], portee_de_l_irrigation(2.0)));
+    }
+
+    #[test]
+    fn une_mare_batie_ne_revient_pas() {
+        // Un creux de deux cases dans l'herbe, au soleil.
+        let mare = [[0, 63, 0], [1, 63, 0]];
+        let essai = |blocs: &[([i32; 3], &str)], toit: i32| {
+            let nom = |p: [i32; 3]| {
+                let pose = blocs.iter().find(|(q, _)| *q == p).map(|(_, n)| *n);
+                Some(pose.unwrap_or(if mare.contains(&p) || p[1] > 63 { "minecraft:air" } else { "minecraft:grass_block" }).to_string())
+            };
+            mare_intacte(&mare, &mut { nom }, &mut |_, _| Some(toit))
+        };
+        assert_eq!(essai(&[], 63), Some(true));
+        assert_eq!(essai(&[([1, 63, 0], "minecraft:torch")], 63), Some(false), "une torche dedans");
+        assert_eq!(essai(&[([0, 62, 0], "minecraft:oak_planks")], 63), Some(false), "un plancher au fond");
+        assert_eq!(essai(&[([2, 63, 0], "minecraft:chest")], 63), Some(false), "un coffre au bord");
+        // Une pièce bâtie autour sans toucher au creux : le toit suffit, de verre ou de terre.
+        for toit in ["minecraft:glass", "minecraft:dirt"] {
+            assert_eq!(essai(&[([0, 67, 0], toit), ([1, 67, 0], toit)], 68), Some(false), "{toit}");
+        }
+        assert_eq!(essai(&[([0, 64, 0], "minecraft:snow"), ([1, 64, 0], "minecraft:snow")], 65), Some(true), "la neige");
+        assert_eq!(mare_intacte(&mare, &mut |_| None, &mut |_, _| Some(63)), None, "un chunk parti");
+    }
+
+    #[test]
+    fn les_mares_se_separent() {
+        let m = mares_distinctes(&[[0, 60, 0], [9, 60, 9], [1, 60, 0], [1, 59, 0]]);
+        assert_eq!(m.iter().map(Vec::len).collect::<Vec<_>>(), [3, 1]);
+        assert!(mares_distinctes(&[]).is_empty());
     }
 
     #[test]

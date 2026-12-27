@@ -433,20 +433,35 @@ fn assecher_une_mare(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef) {
     }
 }
 
-/// La fraîcheur revenue, les mares se remplissent, quelques-unes par seconde, là où rien n'a pris leur place.
+/// Les mares regardées par seconde, à leur retour.
+const MARES_PAR_SECONDE: usize = 2;
+
+/// La fraîcheur revenue, les mares se remplissent, deux par seconde. Celle dont le creux a été bâti ou couvert
+/// est abandonnée : l'eau ne revient pas dans une maison.
 fn remplir_les_mares(h: &mut dyn ServerHost, ici: LevelRef) {
     let a_remplir: Vec<[i32; 3]> = match &*verrou(&MONDE) {
         Some(m) if !m.mares.is_empty() => m.mares.clone(),
         _ => return,
     };
-    let (faites, _): (Vec<_>, Vec<_>) = a_remplir.into_iter().partition(|p| ici.is_loaded(h, *p));
-    let faites: Vec<[i32; 3]> = faites.into_iter().take(64).collect();
-    for p in &faites {
-        if bloc_a(h, ici, *p).is_some_and(|b| b.air) {
-            poser(h, ici, *p, "minecraft:water");
+    // Le creux et son bord chargés ; sinon, la mare attend.
+    let chargee = |m: &Vec<[i32; 3]>| m.iter().all(|p| VOISINS[..4].iter().all(|d| ici.is_loaded(h, voisin(*p, *d))));
+    let proches = regles::mares_distinctes(&a_remplir).into_iter().filter(chargee);
+    let choisies: Vec<Vec<[i32; 3]>> = proches.take(MARES_PAR_SECONDE).collect();
+    for mare in choisies {
+        let colonnes: Vec<(i32, i32)> = mare.iter().map(|p| (p[0], p[2])).collect();
+        let Ok(hauteurs) = h.surface_heights(OVERWORLD, &colonnes, Heightmap::MotionBlockingNoLeaves) else { return };
+        let libre = |x, z| colonnes.iter().position(|c| *c == (x, z)).and_then(|i| hauteurs.get(i).copied().flatten());
+        let intacte = regles::mare_intacte(&mare, &mut |p| nom_du_bloc(h, ici, p), &mut { libre });
+        let Some(intacte) = intacte else { continue };
+        if intacte {
+            for p in &mare {
+                if bloc_a(h, ici, *p).is_some_and(|b| b.air) {
+                    poser(h, ici, *p, "minecraft:water");
+                }
+            }
         }
+        monde(|m| m.mares.retain(|p| !mare.contains(p)));
     }
-    monde(|m| m.mares.retain(|p| !faites.contains(p)));
 }
 
 /// Les glaces bleues posées dans la rivière fondent ; chacune compte pour « L'iceberg ».
