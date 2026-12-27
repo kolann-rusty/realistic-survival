@@ -45,6 +45,9 @@ pub fn duree(id: &str) -> Option<(Famille, f32)> {
             "barley" | "rye" | "barley_seeds" | "rye_seeds" => (Famille::Grain, 60.0),
             // La farine se garde quatre mois au sec (E19 du lot E).
             "flour" => (Famille::Grain, 120.0),
+            // La chèvre se garde comme les autres viandes (lot « animaux »).
+            "goat_meat" => (Famille::ViandeCrue, VIANDE_CRUE),
+            "cooked_goat_meat" => (Famille::ViandeCuite, VIANDE_CUITE),
             "cheese" => (Famille::Reserve, 40.0),
             "dried_fruit" => (Famille::Reserve, FRUIT * FACTEUR_SECHE),
             "jerky" => (Famille::Reserve, VIANDE_CRUE * FACTEUR_SECHE),

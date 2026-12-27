@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "realistic_survival:flax",
+    "realistic_survival:flax",
+    "realistic_survival:flax"
+  ],
+  "result": {
+    "id": "realistic_survival:towel",
+    "count": 1
+  }
+}

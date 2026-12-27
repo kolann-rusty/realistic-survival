@@ -393,12 +393,13 @@ pub fn exclusions(s: &ScreenView<'_>, zones: &mut Vec<[f32; 4]>) {
 }
 
 /// La partie d'un aliment, sous son nom : ce qu'il rapporterait maintenant dans chaque groupe
-/// (répétitions comprises, `nutrition::apport_effectif`).
-pub fn infobulle(r: &Reglages, v: &VueClient, id: &str, lignes: &mut Vec<(Text, u32)>) {
+/// (répétitions comprises, `nutrition::apport_effectif`). `viande` : la viande d'origine d'une réserve.
+pub fn infobulle(r: &Reglages, v: &VueClient, id: &str, viande: Option<&str>, lignes: &mut Vec<(Text, u32)>) {
     if !r.modules.nutrition || !v.pret {
         return;
     }
-    let Some(apport) = crate::domaine::nutrition::apport_effectif(&v.etat.nutrition, id) else {
+    let aliment = crate::domaine::nutrition::Aliment { id, viande, roles: r.roles_des_betes };
+    let Some(apport) = crate::domaine::nutrition::apport_effectif(&v.etat.nutrition, aliment) else {
         return;
     };
     let insert = 1.min(lignes.len());
@@ -885,10 +886,11 @@ mod tests {
                 assert_eq!(fleches, p.actions.len(), "{p:?}");
             }
         }
-        // La nutrition a trois actions : les règles cèdent la place.
+        // La nutrition a quatre actions (les végétaux ont un effet depuis le lot « animaux ») : les
+        // règles cèdent la place.
         let (traces, _) = bas_de_page(&pages[2].0, pages[2].1, &[2]);
         assert!(traces.iter().any(|t| matches!(t, Trace::Texte { texte, .. } if texte.starts_with("Mangez du pain"))));
-        assert_eq!(traces.iter().filter(|t| matches!(t, Trace::Fleche { .. })).count(), 3);
+        assert_eq!(traces.iter().filter(|t| matches!(t, Trace::Fleche { .. })).count(), 4);
         // Les notes cèdent leur place aux actions, pas l'inverse.
         assert_eq!(notes_gardees(&[2, 2], 100.0, 250.0, 40.0), 2);
         assert_eq!(notes_gardees(&[2, 2], 180.0, 250.0, 40.0), 1);

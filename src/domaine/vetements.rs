@@ -14,6 +14,9 @@ pub struct Piece {
     pub impermeable: bool,
     /// Couvre la tête contre le soleil.
     pub couvre_tete: bool,
+    /// Isolation que la pièce trempée garde en plus (laine) ou en moins (duvet) de la part commune
+    /// (`PART_GARDEE_TREMPEE`) : chaque doublure a la sienne (lot « animaux »).
+    pub bonus_trempe: f32,
 }
 
 /// Les vêtements du mod : ceux du lot A2 et le casque de scaphandre du lot C. La seule liste ; le
@@ -130,19 +133,37 @@ pub const PROTECTION_ENDUIT: f32 = 1.0 / 3.0;
 /// corps.
 pub const PIECES_PORTEES: f32 = 4.0;
 
-/// Une doublure cousue dans une pièce (§6.1) : laine ou fourrure.
+/// Part de son isolation que garde un vêtement trempé, hors doublure.
+pub const PART_GARDEE_TREMPEE: f32 = 0.3;
+
+/// Une doublure cousue dans une pièce (§6.1) : laine, fourrure ou duvet (lot « animaux »). Chacune a
+/// son usage : la laine sous la pluie, le duvet par temps sec, la fourrure partout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Doublure {
     Laine,
     Fourrure,
+    Duvet,
 }
 
 impl Doublure {
+    pub const TOUTES: [Doublure; 3] = [Doublure::Laine, Doublure::Duvet, Doublure::Fourrure];
+
+    /// Part de son isolation que la doublure garde trempée : 60 % pour la laine, 30 % pour la
+    /// fourrure, rien pour le duvet.
+    pub fn part_gardee_trempee(self) -> f32 {
+        match self {
+            Doublure::Laine => 0.6,
+            Doublure::Fourrure => 0.3,
+            Doublure::Duvet => 0.0,
+        }
+    }
+
     /// Le nom gardé dans les données de l'objet.
     pub fn nom(self) -> &'static str {
         match self {
             Doublure::Laine => "laine",
             Doublure::Fourrure => "fourrure",
+            Doublure::Duvet => "duvet",
         }
     }
 
@@ -151,21 +172,23 @@ impl Doublure {
         match nom {
             "laine" => Some(Doublure::Laine),
             "fourrure" => Some(Doublure::Fourrure),
+            "duvet" => Some(Doublure::Duvet),
             _ => None,
         }
     }
 
     /// Isolation et ventilation ajoutées à un vêtement du mod : +2 et -1 pour la laine, +3 et -2
-    /// pour la fourrure.
+    /// pour la fourrure, +3 et -1 pour le duvet.
     pub fn valeurs(self) -> (f32, f32) {
         match self {
             Doublure::Laine => (2.0, -1.0),
             Doublure::Fourrure => (3.0, -2.0),
+            Doublure::Duvet => (3.0, -1.0),
         }
     }
 
     /// Isolation et ventilation ajoutées à une pièce : entières sur un vêtement du mod ; sur une
-    /// armure du jeu, la moitié de l'isolation, arrondie au-dessus (laine +1, fourrure +2), la
+    /// armure du jeu, la moitié de l'isolation, arrondie au-dessus (laine +1, fourrure et duvet +2), la
     /// ventilation entière (arbitrage B1 du lot A2).
     pub fn valeurs_sur(self, vetement_du_mod: bool) -> (f32, f32) {
         let (isolation, ventilation) = self.valeurs();
@@ -185,7 +208,7 @@ pub const VENTILATION_ENDUIT: f32 = -1.0;
 
 /// Les couches cousues sur une pièce : une doublure au plus, un enduit au plus. Seule la sorte est
 /// gardée sur l'objet ; les valeurs viennent de cette table, si bien qu'un objet forgé n'apporte
-/// jamais plus qu'une doublure de fourrure et un enduit.
+/// jamais plus qu'une doublure et un enduit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Couture {
     pub doublure: Option<Doublure>,
@@ -223,10 +246,11 @@ impl Couture {
 
 impl Couture {
     /// Ce que vaut la couture, pour garder la plus riche de deux pièces réparées l'une par l'autre
-    /// (arbitrage B2) : la fourrure avant la laine, l'enduit en plus.
+    /// (arbitrage B2) : la fourrure, le duvet, puis la laine ; l'enduit en plus.
     pub fn richesse(self) -> u8 {
         let doublure = match self.doublure {
-            Some(Doublure::Fourrure) => 2,
+            Some(Doublure::Fourrure) => 3,
+            Some(Doublure::Duvet) => 2,
             Some(Doublure::Laine) => 1,
             None => 0,
         };
@@ -258,7 +282,10 @@ pub fn piece_cousue(id: &str, couture: Couture) -> Option<Piece> {
     let mut p = piece(id)?;
     if let Some(d) = couture.doublure.filter(|d| accepte(id, Ajout::Doublure(*d))) {
         let (isolation, ventilation) = d.valeurs_sur(est_vetement_du_mod(id));
-        p.isolation = (p.isolation + isolation).min(ISOLATION_MAX_PIECE);
+        let nue = p.isolation;
+        p.isolation = (nue + isolation).min(ISOLATION_MAX_PIECE);
+        // Ce que la doublure ajoute vraiment, plafond compris, garde trempé la part de sa matière.
+        p.bonus_trempe = (p.isolation - nue) * (d.part_gardee_trempee() - PART_GARDEE_TREMPEE);
         p.ventilation += ventilation;
     }
     if couture.enduit {
@@ -276,6 +303,8 @@ pub struct Equipement {
     /// Part du corps couverte d'enduit, de 0 à 1 (un quart par pièce enduite).
     pub impermeable: f32,
     pub tete_couverte: bool,
+    /// Ce que les doublures gardent, trempées, en plus ou en moins de la part commune.
+    pub bonus_trempe: f32,
 }
 
 /// Additionne les pièces. Sous -10 °C, chaque pièce de métal retire 1 d'isolation.
@@ -284,6 +313,7 @@ pub fn bilan(pieces: &[Piece], t_amb: f32) -> Equipement {
     for p in pieces {
         e.isolation += p.isolation;
         e.ventilation += p.ventilation;
+        e.bonus_trempe += p.bonus_trempe;
         if p.metal && t_amb < -10.0 {
             e.isolation -= 1.0;
         }
@@ -296,12 +326,14 @@ pub fn bilan(pieces: &[Piece], t_amb: f32) -> Equipement {
     e
 }
 
-/// Isolation froide utile : un manteau trempé perd jusqu'à 70 % de son effet.
+/// Isolation froide utile : un manteau trempé perd jusqu'à 70 % de son effet, une doublure la part de
+/// sa matière (`Doublure::part_gardee_trempee`).
 pub fn isolation_utile(e: &Equipement, mouillure: f32) -> f32 {
     if e.isolation <= 0.0 {
         return e.isolation;
     }
-    e.isolation * (1.0 - 0.7 * mouillure.clamp(0.0, 1.0))
+    let m = mouillure.clamp(0.0, 1.0);
+    (e.isolation * (1.0 - (1.0 - PART_GARDEE_TREMPEE) * m) + e.bonus_trempe * m).max(0.0)
 }
 
 #[cfg(test)]
@@ -330,6 +362,33 @@ mod tests {
     fn un_manteau_trempe_perd_70_pour_cent() {
         let e = bilan(&[piece("realistic_survival:fur_coat").unwrap()], 0.0);
         assert!((isolation_utile(&e, 1.0) - 1.8).abs() < 1e-4);
+    }
+
+    #[test]
+    fn chaque_doublure_garde_sa_part_trempee() {
+        // Sur une chemise de lin (isolation 0), seule la doublure compte : 60, 0 et 30 %.
+        let utile = |d: Doublure, m: f32| {
+            let p = piece_cousue("realistic_survival:linen_shirt", Couture { doublure: Some(d), enduit: false }).unwrap();
+            isolation_utile(&bilan(&[p], 10.0), m)
+        };
+        for d in Doublure::TOUTES {
+            let sec = d.valeurs().0;
+            assert_eq!(utile(d, 0.0), sec, "{d:?}");
+            assert!((utile(d, 1.0) - sec * d.part_gardee_trempee()).abs() < 1e-5, "{d:?}");
+            // À moitié mouillée, la moitié du chemin.
+            assert!((utile(d, 0.5) - sec * (1.0 + d.part_gardee_trempee()) / 2.0).abs() < 1e-5, "{d:?}");
+        }
+        // Sec, le duvet vaut la fourrure sans autant étouffer ; sous l'orage, la laine passe devant.
+        assert_eq!(Doublure::Duvet.valeurs(), (3.0, -1.0));
+        assert!(utile(Doublure::Duvet, 0.0) > utile(Doublure::Laine, 0.0));
+        assert!(utile(Doublure::Laine, 1.0) > utile(Doublure::Fourrure, 1.0));
+        assert!(utile(Doublure::Fourrure, 1.0) > utile(Doublure::Duvet, 1.0));
+        // Le manteau, lui, garde ses 30 % ; au plafond, seule la part ajoutée suit la matière.
+        let manteau = piece_cousue("realistic_survival:fur_coat", Couture { doublure: Some(Doublure::Laine), enduit: false }).unwrap();
+        assert!((isolation_utile(&bilan(&[manteau], 0.0), 1.0) - (6.0 * 0.3 + 2.0 * 0.6)).abs() < 1e-5);
+        let duvet = piece_cousue("realistic_survival:fur_coat", Couture { doublure: Some(Doublure::Duvet), enduit: false }).unwrap();
+        assert_eq!(duvet.isolation, ISOLATION_MAX_PIECE);
+        assert!((isolation_utile(&bilan(&[duvet], 0.0), 1.0) - 6.0 * 0.3).abs() < 1e-5);
     }
 
     #[test]
@@ -412,7 +471,7 @@ mod tests {
 
     #[test]
     fn les_doublures_se_relisent_par_leur_nom() {
-        for d in [Doublure::Laine, Doublure::Fourrure] {
+        for d in Doublure::TOUTES {
             assert_eq!(Doublure::depuis_nom(d.nom()), Some(d));
         }
         assert_eq!(Doublure::depuis_nom("diamant"), None);
@@ -423,13 +482,15 @@ mod tests {
 
     #[test]
     fn aucune_piece_ne_depasse_huit_d_isolation() {
-        let toutes = Couture { doublure: Some(Doublure::Fourrure), enduit: true };
+        let toutes = |d| Couture { doublure: Some(d), enduit: true };
         let armures = ["leather", "chainmail", "iron", "golden", "copper", "diamond", "netherite"]
             .iter()
             .flat_map(|m| ["helmet", "chestplate", "leggings", "boots"].map(|p| format!("minecraft:{m}_{p}")));
         for id in armures.chain(VETEMENTS_DU_MOD.iter().map(|s| s.to_string())) {
-            let p = piece_cousue(&id, toutes).unwrap();
-            assert!(p.isolation <= ISOLATION_MAX_PIECE, "{id}");
+            for d in Doublure::TOUTES {
+                let p = piece_cousue(&id, toutes(d)).unwrap();
+                assert!(p.isolation <= ISOLATION_MAX_PIECE, "{id}");
+            }
         }
     }
 
@@ -460,6 +521,8 @@ mod tests {
         let fourrure = Couture { doublure: Some(Doublure::Fourrure), enduit: false };
         let enduit = Couture { doublure: None, enduit: true };
         assert_eq!(laine.plus_riche(fourrure), fourrure);
+        let duvet = Couture { doublure: Some(Doublure::Duvet), enduit: false };
+        assert_eq!((laine.plus_riche(duvet), duvet.plus_riche(fourrure)), (duvet, fourrure));
         assert_eq!(fourrure.plus_riche(laine), fourrure);
         assert_eq!(enduit.plus_riche(laine), laine);
         assert_eq!(Couture::default().plus_riche(enduit), enduit);

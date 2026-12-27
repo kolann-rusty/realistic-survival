@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:feather",
+    "minecraft:feather",
+    "minecraft:feather",
+    "minecraft:feather",
+    "minecraft:iron_ingot",
+    "realistic_survival:leather_canteen"
+  ],
+  "result": {
+    "id": "realistic_survival:insulated_canteen",
+    "count": 1
+  }
+}

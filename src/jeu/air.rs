@@ -161,9 +161,12 @@ pub fn maintenir(host: &mut dyn ServerHost, player: PlayerRef) {
 pub fn seconde(host: &mut dyn ServerHost, player: PlayerRef) {
     let uuid = player.uuid();
     let entite = player.entity();
-    // La régénération ralentie se décide chaque seconde, même quand l'air ne compte pas.
-    ralentir_regeneration(entite.id(), uuid, false);
+    // La régénération ralentie se décide une fois par seconde, même quand l'air ne compte pas : le manque
+    // de végétaux (lot « animaux ») ou l'air lourd, un soin sur deux dans les deux cas. La remettre à zéro
+    // avant de la reposer ferait repartir l'alternance, et tous les soins seraient refusés.
+    let vegetaux = super::serveur::guerison_ralentie(host, uuid);
     if !module_actif() || player.is_spectator(host).unwrap_or(false) || player.is_creative(host).unwrap_or(false) {
+        ralentir_regeneration(entite.id(), uuid, vegetaux);
         souffles().remove(&uuid);
         fours().remove(&uuid);
         return;
@@ -298,6 +301,7 @@ pub fn seconde(host: &mut dyn ServerHost, player: PlayerRef) {
         None
     };
 
+    ralentir_regeneration(entite.id(), uuid, vegetaux || regles::effets(stade, cause).regeneration_ralentie);
     appliquer_effets(host, player, living, stade, cause, s.secondes, s.exposition, &r);
     tenir_la_lanterne(host, player, living, &mut s, ancien);
     remplir_a_la_pompe(host, player, living, level, tete, pieds);
@@ -352,11 +356,10 @@ fn appliquer_effets(
     if e.sprint_interdit {
         etat::modifier_memoire(uuid, |m| m.sprint_interdit = true);
     }
-    // Régénération deux fois plus lente : un soin sur deux refusé (revue F6, `serveur::soin_refuse`).
+    // Plus de régénération du tout ; ralentie, elle se décide dans `seconde` (revue F6,
+    // `serveur::soin_refuse`).
     if e.regeneration_coupee {
         couper_regeneration(player.entity().id(), uuid, true);
-    } else if e.regeneration_ralentie {
-        ralentir_regeneration(player.entity().id(), uuid, true);
     }
     // Asphyxie : un demi-cœur toutes les 4 s.
     if e.degats && secondes.is_multiple_of(4) {

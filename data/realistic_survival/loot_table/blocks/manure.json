@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "realistic_survival:manure",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "realistic_survival:manure",
+                "state": {
+                  "pose": "neuf"
+                }
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:dirt"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "realistic_survival:blocks/manure"
+}

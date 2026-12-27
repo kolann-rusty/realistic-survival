@@ -14,4 +14,5 @@ pub const SOURCES: &[Source] = &[
     Source { id: "minecraft:sweet_berries", sale: None, seche: Some(Seche::Fruit), faim: 3, saturation: 1.0 },
     Source { id: "minecraft:glow_berries", sale: None, seche: Some(Seche::Fruit), faim: 3, saturation: 1.0 },
     Source { id: "minecraft:melon_slice", sale: None, seche: Some(Seche::Fruit), faim: 3, saturation: 1.8 },
+    Source { id: "realistic_survival:goat_meat", sale: Some(Sale::Viande), seche: Some(Seche::Viande), faim: 6, saturation: 9.6 },
 ];

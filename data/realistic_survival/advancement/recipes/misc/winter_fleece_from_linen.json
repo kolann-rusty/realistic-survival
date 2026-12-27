@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "a_l_ingredient": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "realistic_survival:linen_cloth"
+          }
+        ]
+      }
+    },
+    "a_la_recette": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "realistic_survival:winter_fleece_from_linen"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "a_l_ingredient",
+      "a_la_recette"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "realistic_survival:winter_fleece_from_linen"
+    ]
+  }
+}

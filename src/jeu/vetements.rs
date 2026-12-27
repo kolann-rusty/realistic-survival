@@ -6,14 +6,14 @@
 //! `domaine::vetements`. Le serveur lit la couture des pièces portées une fois par seconde
 //! (`lecture::pieces_portees`) ; seules la sorte de la doublure et la présence de l'enduit sont
 //! gardées sur l'objet, les valeurs viennent du domaine : un objet forgé par un client n'apporte
-//! jamais plus qu'une doublure de fourrure et un enduit.
+//! jamais plus qu'une doublure et un enduit.
 
 use std::sync::OnceLock;
 
 use mod_api::{Compound, Host, ItemKey, ItemStack, Tag, Text};
 
 use crate::domaine::vetements::{
-    Ajout, Couture, Doublure, Equipement, PROTECTION_ENDUIT, VENTILATION_ENDUIT, VETEMENTS_DU_MOD, accepte, piece,
+    Ajout, Couture, Doublure, Equipement, PART_GARDEE_TREMPEE, PROTECTION_ENDUIT, VENTILATION_ENDUIT, VETEMENTS_DU_MOD, accepte, piece,
     piece_cousue,
 };
 use crate::jeu::eau::{composant, donnees_changees};
@@ -26,6 +26,7 @@ const CLE_COUPES: &str = "realistic_survival:coupes";
 
 pub const DOUBLURE_LAINE: &str = "realistic_survival:wool_lining";
 pub const DOUBLURE_FOURRURE: &str = "realistic_survival:fur_lining";
+pub const DOUBLURE_DUVET: &str = "realistic_survival:down_lining";
 pub const ENDUIT: &str = "realistic_survival:waterproof_coating";
 pub const CISAILLE: &str = "minecraft:shears";
 /// Identifiant de la recette qui découd (`data/realistic_survival/recipe/decoudre.json`).
@@ -59,6 +60,7 @@ struct Cles {
     pieces: Vec<(ItemKey, String)>,
     laine: ItemKey,
     fourrure: ItemKey,
+    duvet: ItemKey,
     enduit: ItemKey,
     cisaille: ItemKey,
 }
@@ -79,6 +81,7 @@ pub fn retenir(registrar: &mut dyn mod_api::Registrar) {
         pieces,
         laine: registrar.item_key(DOUBLURE_LAINE),
         fourrure: registrar.item_key(DOUBLURE_FOURRURE),
+        duvet: registrar.item_key(DOUBLURE_DUVET),
         enduit: registrar.item_key(ENDUIT),
         cisaille: registrar.item_key(CISAILLE),
     });
@@ -147,9 +150,25 @@ fn cousu(stack: &ItemStack, c: Couture) -> Option<ItemStack> {
     avec_donnees(stack, |d| ecrire_couture(d, c))
 }
 
-/// Valeurs d'une pièce portée, sa couture comprise (lecture du serveur).
+/// Valeurs d'une pièce portée, sa couture comprise (lecture du serveur). Rôles des bêtes coupés
+/// (`[elevage] roles`), toutes les doublures gardent trempées la même part, comme avant.
 pub fn piece_portee(id: &str, stack: &ItemStack) -> Option<crate::domaine::vetements::Piece> {
-    piece_cousue(id, couture(stack))
+    let mut p = piece_cousue(id, couture(stack))?;
+    if !matieres_distinctes() {
+        p.bonus_trempe = 0.0;
+    }
+    Some(p)
+}
+
+/// Chaque doublure garde-t-elle trempée la part de sa matière (`[elevage] roles`) ?
+fn matieres_distinctes() -> bool {
+    crate::jeu::etat::reglages().roles_des_betes
+}
+
+/// La part qu'une doublure garde trempée, réglages compris, en pour cent.
+fn part_trempee(d: Doublure, distinctes: bool) -> Arg {
+    let part = if distinctes { d.part_gardee_trempee() } else { PART_GARDEE_TREMPEE };
+    Arg::Nombre(format::decimal(part * 100.0, 0))
 }
 
 // ---------------------------------------------------------------- patron d'artisanat
@@ -265,6 +284,8 @@ fn sorte(cles: &Cles, k: ItemKey) -> Sorte {
         Sorte::Ajout(Ajout::Doublure(Doublure::Laine))
     } else if k == cles.fourrure {
         Sorte::Ajout(Ajout::Doublure(Doublure::Fourrure))
+    } else if k == cles.duvet {
+        Sorte::Ajout(Ajout::Doublure(Doublure::Duvet))
     } else if k == cles.enduit {
         Sorte::Ajout(Ajout::Enduit)
     } else if k == cles.cisaille {
@@ -296,6 +317,7 @@ fn objet_de(ajout: Ajout) -> Option<ItemStack> {
     Some(ItemStack::of(match ajout {
         Ajout::Doublure(Doublure::Laine) => cles.laine,
         Ajout::Doublure(Doublure::Fourrure) => cles.fourrure,
+        Ajout::Doublure(Doublure::Duvet) => cles.duvet,
         Ajout::Enduit => cles.enduit,
     }))
 }
@@ -618,15 +640,16 @@ fn matiere(d: Doublure) -> Arg {
         match d {
             Doublure::Laine => "vetement_matiere_laine",
             Doublure::Fourrure => "vetement_matiere_fourrure",
+            Doublure::Duvet => "vetement_matiere_duvet",
         },
         vec![],
     )
 }
 
 /// Les lignes d'infobulle d'une pièce (pure) : froid, chaleur et pluie (couture comprise), le
-/// métal, la tête couverte, chaque couche, le geste à l'établi, la réparation. Rien pour ce qui ne
-/// se porte pas.
-fn lignes(id: &str, brute: Couture) -> Vec<Arg> {
+/// métal, la tête couverte, chaque couche et ce que la doublure garde trempée, le geste à l'établi, la
+/// réparation. Rien pour ce qui ne se porte pas. `distinctes` : chaque matière a sa part trempée.
+fn lignes(id: &str, brute: Couture, distinctes: bool) -> Vec<Arg> {
     // Ce que la pièce porte vraiment, comme son nom (A2-m1) ; la réparation, elle, regarde la
     // couture brute, que la grille refuse (`PieceCousable`).
     let c = couture_portee(id, brute);
@@ -652,6 +675,7 @@ fn lignes(id: &str, brute: Couture) -> Vec<Arg> {
             "vetement_doublure",
             vec![matiere(d), nombre(p.isolation - sans.isolation), nombre(p.ventilation - sans.ventilation)],
         ));
+        l.push(Arg::Cle("vetement_doublure_trempee", vec![part_trempee(d, distinctes)]));
     }
     if c.enduit {
         l.push(Arg::Cle("vetement_enduit", vec![nombre(VENTILATION_ENDUIT)]));
@@ -666,13 +690,14 @@ fn lignes(id: &str, brute: Couture) -> Vec<Arg> {
 
 /// Les lignes d'une doublure ou de l'enduit (objets), valeurs tirées du domaine (revue F4), en
 /// lignes courtes : l'infobulle ne revient pas à la ligne.
-fn lignes_ajout(id: &str) -> Vec<Arg> {
+fn lignes_ajout(id: &str, distinctes: bool) -> Vec<Arg> {
     let doublure = |d: Doublure| {
         let (iso, vent) = d.valeurs_sur(true);
         let (iso_jeu, _) = d.valeurs_sur(false);
         vec![
             Arg::Cle("doublure_objet", vec![nombre(iso), nombre(vent)]),
             Arg::Cle("doublure_objet_jeu", vec![nombre(iso_jeu)]),
+            Arg::Cle("doublure_objet_trempee", vec![part_trempee(d, distinctes)]),
             Arg::Cle("doublure_objet_exclus", vec![]),
             Arg::Cle("ajout_geste", vec![]),
         ]
@@ -680,6 +705,7 @@ fn lignes_ajout(id: &str) -> Vec<Arg> {
     match id {
         DOUBLURE_LAINE => doublure(Doublure::Laine),
         DOUBLURE_FOURRURE => doublure(Doublure::Fourrure),
+        DOUBLURE_DUVET => doublure(Doublure::Duvet),
         ENDUIT => vec![
             Arg::Cle("enduit_objet", vec![]),
             Arg::Cle("enduit_objet_quatre", vec![Arg::Nombre(format::decimal(1.0 / PROTECTION_ENDUIT, 0))]),
@@ -697,14 +723,15 @@ pub fn infobulle(host: &dyn Host, stack: &ItemStack) -> Vec<Text> {
         return Vec::new();
     }
     let id = stack.item().id(host);
-    let ajout = lignes_ajout(&id);
+    let distinctes = matieres_distinctes();
+    let ajout = lignes_ajout(&id, distinctes);
     if !ajout.is_empty() {
         return ajout.into_iter().map(Arg::texte).collect();
     }
     if piece(&id).is_none() {
         return Vec::new();
     }
-    lignes(&id, couture(stack)).into_iter().map(Arg::texte).collect()
+    lignes(&id, couture(stack), distinctes).into_iter().map(Arg::texte).collect()
 }
 
 /// Ce que la pièce porte vraiment : une doublure qu'elle n'accepte pas (chapeau de paille, casque
@@ -719,6 +746,7 @@ fn etiquette(c: Couture) -> Option<Arg> {
     let doublure = c.doublure.map(|d| match d {
         Doublure::Laine => Arg::Cle("vetement_etiquette_laine", vec![]),
         Doublure::Fourrure => Arg::Cle("vetement_etiquette_fourrure", vec![]),
+        Doublure::Duvet => Arg::Cle("vetement_etiquette_duvet", vec![]),
     });
     let enduit = c.enduit.then(|| Arg::Cle("vetement_etiquette_enduit", vec![]));
     match (doublure, enduit) {
@@ -916,7 +944,7 @@ mod tests {
 
     #[test]
     fn l_infobulle_dit_froid_chaleur_pluie_et_les_couches() {
-        let manteau = lignes("realistic_survival:fur_coat", NUE);
+        let manteau = lignes("realistic_survival:fur_coat", NUE, true);
         assert_eq!(
             manteau[0],
             Arg::Cle(
@@ -932,10 +960,10 @@ mod tests {
         // Casque de fer doublé de laine et enduit : métal, tête couverte, la part de la doublure
         // (moitié sur une armure du jeu), l'enduit, la réparation.
         let c = Couture { doublure: Some(Doublure::Laine), enduit: true };
-        let l = lignes("minecraft:iron_helmet", c);
+        let l = lignes("minecraft:iron_helmet", c, true);
         assert_eq!(
             cles(&l),
-            ["vetement_valeurs", "vetement_metal", "vetement_soleil", "vetement_doublure", "vetement_enduit", "vetement_couture", "vetement_reparer"]
+            ["vetement_valeurs", "vetement_metal", "vetement_soleil", "vetement_doublure", "vetement_doublure_trempee", "vetement_enduit", "vetement_couture", "vetement_reparer"]
         );
         assert_eq!(
             l[3],
@@ -944,30 +972,44 @@ mod tests {
                 vec![Arg::Cle("vetement_matiere_laine", vec![]), Arg::Nombre("+1".into()), Arg::Nombre("-1".into())]
             )
         );
+        // Trempée, la laine garde 60 %, le duvet rien ; rôles coupés, 30 % pour toutes.
+        let trempee = |d, distinctes| {
+            let l = lignes("realistic_survival:linen_shirt", Couture { doublure: Some(d), enduit: false }, distinctes);
+            l.into_iter().find(|a| matches!(a, Arg::Cle("vetement_doublure_trempee", _)))
+        };
+        let part = |v: &str| Some(Arg::Cle("vetement_doublure_trempee", vec![Arg::Nombre(v.into())]));
+        assert_eq!(trempee(Doublure::Laine, true), part("60"));
+        assert_eq!(trempee(Doublure::Duvet, true), part("0"));
+        assert_eq!(trempee(Doublure::Fourrure, true), part("30"));
+        assert_eq!(trempee(Doublure::Laine, false), part("30"));
         // Plafond : la part de la doublure dit ce qu'elle ajoute vraiment.
         let f = Couture { doublure: Some(Doublure::Fourrure), enduit: false };
-        let m = lignes("realistic_survival:fur_coat", f);
+        let m = lignes("realistic_survival:fur_coat", f, true);
         assert!(matches!(&m[1], Arg::Cle("vetement_doublure", a) if a[1] == Arg::Nombre("+2".into())));
         // Le chapeau de lin ventile sans couvrir du soleil ; le chapeau de paille ne se double pas.
-        assert_eq!(cles(&lignes("realistic_survival:linen_hat", NUE)), ["vetement_valeurs", "vetement_couture"]);
+        assert_eq!(cles(&lignes("realistic_survival:linen_hat", NUE, true)), ["vetement_valeurs", "vetement_couture"]);
         assert_eq!(
-            cles(&lignes("realistic_survival:straw_hat", NUE)),
+            cles(&lignes("realistic_survival:straw_hat", NUE, true)),
             ["vetement_valeurs", "vetement_soleil", "vetement_couture_enduit"]
         );
-        assert!(lignes("minecraft:stone", c).is_empty());
+        assert!(lignes("minecraft:stone", c, true).is_empty());
         assert_eq!(signe(0.0), "0");
         assert_eq!(signe(2.4), "+2,4");
     }
 
     #[test]
     fn les_doublures_et_l_enduit_disent_leurs_valeurs() {
-        let f = lignes_ajout(DOUBLURE_FOURRURE);
+        let f = lignes_ajout(DOUBLURE_FOURRURE, true);
         assert_eq!(f[0], Arg::Cle("doublure_objet", vec![Arg::Nombre("+3".into()), Arg::Nombre("-2".into())]));
         assert_eq!(f[1], Arg::Cle("doublure_objet_jeu", vec![Arg::Nombre("+2".into())]));
-        let e = lignes_ajout(ENDUIT);
+        assert_eq!(f[2], Arg::Cle("doublure_objet_trempee", vec![Arg::Nombre("30".into())]));
+        let d = lignes_ajout(DOUBLURE_DUVET, true);
+        assert_eq!(d[0], Arg::Cle("doublure_objet", vec![Arg::Nombre("+3".into()), Arg::Nombre("-1".into())]));
+        assert_eq!(d[2], Arg::Cle("doublure_objet_trempee", vec![Arg::Nombre("0".into())]));
+        let e = lignes_ajout(ENDUIT, true);
         assert_eq!(e[1], Arg::Cle("enduit_objet_quatre", vec![Arg::Nombre("3".into())]));
         assert_eq!(e[2], Arg::Cle("enduit_objet_chaleur", vec![Arg::Nombre("-1".into())]));
-        assert!(lignes_ajout("minecraft:stone").is_empty());
+        assert!(lignes_ajout("minecraft:stone", true).is_empty());
     }
 
     #[test]
@@ -995,7 +1037,7 @@ mod tests {
         );
         assert_eq!(couture_portee("minecraft:leather_chestplate", forgee), forgee);
         // L'infobulle suit : pas de ligne de doublure, mais la réparation reste refusée.
-        let l = cles(&lignes("realistic_survival:straw_hat", forgee));
+        let l = cles(&lignes("realistic_survival:straw_hat", forgee, true));
         assert!(!l.contains(&"vetement_doublure"));
         assert!(l.contains(&"vetement_reparer"));
     }

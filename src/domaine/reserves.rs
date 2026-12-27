@@ -23,6 +23,16 @@ pub fn moulu(id: &str) -> bool {
     matches!(id, "minecraft:wheat" | "realistic_survival:barley" | "realistic_survival:rye")
 }
 
+/// Une bête attachée à cette distance de la meule la fait tourner (lot « animaux ») : deux grains par
+/// tour de main au lieu d'un.
+pub const PORTEE_ATTELAGE: i32 = 3;
+pub const GRAINS_ATTELES: u32 = 2;
+
+/// Les bêtes qui tournent la meule.
+pub fn tourne_la_meule(kind: &str) -> bool {
+    matches!(kind, "minecraft:horse" | "minecraft:mule" | "minecraft:donkey")
+}
+
 /// Ce que la clé d'un refus dit au joueur (`message.realistic_survival.<clé>`).
 pub type Refus = &'static str;
 
@@ -424,8 +434,8 @@ const GRAINS: &[&str] = &[
 const LEGUMES: &[&str] = &["minecraft:carrot", "minecraft:potato", "minecraft:beetroot"];
 pub const BALLE: &str = "minecraft:hay_block";
 
-/// Un râtelier : du foin pour les herbivores, une sorte de grain pour les poules et une sorte de
-/// légume pour les cochons et les lapins (A1).
+/// Un râtelier : du foin pour les herbivores, une sorte de grain pour les poules, une sorte de
+/// légume pour les cochons et les lapins (A1), et des restes (aliments avariés) pour les cochons.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ratelier {
     pub foin: f32,
@@ -433,11 +443,13 @@ pub struct Ratelier {
     pub sorte_grain: u8,
     pub legumes: u8,
     pub sorte_legume: u8,
+    /// Aliments avariés, sans leur sorte : ils ne se reprennent pas.
+    pub restes: u8,
 }
 
 impl Default for Ratelier {
     fn default() -> Self {
-        Ratelier { foin: 0.0, grain: 0, sorte_grain: 0, legumes: 0, sorte_legume: 0 }
+        Ratelier { foin: 0.0, grain: 0, sorte_grain: 0, legumes: 0, sorte_legume: 0, restes: 0 }
     }
 }
 
@@ -485,34 +497,48 @@ impl Ratelier {
         Ok((apres, pris as u32))
     }
 
+    /// `offerts` aliments avariés ajoutés, de n'importe quelle sorte.
+    pub fn ajouter_restes(self, offerts: u32) -> Result<(Ratelier, u32), Refus> {
+        let pris = (GRAINS_MAX - self.restes.min(GRAINS_MAX)).min(offerts.min(u8::MAX as u32) as u8);
+        if pris == 0 {
+            return Err("ratelier_plein");
+        }
+        Ok((Ratelier { restes: self.restes + pris, ..self }, pris as u32))
+    }
+
     /// Une bête qui mange `fourrage` prend son repas d'un jour : le râtelier après, ou `None` s'il n'a
-    /// pas ce qu'elle mange.
-    pub fn manger(self, fourrage: Fourrage) -> Option<Ratelier> {
+    /// pas ce qu'elle mange. `ration` : la part de foin de la bête (`elevage::ration`) ; le grain, les
+    /// légumes et les restes se prennent un par un.
+    pub fn manger(self, fourrage: Fourrage, ration: f32) -> Option<Ratelier> {
+        let ration = if ration.is_finite() { ration.clamp(0.0, 4.0) } else { 1.0 };
         match fourrage {
             Fourrage::Foin if self.foin_lu() > 0.0 => {
-                Some(Ratelier { foin: (self.foin_lu() - BALLE_PAR_BETE_JOUR).max(0.0), ..self })
+                Some(Ratelier { foin: (self.foin_lu() - BALLE_PAR_BETE_JOUR * ration).max(0.0), ..self })
             }
             Fourrage::Grain if self.grain > 0 => Some(Ratelier { grain: self.grain - 1, ..self }),
-            Fourrage::Legumes if self.legumes > 0 => Some(Ratelier { legumes: self.legumes - 1, ..self }),
+            // Le cochon finit les restes avant de toucher aux légumes.
+            Fourrage::Restes if self.restes > 0 => Some(Ratelier { restes: self.restes - 1, ..self }),
+            Fourrage::Legumes | Fourrage::Restes if self.legumes > 0 => Some(Ratelier { legumes: self.legumes - 1, ..self }),
             _ => None,
         }
     }
 
     pub fn vide(self) -> bool {
-        self.foin_lu() <= 0.0 && self.grain == 0 && self.legumes == 0
+        self.foin_lu() <= 0.0 && self.grain == 0 && self.legumes == 0 && self.restes == 0
     }
 
     /// Le niveau de foin visible, de 0 à 4 (E5).
     pub fn niveau(self) -> u8 {
         let f = self.foin_lu();
-        if f <= 0.0 && self.grain == 0 && self.legumes == 0 {
+        if self.vide() {
             0
         } else {
             ((f / BALLES_MAX * 4.0).ceil() as u8).clamp(1, 4)
         }
     }
 
-    /// Ce que rend un râtelier cassé : les balles entières, le grain et les légumes.
+    /// Ce que rend un râtelier cassé : les balles entières, le grain et les légumes ; les restes sont
+    /// perdus.
     pub fn rendu(self) -> Vec<Rendu> {
         let mut v = Vec::new();
         let balles = self.foin_lu().floor() as u32;
@@ -551,7 +577,7 @@ pub fn mange_au_ratelier(fourrage: Fourrage, id: &str) -> bool {
     match fourrage {
         Fourrage::Foin => id == BALLE,
         Fourrage::Grain => est_du_grain(id),
-        Fourrage::Legumes => est_un_legume(id),
+        Fourrage::Legumes | Fourrage::Restes => est_un_legume(id),
         Fourrage::Aucun => false,
     }
 }
@@ -612,7 +638,15 @@ impl Reserve {
                 Tonneau::Salaison { source, n, debut, age } => (4, n, source, debut, age),
             },
             Reserve::Sechoir(s) => (5, s.n, s.source, s.seche as i64, s.age),
-            Reserve::Ratelier(r) => (6, r.grain, r.legumes, ((r.sorte_grain as i64) << 8) | r.sorte_legume as i64, r.foin),
+            // Les restes sont au-dessus des sortes : une version d'avant les ignore, et une table d'avant
+            // se lit sans restes.
+            Reserve::Ratelier(r) => (
+                6,
+                r.grain,
+                r.legumes,
+                ((r.restes as i64) << 16) | ((r.sorte_grain as i64) << 8) | r.sorte_legume as i64,
+                r.foin,
+            ),
             Reserve::Litiere => (7, 0, 0, 0, 0.0),
         }
     }
@@ -656,6 +690,7 @@ impl Reserve {
                 legumes: b.min(GRAINS_MAX),
                 sorte_grain: (((d >> 8) & 0xff) as u8).min(GRAINS.len() as u8 - 1),
                 sorte_legume: ((d & 0xff) as u8).min(LEGUMES.len() as u8 - 1),
+                restes: (((d >> 16) & 0xff) as u8).min(GRAINS_MAX),
             }),
             7 => Reserve::Litiere,
             _ => return None,
@@ -831,13 +866,18 @@ mod tests {
         // Une balle nourrit 4 bêtes 4 jours.
         let mut f = Ratelier { foin: 1.0, ..Ratelier::default() };
         for _ in 0..16 {
-            f = f.manger(Fourrage::Foin).unwrap();
+            f = f.manger(Fourrage::Foin, 1.0).unwrap();
         }
         assert!(f.vide());
-        assert_eq!(f.manger(Fourrage::Foin), None);
+        assert_eq!(f.manger(Fourrage::Foin, 1.0), None);
+        // Le cheval mange double, l'âne moitié ; une ration illisible vaut 1.
+        let une = Ratelier { foin: 1.0, ..Ratelier::default() };
+        assert_eq!(une.manger(Fourrage::Foin, 2.0).unwrap().foin, 0.875);
+        assert_eq!(une.manger(Fourrage::Foin, 0.5).unwrap().foin, 1.0 - 1.0 / 32.0);
+        assert_eq!(une.manger(Fourrage::Foin, f32::NAN).unwrap().foin, 1.0 - 1.0 / 16.0);
         // Les poules prennent le grain, les cochons attendent des légumes.
-        assert_eq!(r.manger(Fourrage::Grain).unwrap().grain, 9);
-        assert_eq!(r.manger(Fourrage::Legumes), None);
+        assert_eq!(r.manger(Fourrage::Grain, 1.0).unwrap().grain, 9);
+        assert_eq!(r.manger(Fourrage::Legumes, 1.0), None);
         assert_eq!(r.niveau(), 4);
         assert_eq!(Ratelier::default().niveau(), 0);
         assert_eq!(r.rendu().len(), 2);
@@ -848,8 +888,31 @@ mod tests {
     }
 
     #[test]
+    fn le_cochon_finit_les_restes_avant_les_legumes() {
+        let (r, pris) = Ratelier::default().ajouter_restes(70).unwrap();
+        assert_eq!((r.restes, pris), (GRAINS_MAX, GRAINS_MAX as u32));
+        assert_eq!(r.ajouter_restes(1), Err("ratelier_plein"));
+        assert!(!r.vide() && r.niveau() == 1);
+        let r = Ratelier { restes: 1, legumes: 1, ..Ratelier::default() };
+        // Un lapin ne touche pas aux restes.
+        assert_eq!(r.manger(Fourrage::Legumes, 1.0), Some(Ratelier { restes: 1, ..Ratelier::default() }));
+        let apres = r.manger(Fourrage::Restes, 1.0).unwrap();
+        assert_eq!((apres.restes, apres.legumes), (0, 1));
+        let apres = apres.manger(Fourrage::Restes, 1.0).unwrap();
+        assert!(apres.vide());
+        assert_eq!(apres.manger(Fourrage::Restes, 1.0), None);
+        // Cassé, le râtelier perd ses restes.
+        assert!(Ratelier { restes: 9, ..Ratelier::default() }.rendu().is_empty());
+        // Un râtelier d'avant le lot se lit sans restes.
+        assert_eq!(
+            Reserve::depuis_nombres((6, 3, 5, (2 << 8) | 1, 2.5)),
+            Some(Reserve::Ratelier(Ratelier { foin: 2.5, grain: 3, sorte_grain: 2, legumes: 5, sorte_legume: 1, restes: 0 }))
+        );
+    }
+
+    #[test]
     fn une_reserve_se_relit_telle_qu_ecrite_et_bornee() {
-        let r = Ratelier { foin: 2.5, grain: 3, sorte_grain: 2, legumes: 5, sorte_legume: 1 };
+        let r = Ratelier { foin: 2.5, grain: 3, sorte_grain: 2, legumes: 5, sorte_legume: 1, restes: 7 };
         for res in [
             Reserve::Tonneau(Tonneau::Vide),
             Reserve::Tonneau(Tonneau::Lait { seaux: 3, age: 0.5, depuis: 7_000 }),

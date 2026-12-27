@@ -75,6 +75,12 @@ pub(crate) fn ralentir_regeneration(entite: u32, uuid: u128, ralentie: bool) {
     }
 }
 
+/// Le manque de végétaux ralentit-il la guérison de ce joueur (lot « animaux ») ?
+pub(crate) fn guerison_ralentie(host: &mut dyn ServerHost, uuid: u128) -> bool {
+    etat::reglages().modules.nutrition
+        && lire(host, &JOUEUR, Holder::Player(uuid)).is_some_and(|e| nutrition::guerison_ralentie(true, &e.nutrition.jauges))
+}
+
 pub(crate) fn couper_regeneration(entite: u32, uuid: u128, coupee: bool) {
     let mut t = regeneration_coupee();
     // Un joueur mort ou passé dans une autre dimension change de numéro d'entité : l'ancien numéro
@@ -1285,11 +1291,12 @@ pub enum Avertissement {
     Glucides = 9,
     Proteines = 10,
     Graisses = 11,
+    Vegetaux = 12,
 }
 
 impl Avertissement {
     /// Du plus grave au moins grave : la barre d'action dit le premier présent.
-    const PRIORITE: [Avertissement; 11] = [
+    const PRIORITE: [Avertissement; 12] = [
         Avertissement::HypothermieSevere,
         Avertissement::CoupDeChaleur,
         Avertissement::Deshydratation,
@@ -1301,6 +1308,7 @@ impl Avertissement {
         Avertissement::Glucides,
         Avertissement::Proteines,
         Avertissement::Graisses,
+        Avertissement::Vegetaux,
     ];
 
     /// Le code gardé en mémoire pour ne dire un avertissement qu'au changement.
@@ -1331,6 +1339,7 @@ impl Avertissement {
             Avertissement::Proteines => ("avert_proteines", "avert_proteines_remede"),
             // Sans graisses, on a froid plus vite : le joueur doit le savoir avant de frissonner (G-E8).
             Avertissement::Graisses => ("avert_graisses", "avert_graisses_remede"),
+            Avertissement::Vegetaux => ("avert_vegetaux", "avert_vegetaux_remede"),
         })
     }
 
@@ -1392,7 +1401,7 @@ pub(crate) fn conseils_nutrition(e: &EtatJoueur, r: &Reglages) -> Vec<Avertissem
         return Vec::new();
     }
     let j = &e.nutrition.jauges;
-    [(0, Avertissement::Glucides), (1, Avertissement::Proteines), (3, Avertissement::Graisses)]
+    [(0, Avertissement::Glucides), (1, Avertissement::Proteines), (3, Avertissement::Graisses), (2, Avertissement::Vegetaux)]
         .into_iter()
         .filter(|(i, _)| nutrition::malus(j[*i]) > 0)
         .map(|(_, a)| a)
@@ -1533,7 +1542,10 @@ pub fn objet_consomme(host: &mut dyn ServerHost, entite: Option<i32>, stack: &It
         }
     }
     let part = if avarie { crate::domaine::conservation::PART_AVARIE } else { 1.0 };
-    if r.modules.nutrition && nutrition::manger_en_partie(&mut e.nutrition, &objet, part) {
+    // Une viande salée, séchée ou fumée nourrit comme la viande dont elle vient (lot « animaux »).
+    let viande = crate::jeu::reserves::viande_de(stack);
+    let aliment = nutrition::Aliment { id: &objet, viande: viande.as_deref(), roles: r.roles_des_betes };
+    if r.modules.nutrition && nutrition::manger_en_partie(&mut e.nutrition, aliment, part) {
         change = true;
     }
     if change {
@@ -1881,13 +1893,14 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     if (maintenant + id as i64).rem_euclid(PERIODE_BETE) != 0 {
         return;
     }
-    let Some(espece) = elevage::espece(kind) else {
+    if elevage::espece(kind).is_none() {
         return;
-    };
+    }
     let r = etat::reglages();
     if !r.modules.elevage {
         return;
     }
+    let Some(espece) = elevage::espece_selon(kind, r.roles_des_betes) else { return };
     // Un grand élevage ne doit pas manger le tick : au plus BETES_PAR_TICK bêtes, et rien si le
     // serveur est en retard. Une bête sautée repasse dix secondes plus tard (G-C10).
     if !host.server_has_time() || !place_pour_une_bete(maintenant) {
@@ -1898,6 +1911,8 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     let Some(p) = ent.block_position(host) else {
         return;
     };
+    // Une couverture mène le cheval jusqu'à -15 °C (lot « animaux »).
+    let espece = if crate::jeu::produits::couvert(host, ent, kind) { espece.avec_couverture() } else { espece };
     let Some((t_dehors, d)) = temperature_au_point(host, level, dimension, p, &r) else {
         return;
     };
@@ -1921,7 +1936,8 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     let faim = elevage::faim_d_hiver(&espece, d.saison, elevage_ici, overworld);
     let nourrie = !faim || b.nourrie_jusqua > calendrier || {
         let yeux = ent.eye_position(host).unwrap_or([p[0] as f64 + 0.5, p[1] as f64 + 1.0, p[2] as f64 + 0.5]);
-        let a_mange = crate::jeu::reserves::nourrir(host, level, p, yeux, espece.fourrage);
+        let ration = if r.roles_des_betes { elevage::ration(kind) } else { 1.0 };
+        let a_mange = crate::jeu::reserves::nourrir(host, level, p, yeux, espece.fourrage, ration);
         if a_mange {
             b.nourrie_jusqua = calendrier.saturating_add(crate::domaine::reserves::REPAS);
             let _ = ent.add_tag(host, ETIQUETTE_ELEVAGE);
@@ -1934,7 +1950,8 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
         || etable.is_some()
         || crate::jeu::reserves::dans_une_etable(level, p);
     // La litière réchauffe la bête couchée dessus sous un toit (§10 B, lot E).
-    let litiere = crate::jeu::reserves::sur_litiere(host, level, p)
+    let couchee = crate::jeu::reserves::sur_litiere(host, level, p);
+    let litiere = couchee
         && (etable.is_some() || !level.can_see_sky(host, [p[0], p[1] + 1, p[2]]).unwrap_or(true));
     let conditions = elevage::Conditions {
         t,
@@ -1948,16 +1965,21 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     let air = if r.modules.air { jeu_thermique::air_suivi(dimension, [p[0], p[1] + 1, p[2]]) } else { None };
     let stress_air = air.map_or(0.0, crate::domaine::air::stress_par_jour);
     b.causes = elevage::causes(&espece, &conditions) | if stress_air > 0.0 { elevage::CAUSE_AIR } else { 0 };
+    // Le fumier de la litière et la mue des poules (lot « animaux »), grâce comprise.
+    if r.roles_des_betes {
+        crate::jeu::fumier::produire(host, level, ent, kind, couchee, calendrier, &mut b);
+        crate::jeu::produits::muer(host, level, ent, kind, p, calendrier, &mut b);
+    }
     // Trois jours de grâce depuis que le stress s'est allumé dans ce monde (A2).
     if elevage_en_grace() {
-        crate::jeu::produits::retenir_detresse(id, kind, b.stress);
+        crate::jeu::produits::retenir_detresse(id, kind, &b);
         ecrire(host, &BETE, Holder::Entity(id), b);
         return;
     }
     b.stress = elevage::stress(&espece, b.stress, &conditions, jours);
     // Une étable close à l'air vicié stresse ses bêtes (§8.4, lot C).
     b.stress = (b.stress + stress_air * jours).clamp(0.0, 100.0);
-    crate::jeu::produits::retenir_detresse(id, kind, b.stress);
+    crate::jeu::produits::retenir_detresse(id, kind, &b);
     let effets = elevage::effets(b.stress);
     // Hors de la plage de survie, la bête meurt en quelques heures (Kolann, 15/12/2026).
     let par_jour = effets.degats_par_jour + elevage::degats_hors_survie(&espece, elevage::temperature_sentie(&espece, &conditions));
@@ -2034,9 +2056,10 @@ pub fn bete_cliquee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind:
     if player.is_spectator(host).unwrap_or(false) {
         return false;
     }
-    let Some(espece) = elevage::espece(kind) else { return false };
+    let Some(espece) = elevage::espece_selon(kind, r.roles_des_betes) else { return false };
     let Ok(id) = u32::try_from(id) else { return false };
     let Some(ent) = host.entity(id) else { return false };
+    let espece = if crate::jeu::produits::couvert(host, ent, kind) { espece.avec_couverture() } else { espece };
     let Some(mut b) = lire(host, &BETE, Holder::Entity(id)) else { return false };
     match stack {
         // L'inspection se fait à mains nues : l'autre main garde son clic (P5-E-m1).
@@ -2079,11 +2102,16 @@ pub fn bete_cliquee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind:
             let overworld = player.dimension(host).is_some_and(|d| d.to_string() == "minecraft:overworld");
             let elevage_ici = level.zip(p).is_some_and(|(l, p)| est_d_elevage(host, ent, l, p));
             // Seulement quand la faim d'hiver compte et qu'elle n'a pas déjà mangé : sinon le jeu
-            // décide (reproduction, apprivoisement).
-            if !elevage::nourriture_a_la_main(kind, &objet)
-                || !elevage::faim_d_hiver(&espece, d.saison, true, overworld)
-                || b.nourrie_jusqua > calendrier
-            {
+            // décide (reproduction, apprivoisement). La poule mange aussi à l'automne, pour sa mue ; le
+            // cochon prend les aliments avariés (lot « animaux »).
+            let a_faim = elevage::faim_d_hiver(&espece, d.saison, true, overworld)
+                || (r.roles_des_betes && elevage::mue(kind, crate::jeu::produits::saison_ici(host, ent)));
+            if !a_faim || b.nourrie_jusqua > calendrier {
+                return false;
+            }
+            let t = crate::jeu::fraicheur::temperature_du_joueur(host, player.uuid()).unwrap_or(20.0);
+            let restes = espece.fourrage == elevage::Fourrage::Restes && crate::jeu::fraicheur::avarie(host, s, t);
+            if !restes && !elevage::nourriture_a_la_main(kind, &objet) {
                 return false;
             }
             if !player.is_creative(host).unwrap_or(false) {
@@ -2388,7 +2416,25 @@ mod tests {
         assert!(donne("minecraft:cooked_beef", 1) && donne("minecraft:cooked_cod", 1));
         assert!(donne("minecraft:cooked_beef", 3) && donne("minecraft:cooked_salmon", 3));
         assert!(donne("minecraft:milk_bucket", 3));
+        // « fruits, légumes ou soupe »
+        assert!(donne("minecraft:apple", 2) && donne("minecraft:carrot", 2) && donne("minecraft:mushroom_stew", 2));
         assert_eq!(nutrition::apport("minecraft:egg"), None, "les œufs ne se mangent pas");
+    }
+
+    #[test]
+    fn une_guerison_ralentie_refuse_un_soin_sur_deux() {
+        // Reposée chaque seconde (végétaux, air lourd), l'alternance continue : elle ne repart pas.
+        let (entite, uuid) = (4_000_123, 0xA11A);
+        let soins: Vec<bool> = (0..6)
+            .map(|_| {
+                ralentir_regeneration(entite, uuid, true);
+                soin_refuse(entite, 1.0)
+            })
+            .collect();
+        assert_eq!(soins, [true, false, true, false, true, false]);
+        assert!(!soin_refuse(entite, 4.0), "une potion passe toujours");
+        ralentir_regeneration(entite, uuid, false);
+        assert!(!soin_refuse(entite, 1.0));
     }
 
     #[test]

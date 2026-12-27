@@ -148,6 +148,11 @@ pub struct Reglages {
     pub chance_contamination: f32,
     // Nutrition
     pub secondes_par_point_nutrition: f32,
+    // Élevage
+    /// Les rôles des bêtes (`[elevage] roles`, lot « animaux » du 27/12/2026) : chaque viande a son
+    /// apport, chaque bête sa ration et son confort ; tonte tous les quatre jours, mue, brossage,
+    /// fumier, chaleur des bêtes, doublures plus ou moins bonnes trempées. Coupé, l'équilibrage d'avant.
+    pub roles_des_betes: bool,
     // Ambiance (côté client)
     pub intensite_ambiance: f32,
     /// Les feuillus caducs roussissent puis brunissent (`[ambiance] feuillus`, côté client, revue
@@ -216,7 +221,9 @@ impl Default for Reglages {
             reserve_glace: 1.0,
             secondes_par_point_soif: 180.0,
             chance_contamination: 0.30,
-            secondes_par_point_nutrition: 300.0,
+            // Une viande par bête ne se sent que si les jauges baissent : 120 s au lieu de 300.
+            secondes_par_point_nutrition: 120.0,
+            roles_des_betes: true,
             intensite_ambiance: 0.7,
             feuillus: true,
             // Les sons du mod ne sont pas encore produits (décision : sons générés).
@@ -471,7 +478,7 @@ impl Reglages {
 
     fn appliquer(&mut self, section: &str, cle: &str, v: Valeur) -> Result<(), String> {
         use Valeur::*;
-        const SECTIONS: [&str; 12] = [
+        const SECTIONS: [&str; 13] = [
             "general",
             "modules",
             "saisons",
@@ -481,6 +488,7 @@ impl Reglages {
             "habitat",
             "hydratation",
             "nutrition",
+            "elevage",
             "ambiance",
             "vent",
             "musique",
@@ -663,6 +671,7 @@ impl Reglages {
             ("nutrition", "secondes_par_point", Nombre(n)) => {
                 self.secondes_par_point_nutrition = borne(n, 1.0, 86_400.0)?
             }
+            ("elevage", "roles", Booleen(b)) => self.roles_des_betes = b,
             ("ambiance", "intensite", Nombre(n)) => self.intensite_ambiance = borne(n, 0.0, 1.0)?,
             // Ancienne clé (durée du jour dessinée seulement), remplacée par `modules.jour_saisons` :
             // lue sans rien changer, pour qu'un fichier écrit avant ne se plaigne pas.
@@ -815,7 +824,14 @@ secondes_par_point = 180      # 1 point de soif (sur 20) toutes les N s au repos
 chance_contamination = 0.30   # risque (0..1) de maladie sur eau de lac / sickness risk (0..1) from lake water
 
 [nutrition]
-secondes_par_point = 300      # 1 point (sur 100) perdu toutes les N s / seconds per nutrition point lost
+secondes_par_point = 120      # 1 point (sur 100) perdu toutes les N s / seconds per nutrition point lost
+
+[elevage]
+# FR : un rôle par bête : viandes, rations, confort, tonte tous les 4 jours, mue, brossage, fumier, chaleur
+#      des bêtes, doublures trempées. false : l'équilibrage d'avant (butins : au prochain /reload).
+# EN: one role per animal: meats, rations, comfort, shearing every 4 days, moulting, brushing, manure,
+#     body heat, wet linings. false: the previous balance (loot: on the next /reload).
+roles = true
 
 [ambiance]
 intensite = 0.7               # force des couleurs de saison (0..1) / seasonal tint strength (0..1)
@@ -900,6 +916,17 @@ mod tests {
         assert_eq!(r.rayonnement_interieur, d.rayonnement_interieur);
         assert_eq!(r.k_base, d.k_base);
         assert_eq!(r.difficulte, Difficulte::Moderee);
+    }
+
+    #[test]
+    fn les_roles_des_betes_se_coupent_et_un_reglage_ecrit_garde_sa_valeur() {
+        let (r, refus) = Reglages::depuis_texte(TEXTE_PAR_DEFAUT);
+        assert!(refus.is_empty() && r.roles_des_betes, "{refus:?}");
+        assert_eq!(r.secondes_par_point_nutrition, Reglages::default().secondes_par_point_nutrition);
+        let (r, refus) = Reglages::depuis_texte("[elevage]\nroles = false\n[nutrition]\nsecondes_par_point = 300\n");
+        assert!(refus.is_empty(), "{refus:?}");
+        assert!(!r.roles_des_betes && r.modules.elevage);
+        assert_eq!(r.secondes_par_point_nutrition, 300.0);
     }
 
     #[test]

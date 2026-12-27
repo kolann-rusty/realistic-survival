@@ -1,15 +1,18 @@
 //! Ce que donnent les bêtes, selon la saison et leur stress (§10 B) : lait, œufs, laine. Les règles
-//! sont dans `domaine::elevage` ; ici, les accroches du jeu.
+//! sont dans `domaine::elevage` ; ici, les accroches du jeu. Le lot « animaux » (27/12/2026) y ajoute la
+//! tonte tous les quatre jours, la mue des poules, le brossage, la soupe d'un bol par jour, la
+//! couverture du cheval et la chaleur des bêtes (`[elevage] roles`).
 
 use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex};
 
-use mod_api::{EntityRef, Holder, ItemStack, LightLayer, LootDrops, PlayerRef, ServerHost, Text};
+use mod_api::{EntityRef, EquipmentSlot, Hand, Holder, Host, ItemStack, LevelRef, LightLayer, LivingRef, LootDrops, PlayerRef, ServerHost, Text};
 
-use crate::domaine::elevage;
+use crate::domaine::elevage::{self, Brossage};
 use crate::domaine::meteo::Hasard;
 use crate::domaine::saisons::Saison;
-use crate::jeu::etat::{self, BETE};
+use crate::jeu::contenu::user_de;
+use crate::jeu::etat::{self, BETE, EtatBete};
 use crate::jeu::lecture::OVERWORLD;
 use crate::jeu::serveur::{causes_en_mots, date_du_jour, ecrire, lire};
 use crate::jeu::{eau, reserves, thermique};
@@ -17,9 +20,25 @@ use crate::jeu::{eau, reserves, thermique};
 const MOUTON: &str = "minecraft:sheep";
 const POULE: &str = "minecraft:chicken";
 const SEAU: &str = "minecraft:bucket";
+const BOL: &str = "minecraft:bowl";
+pub const BROSSE: &str = "minecraft:brush";
+pub const COUVERTURE: &str = "realistic_survival:horse_blanket";
+pub const CRIN: &str = "realistic_survival:horsehair";
+const PLUME: &str = "minecraft:feather";
 
 /// Lumière de bloc qui compte pour l'éclairage d'une étable : une torche à cinq blocs.
 const ECLAIRAGE: i32 = 9;
+
+/// Les rôles des bêtes comptent-ils (`[modules] elevage` et `[elevage] roles`) ?
+fn roles_actifs() -> bool {
+    let r = etat::reglages();
+    r.modules.elevage && r.roles_des_betes
+}
+
+/// Des tics du calendrier en jours entamés, pour une attente.
+fn en_jours(tics: i64) -> Text {
+    Text::literal(((tics + 23_999) / 24_000).to_string())
+}
 
 fn donne_du_lait(kind: &str) -> bool {
     matches!(kind, "minecraft:cow" | "minecraft:mooshroom" | "minecraft:goat")
@@ -116,8 +135,17 @@ pub fn tonte_permise(host: &mut dyn ServerHost, joueur: u128, id: i32) -> bool {
     if ent.kind(host).is_none_or(|k| k.id(host) != MOUTON) {
         return true;
     }
-    let (stress, causes) = lire(host, &BETE, Holder::Entity(id)).map_or((0.0, 0), |b| (b.stress, b.causes));
+    let bete = lire(host, &BETE, Holder::Entity(id)).unwrap_or_default();
+    let (stress, causes) = (bete.stress, bete.causes);
     let refuse = elevage::effets(stress).produits <= 0.0;
+    // Une tonte tous les quatre jours : la laine courte se laisse pousser.
+    let reste = repos_de_tonte(&bete);
+    if !refuse && reste > 0 {
+        if let Some(p) = host.player(joueur) {
+            eau::dire(host, p, "laine_courte", vec![en_jours(reste)]);
+        }
+        return false;
+    }
     let avis = match saison_ici(host, ent) {
         Some(Saison::Automne) => Some("tonte_automne"),
         Some(Saison::Hiver) => Some("tonte_hiver"),
@@ -134,16 +162,35 @@ pub fn tonte_permise(host: &mut dyn ServerHost, joueur: u128, id: i32) -> bool {
     !refuse
 }
 
-/// Les moutons trop stressés pour la tonte, tenus à jour par `serveur::tick_bete` : la question du
-/// distributeur (`is_shearable`) se pose sans accès à l'état des bêtes.
+/// Tics avant la prochaine tonte ; 0 si le mouton peut être tondu, ou si les rôles sont coupés.
+fn repos_de_tonte(b: &EtatBete) -> i64 {
+    if !roles_actifs() {
+        return 0;
+    }
+    etat::calendrier().map_or(0, |c| elevage::attente(b.soin, elevage::REPOS_TONTE, c))
+}
+
+/// Un mouton vient d'être tondu : son repos commence, le distributeur l'apprend tout de suite.
+fn tonte_faite(host: &mut dyn ServerHost, id: u32) {
+    let (true, Some(calendrier)) = (roles_actifs(), etat::calendrier()) else { return };
+    if let Some(mut b) = lire(host, &BETE, Holder::Entity(id)) {
+        b.soin = Some(calendrier);
+        retenir_detresse(id, MOUTON, &b);
+        ecrire(host, &BETE, Holder::Entity(id), b);
+    }
+}
+
+/// Les moutons trop stressés ou tondus depuis peu, tenus à jour par `serveur::tick_bete` : la question
+/// du distributeur (`is_shearable`) se pose sans accès à l'état des bêtes.
 static SANS_LAINE: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 
-pub fn retenir_detresse(id: u32, kind: &str, stress: f32) {
+pub fn retenir_detresse(id: u32, kind: &str, b: &EtatBete) {
     if kind != MOUTON {
         return;
     }
+    let sans_laine = elevage::effets(b.stress).produits <= 0.0 || repos_de_tonte(b) > 0;
     let mut s = etat::verrou(&SANS_LAINE);
-    if elevage::effets(stress).produits <= 0.0 {
+    if sans_laine {
         s.insert(id);
     } else {
         s.remove(&id);
@@ -161,8 +208,8 @@ pub fn oublier_la_bete(id: u32, kind: &str) {
     }
 }
 
-/// Un distributeur ne tond pas un mouton trop stressé ; la main passe par `tonte_permise`, qui dit
-/// la raison.
+/// Un distributeur ne tond ni un mouton trop stressé, ni un mouton tondu depuis moins de quatre jours ;
+/// la main passe par `tonte_permise`, qui dit la raison.
 pub struct Mouton;
 
 #[mod_api::horizon_part]
@@ -189,15 +236,16 @@ pub fn laine_tondue(host: &mut dyn ServerHost, contexte: &LootDrops<'_>, chute: 
     if !contexte.used || !etat::reglages().modules.elevage {
         return;
     }
+    let total: u32 = chute.iter().filter(|s| s.item().id(host).ends_with("_wool")).map(|s| s.count()).sum();
+    if total == 0 {
+        return;
+    }
+    tonte_faite(host, id);
     let part = part_du_stress(host, id);
     if part >= 1.0 {
         return;
     }
     let laine = |s: &ItemStack| s.item().id(host).ends_with("_wool");
-    let total: u32 = chute.iter().filter(|s| laine(s)).map(|s| s.count()).sum();
-    if total == 0 {
-        return;
-    }
     let mut reste = elevage::laine_gardee(total, part, tirage(id));
     let garde = chute
         .drain(..)
@@ -222,6 +270,7 @@ pub fn laine_du_distributeur(host: &mut dyn ServerHost, id: u32, kind: &str) {
     if kind != MOUTON || !etat::reglages().modules.elevage {
         return;
     }
+    tonte_faite(host, id);
     let part = part_du_stress(host, id);
     let Some(ent) = host.entity(id).filter(|_| part < 1.0) else { return };
     let (Some(level), Some(p)) = (ent.level(host), ent.position(host)) else { return };
@@ -318,6 +367,191 @@ fn etable_eclairee(host: &dyn ServerHost, ent: EntityRef) -> bool {
         && (thermique::piece_suivie(OVERWORLD, p).is_some() || reserves::dans_une_etable(level, p))
 }
 
+// ---------------------------------------------------------------- mue, brosse, soupe
+
+/// En automne, une poule adulte nourrie (à la main ou au râtelier) perd une plume tous les deux jours.
+/// `yeux` : d'où elle voit le râtelier. L'état `b` est écrit par l'appelant.
+pub fn muer(host: &mut dyn ServerHost, level: LevelRef, bete: EntityRef, kind: &str, pos: [i32; 3], maintenant: i64, b: &mut EtatBete) {
+    if kind != POULE || !elevage::mue(kind, saison_ici(host, bete)) || elevage::attente(b.soin, elevage::REPOS_MUE, maintenant) > 0 {
+        return;
+    }
+    if LivingRef::new(bete).baby(host).unwrap_or(true) || elevage::effets(b.stress).produits <= 0.0 {
+        return;
+    }
+    if b.nourrie_jusqua <= maintenant {
+        let Some(e) = elevage::espece(kind) else { return };
+        let yeux = bete.eye_position(host).unwrap_or([pos[0] as f64 + 0.5, pos[1] as f64 + 0.5, pos[2] as f64 + 0.5]);
+        if !reserves::nourrir(host, level, pos, yeux, e.fourrage, 1.0) {
+            return;
+        }
+        b.nourrie_jusqua = maintenant.saturating_add(crate::domaine::reserves::REPAS);
+    }
+    if crate::jeu::fumier::laisser(host, level, bete, PLUME) {
+        b.soin = Some(maintenant);
+        let _ = bete.play_sound(host, "minecraft:entity.chicken.step", 0.4, 1.3);
+    }
+}
+
+/// La laine d'un lama, selon sa robe (`Variant` du jeu) : crème, blanc, brun, gris.
+fn laine_du_lama(robe: i32) -> &'static str {
+    match robe {
+        2 => "minecraft:brown_wool",
+        3 => "minecraft:gray_wool",
+        _ => "minecraft:white_wool",
+    }
+}
+
+/// Usure de la brosse du jeu, et ce qu'en prend une bête : seize brossages par brosse.
+const USURE_BROSSE: u32 = 64;
+const COUPS_DE_BROSSE: u32 = 4;
+
+/// La brosse du jeu tendue à une bête : la chèvre donne une fourrure au printemps, le lama une laine, le
+/// cheval deux crins, une fois par semaine chacun. Vrai si le clic s'arrête là.
+pub fn brosser(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind: &str, main: Hand, stack: Option<&ItemStack>) -> bool {
+    let Some(brosse) = stack.filter(|s| s.item().id(host) == BROSSE) else { return false };
+    if !roles_actifs() || player.is_spectator(host).unwrap_or(false) {
+        return false;
+    }
+    let Ok(id) = u32::try_from(id) else { return false };
+    let Some(ent) = host.entity(id) else { return false };
+    let Some(don) = elevage::brossage(kind, saison_ici(host, ent)) else { return false };
+    let vivant = LivingRef::new(ent);
+    if vivant.baby(host).unwrap_or(true) {
+        return false;
+    }
+    let (Some(mut b), Some(calendrier)) = (lire(host, &BETE, Holder::Entity(id)), etat::calendrier()) else { return false };
+    let reste = elevage::attente(b.soin, elevage::REPOS_BROSSAGE, calendrier);
+    let (objet, n) = match don {
+        Brossage::PasLaSaison => {
+            eau::dire(host, player, "brosse_saison", vec![]);
+            return true;
+        }
+        // Un cheval ou un lama sauvage ne se laisse pas faire ; la chèvre ne s'apprivoise pas.
+        _ if vivant.is_tamed(host) == Some(false) => {
+            eau::dire(host, player, "brosse_sauvage", vec![]);
+            return true;
+        }
+        _ if reste > 0 => {
+            eau::dire(host, player, "brosse_attente", vec![en_jours(reste)]);
+            return true;
+        }
+        _ if elevage::effets(b.stress).produits <= 0.0 => {
+            eau::dire(host, player, "brosse_stress", vec![raison(b.causes)]);
+            return true;
+        }
+        Brossage::Fourrure => ("realistic_survival:fur", 1),
+        Brossage::Laine => {
+            let robe = ent.nbt(host).and_then(|n| match n.get(&"Variant".into()) {
+                Some(mod_api::Tag::Int(v)) => Some(*v),
+                _ => None,
+            });
+            (laine_du_lama(robe.unwrap_or(0)), 1)
+        }
+        Brossage::Crin => (CRIN, 2),
+    };
+    let Some(pile) = reserves::objet(host, objet, n) else { return false };
+    let _ = player.give_stack(host, pile);
+    b.soin = Some(calendrier);
+    ecrire(host, &BETE, Holder::Entity(id), b);
+    if !player.is_creative(host).unwrap_or(false) {
+        let _ = LivingRef::new(player.entity()).set_hand_item(host, main, user_de(brosse.clone(), COUPS_DE_BROSSE, USURE_BROSSE));
+    }
+    let _ = ent.play_sound(host, "minecraft:item.brush.brushing.generic", 0.8, 1.0);
+    eau::dire(host, player, "brosse_faite", vec![]);
+    true
+}
+
+/// Un bol tendu à une champimeuh : un bol de soupe par jour. Vrai si le clic s'arrête là ; sinon le jeu
+/// donne la soupe, et le repos commence.
+pub fn soupe_refusee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind: &str, stack: Option<&ItemStack>) -> bool {
+    if kind != "minecraft:mooshroom" || !roles_actifs() || stack.is_none_or(|s| s.item().id(host) != BOL) {
+        return false;
+    }
+    if player.is_spectator(host).unwrap_or(false) || player.is_creative(host).unwrap_or(false) {
+        return false;
+    }
+    let Ok(id) = u32::try_from(id) else { return false };
+    let Some(ent) = host.entity(id) else { return false };
+    if LivingRef::new(ent).baby(host).unwrap_or(false) {
+        return false;
+    }
+    let (Some(mut b), Some(calendrier)) = (lire(host, &BETE, Holder::Entity(id)), etat::calendrier()) else { return false };
+    let reste = elevage::attente(b.soin, elevage::REPOS_SOUPE, calendrier);
+    if reste > 0 {
+        eau::dire(host, player, "soupe_attente", vec![Text::literal(((reste + 999) / 1000).to_string())]);
+        return true;
+    }
+    b.soin = Some(calendrier);
+    ecrire(host, &BETE, Holder::Entity(id), b);
+    false
+}
+
+// ---------------------------------------------------------------- couverture
+
+/// Ce cheval porte-t-il une couverture ?
+pub fn couvert(host: &dyn Host, ent: EntityRef, kind: &str) -> bool {
+    elevage::porte_une_couverture(kind)
+        && LivingRef::new(ent).equipment(host, EquipmentSlot::Body).is_some_and(|s| s.item().id(host) == COUVERTURE)
+}
+
+/// Une couverture tendue à un cheval apprivoisé : elle prend la place de l'armure, et s'enlève comme elle
+/// (inventaire du cheval). Vrai si le clic s'arrête là.
+pub fn couvrir(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind: &str, main: Hand, stack: Option<&ItemStack>) -> bool {
+    let Some(couverture) = stack.filter(|s| s.item().id(host) == COUVERTURE) else { return false };
+    if !elevage::porte_une_couverture(kind) || player.is_spectator(host).unwrap_or(false) {
+        return false;
+    }
+    let Some(ent) = u32::try_from(id).ok().and_then(|i| host.entity(i)) else { return false };
+    let cheval = LivingRef::new(ent);
+    if cheval.is_tamed(host) != Some(true)
+        || cheval.baby(host).unwrap_or(true)
+        || cheval.equipment(host, EquipmentSlot::Body).is_some()
+    {
+        return false;
+    }
+    let mut une = couverture.clone();
+    if une.set_count(1).is_err() || cheval.set_equipment(host, EquipmentSlot::Body, Some(une)) != Ok(true) {
+        return false;
+    }
+    if !player.is_creative(host).unwrap_or(false) {
+        let _ = LivingRef::new(player.entity()).set_hand_item(host, main, couverture.clone().shrink(1));
+    }
+    eau::dire(host, player, "couverture_mise", vec![Text::literal(format!("{:.0}", elevage::CHALEUR_COUVERTURE))]);
+    true
+}
+
+// ---------------------------------------------------------------- chaleur
+
+/// Bêtes comptées au plus dans la zone d'un joueur, comme les occupants de l'air.
+const BETES_CHAUDES_MAX: usize = 64;
+
+/// Toutes les 10 s : les bêtes de la zone de chaleur du joueur, avec leur puissance. Celles qui sont dans
+/// une pièce close la réchauffent (`Zone::noter_betes`) ; leur souffle se compte déjà avec l'air
+/// (`air::regarder_la_zone`). Rôles coupés, plus aucune ne chauffe.
+pub fn chaleur_des_betes(host: &mut dyn ServerHost, player: PlayerRef) {
+    let uuid = player.uuid();
+    let Some(dimension) = player.dimension(host).map(|d| d.to_string()) else { return };
+    let Some((min, max)) = thermique::boite(uuid, &dimension) else { return };
+    let mut betes = Vec::new();
+    if roles_actifs()
+        && let Some(level) = player.level(host)
+    {
+        for e in level.entities_in(host, min, max).unwrap_or_default() {
+            let watts = e.kind(host).map_or(0.0, |k| elevage::chaleur(&k.id(host)));
+            if watts <= 0.0 || LivingRef::new(e).baby(host).unwrap_or(true) {
+                continue;
+            }
+            let Some(p) = e.position(host) else { continue };
+            // Presque un bloc au-dessus des pieds : l'air, même quand la bête est sur une litière.
+            betes.push(([p[0].floor() as i32, (p[1] + 0.9).floor() as i32, p[2].floor() as i32], watts));
+            if betes.len() >= BETES_CHAUDES_MAX {
+                break;
+            }
+        }
+    }
+    thermique::noter_betes(uuid, &dimension, &betes);
+}
+
 /// Un tirage de 0 à 1 propre à cette bête et à ce tic.
 fn tirage(id: u32) -> f32 {
     Hasard::new(etat::game_time() as u64 ^ ((id as u64) << 20)).fraction()
@@ -326,6 +560,14 @@ fn tirage(id: u32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn la_laine_du_lama_suit_sa_robe_et_la_brosse_sert_seize_fois() {
+        assert_eq!([0, 1, 2, 3, 9].map(laine_du_lama), [
+            "minecraft:white_wool", "minecraft:white_wool", "minecraft:brown_wool", "minecraft:gray_wool", "minecraft:white_wool",
+        ]);
+        assert_eq!(USURE_BROSSE / COUPS_DE_BROSSE, 16);
+    }
 
     #[test]
     fn une_poule_ne_pond_pas_deux_fois_de_suite() {

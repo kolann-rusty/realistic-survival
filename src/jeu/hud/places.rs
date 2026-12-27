@@ -238,7 +238,8 @@ pub fn stade_germe(stade: Stade) -> Option<u8> {
 pub enum Marque {
     /// Au-dessus de 30 %.
     Pleine,
-    /// Sous 30 %, sans effet à craindre (végétaux : seulement le cœur doré).
+    /// Sous 30 %, sans effet à craindre : seulement le cœur doré. Plus aucun groupe n'en est là depuis
+    /// que les végétaux ralentissent la guérison (lot « animaux »).
     Creuse,
     /// Sous 30 %, un effet vient sous 20 % : tige creuse et « ! ».
     Alerte,
@@ -599,9 +600,11 @@ mod tests {
         assert_eq!(tige(29.9, 9.0, 0), (3.0, Marque::Alerte));
         assert_eq!(tige(-5.0, 9.0, 1), (0.0, Marque::Alerte));
         assert_eq!(tige(26.0, 9.0, 3).1, Marque::Alerte);
-        // Les végétaux n'ont pas d'effet sous 20 % : tige creuse, sans « ! ».
-        assert_eq!(tige(26.0, 9.0, 2).1, Marque::Creuse);
-        assert_eq!(tige(5.0, 9.0, 2).1, Marque::Creuse);
+        // Les végétaux ont un effet depuis le lot « animaux » : la guérison ralentit sous 20 %.
+        assert_eq!(tige(26.0, 9.0, 2).1, Marque::Alerte);
+        assert_eq!(tige(5.0, 9.0, 2).1, Marque::Alerte);
+        // Un groupe inconnu n'en a pas : tige creuse, sans « ! ».
+        assert_eq!(tige(26.0, 9.0, 9).1, Marque::Creuse);
     }
 
     #[test]

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": "realistic_survival:goat_meat",
+  "result": {
+    "id": "realistic_survival:cooked_goat_meat"
+  }
+}

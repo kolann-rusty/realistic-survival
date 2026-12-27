@@ -112,6 +112,8 @@ impl Hooks for RealisticSurvival {
             registrar.item_part(objet, air::NonReparable);
         }
         produits::declarer(registrar);
+        // Lot « animaux » : le fumier date sa pose et refroidit.
+        jeu::fumier::retenir(registrar);
         // Lot D : la terre paillée porte les cultures, le voile se pose sur elles, l'ombrière tient
         // sur ses piquets, la culture morte sur sa terre.
         cultures::retenir(registrar);
@@ -158,6 +160,7 @@ impl Hooks for RealisticSurvival {
             bouilloire::appliquer(h, event.level);
             foyer::appliquer(h, event.level);
             reserves::appliquer(h, event.level);
+            jeu::fumier::appliquer(h, event.level);
             jeu::thermique::garder_les_airs(h, event.level);
         }
     }
@@ -188,6 +191,8 @@ impl Hooks for RealisticSurvival {
             // Toutes les 10 s : les foyers allumés de sa zone sont suivis (lot C, revue F2).
             if (game_time / 20 + (joueur.uuid() % 10) as i64) % 10 == 0 {
                 foyer::retrouver(h, joueur);
+                // Les bêtes réchauffent la pièce où elles sont (lot « animaux »).
+                produits::chaleur_des_betes(h, joueur);
             }
         }
         // Une fois par minute, décalé d'un joueur à l'autre : la fraîcheur de ses vivres (lot E).
@@ -447,6 +452,7 @@ impl Hooks for RealisticSurvival {
         foyer::oublier_le_monde();
         air::oublier_le_monde();
         produits::oublier_le_monde();
+        jeu::fumier::oublier_le_monde();
         reserves::oublier_le_monde();
         fraicheur::oublier_le_monde();
         jeu::vent::oublier_le_monde();
@@ -478,7 +484,7 @@ impl Hooks for RealisticSurvival {
         // Un pool n'est ajouté que si ses objets sont au registre (revue S1 du lot D).
         let objets = _context.registry("minecraft:item");
         let existe = |n: &str| objets.as_ref().is_none_or(|o| o.iter().any(|i| i == n));
-        contenu::completer_butin(event.id, event.table, &existe);
+        contenu::completer_butin(event.id, event.table, etat::reglages().roles_des_betes, &existe);
     }
 
     fn data_pack_files(&self, _host: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
@@ -628,6 +634,10 @@ impl Hooks for RealisticSurvival {
         let HostSide::Server(h) = host else { return None };
         let joueur = h.players().acting_player()?;
         let arrete = produits::traite_refusee(h, joueur, event.entity, event.kind, event.stack)
+            // Lot « animaux » : la soupe d'un bol par jour, la brosse, la couverture du cheval.
+            || produits::soupe_refusee(h, joueur, event.entity, event.kind, event.stack)
+            || produits::brosser(h, joueur, event.entity, event.kind, event.hand, event.stack)
+            || produits::couvrir(h, joueur, event.entity, event.kind, event.hand, event.stack)
             || serveur::bete_cliquee(h, joueur, event.entity, event.kind, event.hand, event.stack);
         arrete.then_some(mod_api::InteractionResult::Success)
     }
@@ -925,7 +935,10 @@ impl Hooks for RealisticSurvival {
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
         let id = event.stack.item().id(host);
-        hud::carnet::infobulle(&etat::reglages(), &etat::vue_client(), &id, event.lines);
+        // Une viande salée, séchée ou fumée nourrit comme la viande dont elle vient (lot « animaux »).
+        let viande = reserves::viande_de(event.stack);
+        hud::carnet::infobulle(&etat::reglages(), &etat::vue_client(), &id, viande.as_deref(), event.lines);
+        hud::carnet::infobulle_objet(reserves::infobulle_viande(event.stack), event.lines);
         let ligne = contenu::infobulle_traduite(&id)
             .map(|cle| mod_api::Text::translate(format!("infobulle.realistic_survival.{cle}"), vec![]));
         hud::carnet::infobulle_objet(ligne, event.lines);

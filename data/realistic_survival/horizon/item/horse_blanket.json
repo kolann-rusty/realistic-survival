@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:leather",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:equippable": {
+      "slot": "body",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "asset_id": "realistic_survival:horse_blanket",
+      "allowed_entities": [
+        "minecraft:horse"
+      ],
+      "damage_on_hurt": false
+    }
+  }
+}

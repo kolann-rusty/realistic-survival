@@ -12,6 +12,7 @@ pub mod ecran_titre;
 pub mod file;
 pub mod foyer;
 pub mod fours;
+pub mod fumier;
 pub mod etat;
 pub mod format;
 pub mod fraicheur;

@@ -10,6 +10,9 @@
       "minecraft:food": {
         "nutrition": 5,
         "saturation": 6.0
+      },
+      "minecraft:custom_data": {
+        "realistic_survival:viande": "minecraft:rabbit"
       }
     }
   }
