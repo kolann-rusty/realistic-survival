@@ -167,7 +167,7 @@ fn charger(h: &mut dyn ServerHost) -> bool {
         return true;
     }
     let ici = h.level(OVERWORLD).is_some_and(|l| l.in_place(h));
-    let Some(m) = ici.then(|| serveur::lire(h, &ETE_MONDE, Holder::Level)).flatten() else { return false };
+    let Some(m) = ici.then(|| serveur::lire_garde(h, &ETE_MONDE, Holder::Level)).flatten() else { return false };
     *verrou(&FEUX) = m.feux_de_pierre.clone();
     FEUX_ACTIFS.store(!m.feux_de_pierre.is_empty(), Relaxed);
     *verrou(&MONDE) = Some(m);
@@ -190,7 +190,7 @@ fn joueur_lu(h: &mut dyn ServerHost, uuid: u128) -> EteJoueur {
     if let Some(e) = verrou(&JOUEURS).get(&uuid) {
         return e.clone();
     }
-    let e = serveur::lire(h, &ETE_JOUEUR, Holder::Player(uuid)).unwrap_or_default();
+    let e = serveur::lire_garde(h, &ETE_JOUEUR, Holder::Player(uuid)).unwrap_or_default();
     verrou(&JOUEURS).insert(uuid, e.clone());
     e
 }
@@ -201,7 +201,7 @@ fn modifier_joueur<T>(h: &mut dyn ServerHost, uuid: u128, f: impl FnOnce(&mut Et
     let r = f(&mut e);
     if e != avant {
         verrou(&JOUEURS).insert(uuid, e.clone());
-        serveur::ecrire(h, &ETE_JOUEUR, Holder::Player(uuid), e);
+        serveur::ecrire_garde(h, &ETE_JOUEUR, Holder::Player(uuid), e);
     }
     r
 }
@@ -330,7 +330,7 @@ pub fn seconde_du_monde(h: &mut dyn ServerHost, ici: LevelRef) {
     if A_ECRIRE.swap(false, Relaxed)
         && let Some(e) = verrou(&MONDE).clone()
     {
-        serveur::ecrire(h, &ETE_MONDE, Holder::Level, e);
+        serveur::ecrire_garde(h, &ETE_MONDE, Holder::Level, e);
     }
 }
 
@@ -1150,7 +1150,7 @@ fn betes_d_elevage(h: &mut dyn ServerHost, ici: LevelRef) -> Vec<Bete> {
             if !serveur::est_d_elevage(h, ent, ici, b) {
                 continue;
             }
-            let mal = serveur::lire(h, &ETE_BETE, Holder::Entity(ent.id())).unwrap_or_default();
+            let mal = serveur::lire_garde(h, &ETE_BETE, Holder::Entity(ent.id())).unwrap_or_default();
             l.push(Bete { ent, kind, p, mal });
         }
     }
@@ -1252,7 +1252,7 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
             }
         }
         if b.mal != avant {
-            serveur::ecrire(h, &ETE_BETE, Holder::Entity(b.ent.id()), b.mal);
+            serveur::ecrire_garde(h, &ETE_BETE, Holder::Entity(b.ent.id()), b.mal);
         }
     }
 }
@@ -1273,7 +1273,7 @@ pub fn soigner(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, m
         return false;
     }
     let (Ok(id), Some(maintenant)) = (u32::try_from(id), etat::calendrier()) else { return false };
-    let Some(mut mal) = serveur::lire(h, &ETE_BETE, Holder::Entity(id)).filter(MalDeBete::malade) else { return false };
+    let Some(mut mal) = serveur::lire_garde(h, &ETE_BETE, Holder::Entity(id)).filter(MalDeBete::malade) else { return false };
     let soins = |m: &MalDeBete| vec![nombre(m.jour(maintenant)), nombre(m.soins), nombre(regles::SOINS_POUR_GUERIR)];
     let Some(pile) = pile else {
         let accroupi = joueur.entity().is_shift_key_down(h).unwrap_or(false);
@@ -1290,7 +1290,7 @@ pub fn soigner(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, m
         return true;
     }
     user_un(h, joueur, main, pile, 1);
-    serveur::ecrire(h, &ETE_BETE, Holder::Entity(id), mal);
+    serveur::ecrire_garde(h, &ETE_BETE, Holder::Entity(id), mal);
     if let Some(e) = h.entity(id) {
         let _ = e.play_sound(h, "minecraft:entity.generic.eat", 0.8, 1.0);
     }
@@ -1885,8 +1885,9 @@ mod tests {
             derniere_malade: Some(77),
             pluie: Some(41),
         };
+        let m = etat::Garde::de(m);
         assert_eq!((codec.decode)(&(codec.encode)(&m).unwrap()).unwrap(), m);
-        assert_eq!((codec.decode)(&Default::default()).unwrap(), EteMonde::default(), "un monde d'avant");
+        assert_eq!((codec.decode)(&Default::default()).unwrap(), Default::default(), "un monde d'avant");
         let codec = ETE_JOUEUR.codec.as_ref().unwrap();
         let j = EteJoueur {
             soleil: regles::Soleil { expose: 12.0, malade: true, ombre: 30.0, bu: true },
@@ -1896,11 +1897,13 @@ mod tests {
             chambre: Some(([1, 64, 2], 39)),
             pierres: (40, 2),
         };
+        let j = etat::Garde::de(j);
         assert_eq!((codec.decode)(&(codec.encode)(&j).unwrap()).unwrap(), j);
-        assert_eq!((codec.decode)(&Default::default()).unwrap(), EteJoueur::default());
+        assert_eq!((codec.decode)(&Default::default()).unwrap(), Default::default());
         let codec = ETE_BETE.codec.as_ref().unwrap();
         let b = MalDeBete { depuis: Some(3), soins: 1, soignee_jusqua: 24_003 };
+        let b = etat::Garde::de(b);
         assert_eq!((codec.decode)(&(codec.encode)(&b).unwrap()).unwrap(), b);
-        assert_eq!((codec.decode)(&Default::default()).unwrap(), MalDeBete::default());
+        assert_eq!((codec.decode)(&Default::default()).unwrap(), Default::default());
     }
 }

@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use mod_api::{
-    ActiveEffect, Holder, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost,
+    ActiveEffect, AttachmentType, Holder, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost,
     Text,
 };
 
@@ -22,7 +22,7 @@ use crate::domaine::thermique::conditions_du_lieu;
 use crate::domaine::vetements::bilan;
 use crate::jeu::eau;
 use crate::jeu::gourde;
-use crate::jeu::etat::{self, BETE, CALENDRIER, ContexteMonde, EtatJoueur, JOUEUR, PARTAGE, Piece};
+use crate::jeu::etat::{self, BETE, CALENDRIER, ContexteMonde, EtatJoueur, Garde, JOUEUR, PARTAGE, Piece};
 use crate::jeu::lecture;
 use crate::jeu::thermique as jeu_thermique;
 
@@ -330,6 +330,29 @@ pub fn ecrire_si_change<T: 'static>(
         return;
     }
     ecrire(host, t, holder, v);
+}
+
+/// Lit un état gardé ; rien s'il est illisible ou vient d'une version plus récente du mod : l'appelant saute son calcul.
+pub fn lire_garde<T: Clone + Send + Sync + 'static>(
+    host: &mut dyn ServerHost,
+    t: &'static AttachmentType<Garde<T>>,
+    holder: Holder,
+) -> Option<T> {
+    lire(host, t, holder)?.connu()
+}
+
+/// Écrit un état gardé, sauf par-dessus celui d'une version plus récente du mod.
+pub fn ecrire_garde<T: Clone + Send + Sync + 'static>(
+    host: &mut dyn ServerHost,
+    t: &'static AttachmentType<Garde<T>>,
+    holder: Holder,
+    v: T,
+) {
+    if matches!(t.get_existing(host.attachments(), holder), Ok(Some(g)) if g.inconnu.is_some()) {
+        journal_une_fois_par(t.name, "version", &format!("{} vient d'une version plus récente du mod : gardé tel quel", t.name));
+        return;
+    }
+    ecrire(host, t, holder, Garde::de(v));
 }
 
 /// Deux valeurs ont-elles la même forme encodée ? Une erreur d'encodage compte comme un changement.

@@ -90,7 +90,8 @@ flowchart LR
   pour la détection d'abri. Raison : tester les règles par `cargo test` sans lancer le jeu, et survivre
   aux changements de l'API d'Horizon, qui bouge chaque semaine ([ADR 0001](docs/decisions/0001-noyau-pur-et-adaptateurs.md)).
 - **Le serveur décide, le client affiche.** L'état vit dans des pièces jointes synchronisées ;
-  celles d'un joueur ne partent qu'à son propre client (`OwnerAttachmentType`), et attendent en mémoire qu'il ait
+  un état du lot « cartes » écrit par une version plus récente du mod est gardé tel quel et ne sert pas
+  (`etat::Garde`) ; celles d'un joueur ne partent qu'à son propre client (`OwnerAttachmentType`), et attendent en mémoire qu'il ait
   chargé le monde, une minute au plus, pendant que le corps vit déjà (`etat::retenir_les_envois`) ; le client ne calcule que l'ambiance, à partir de ce qu'il reçoit
   ([ADR 0002](docs/decisions/0002-etat-en-pieces-jointes-synchronisees.md)).
 - **Calculer peu souvent.** Environnement du joueur chaque seconde, abri toutes les 5 s, bêtes toutes

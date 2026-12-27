@@ -114,7 +114,7 @@ fn charger(h: &mut dyn ServerHost, uuid: u128) -> Option<Suivi> {
     if let Some(s) = suivi(uuid) {
         return Some(s);
     }
-    let corps = serveur::lire(h, &HIVER_JOUEUR, Holder::Player(uuid))?;
+    let corps = serveur::lire_garde(h, &HIVER_JOUEUR, Holder::Player(uuid))?;
     let s = Suivi { corps, reveil: nuit::dernier_reveil(uuid).map_or(0, |r| r.tic), ..Suivi::default() };
     etat::verrou(&JOUEURS).insert(uuid, s);
     Some(s)
@@ -127,7 +127,7 @@ fn modifier_corps<T>(h: &mut dyn ServerHost, uuid: u128, f: impl FnOnce(&mut Cor
     let r = f(&mut apres);
     if apres != avant {
         modifier_suivi(uuid, |s| s.corps = apres);
-        serveur::ecrire(h, &HIVER_JOUEUR, Holder::Player(uuid), apres);
+        serveur::ecrire_garde(h, &HIVER_JOUEUR, Holder::Player(uuid), apres);
     }
     Some(r)
 }
@@ -924,12 +924,12 @@ fn saison_de_la_toux() -> Option<i64> {
 }
 
 fn tousse(h: &mut dyn ServerHost, id: u32) -> bool {
-    let Ok(Some(b)) = HIVER_BETE.get_existing(h.attachments(), Holder::Entity(id)) else { return false };
+    let b = etat_de_la_bete(h, id);
     b.toux.is_some() && b.toux == saison_de_la_toux()
 }
 
 fn etat_de_la_bete(h: &mut dyn ServerHost, id: u32) -> BeteHiver {
-    HIVER_BETE.get_existing(h.attachments(), Holder::Entity(id)).ok().flatten().unwrap_or_default()
+    HIVER_BETE.get_existing(h.attachments(), Holder::Entity(id)).ok().flatten().unwrap_or_default().val
 }
 
 /// Bêtes regardées au plus dans la zone d'un joueur.
@@ -978,7 +978,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
                 continue;
             }
             b.contagion = t + repos;
-            serveur::ecrire(h, &HIVER_BETE, Holder::Entity(m.id()), b);
+            serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(m.id()), b);
             if let Some(e) = saines.next() {
                 tomber_malade(h, e, saison, t + repos);
                 let nom = nom_de_la_bete(&sorte(h, e));
@@ -990,7 +990,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
 
 fn tomber_malade(h: &mut dyn ServerHost, e: EntityRef, saison: i64, contagion: i64) {
     let b = BeteHiver { toux: Some(saison), contagion, ..etat_de_la_bete(h, e.id()) };
-    serveur::ecrire(h, &HIVER_BETE, Holder::Entity(e.id()), b);
+    serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(e.id()), b);
 }
 
 // ---------------------------------------------------------------- les loups affamés
@@ -1501,14 +1501,14 @@ fn betes_de_loin(h: &mut dyn ServerHost, joueur: PlayerRef) {
         let b = etat_de_la_bete(h, e.id());
         match b.origine {
             None if mene => {
-                serveur::ecrire(h, &HIVER_BETE, Holder::Entity(e.id()), BeteHiver { origine: Some(ici), ..b });
+                serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(e.id()), BeteHiver { origine: Some(ici), ..b });
                 let d = geo::distance(ici, chez);
                 if d >= regles::BETE_DE_LOIN {
                     eau::dire(h, joueur, "hiver_bete_de_loin", vec![nombre(d.round() as i32)]);
                 }
             }
             Some(o) if rentre && geo::distance(o, chez) >= regles::BETE_DE_LOIN => {
-                serveur::ecrire(h, &HIVER_BETE, Holder::Entity(e.id()), BeteHiver { origine: Some(chez), ..b });
+                serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(e.id()), BeteHiver { origine: Some(chez), ..b });
                 cartes::avancer(h, joueur, "disette", Voie::B, 1);
             }
             _ => {}

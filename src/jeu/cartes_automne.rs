@@ -407,7 +407,7 @@ fn conjuree_pour(m: &CartesMonde, uuid: u128, id: &str) -> bool {
 
 /// Ce que le jour a donné à un joueur, lu une fois ; `None` si sa pièce jointe ne se lit pas.
 fn noir_de(h: &mut dyn ServerHost, uuid: u128) -> Option<Noir> {
-    mem(|m| m.noirs.get(&uuid).copied()).or_else(|| serveur::lire(h, &NOIR, Holder::Player(uuid)))
+    mem(|m| m.noirs.get(&uuid).copied()).or_else(|| serveur::lire_garde(h, &NOIR, Holder::Player(uuid)))
 }
 
 /// Une aube ou un mât compte une fois par jour : la date s'écrit aussitôt, pour qu'une reconnexion ne l'efface pas.
@@ -417,7 +417,7 @@ fn compter_ce_jour(h: &mut dyn ServerHost, uuid: u128, compter: fn(&mut Noir, i6
         return false;
     }
     mem(|m| m.noirs.insert(uuid, n));
-    serveur::ecrire(h, &NOIR, Holder::Player(uuid), n);
+    serveur::ecrire_garde(h, &NOIR, Holder::Player(uuid), n);
     true
 }
 
@@ -435,7 +435,7 @@ fn noir(h: &mut dyn ServerHost, joueur: PlayerRef) {
     n.seconde(jour(), a_la_lumiere, voulue);
     mem(|m| m.noirs.insert(uuid, n));
     if n.jour != avant.jour || n.presence % 10 == 0 {
-        serveur::ecrire(h, &NOIR, Holder::Player(uuid), n);
+        serveur::ecrire_garde(h, &NOIR, Holder::Player(uuid), n);
     }
     let atteint = n.atteint(voulue);
     let deja = mem(|m| if atteint { !m.dans_le_noir.insert(uuid) } else { m.dans_le_noir.remove(&uuid) });
@@ -1027,13 +1027,13 @@ pub fn pose(h: &mut dyn ServerHost, event: &EntityPlaceEvent) {
     }
     let qui = event.placer.and_then(|e| e.uuid(h)).unwrap_or(0);
     let chunk = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
-    let mut l = POSES.get_existing(h.attachments(), chunk).ok().flatten().unwrap_or_default();
+    let mut l = POSES.get_existing(h.attachments(), chunk).ok().flatten().unwrap_or_default().val;
     // La note d'une bûche disparue sans butin (brûlée) ne garde pas le nom de l'ancien.
     l.retain(|p| p.pos != pos);
     let trop = (l.len() + 1).saturating_sub(MAX_POSES_PAR_CHUNK);
     l.drain(..trop);
     l.push(Pose { pos, qui });
-    serveur::ecrire(h, &POSES, chunk, l);
+    serveur::ecrire_garde(h, &POSES, chunk, l);
 }
 
 /// Ce bloc se retient-il quand un joueur le pose ?
@@ -1043,17 +1043,17 @@ fn se_suit(nom: &str) -> bool {
 
 /// Ce que ce joueur a posé dans un chunk du niveau en place.
 pub fn poses_de(h: &mut dyn ServerHost, chunk: [i32; 2], qui: u128) -> HashSet<[i32; 3]> {
-    let l = POSES.get_existing(h.attachments(), Holder::Chunk(chunk)).ok().flatten().unwrap_or_default();
+    let l = POSES.get_existing(h.attachments(), Holder::Chunk(chunk)).ok().flatten().unwrap_or_default().val;
     l.into_iter().filter(|p| p.qui == qui && qui != 0).map(|p| p.pos).collect()
 }
 
 /// Le bloc cassé en `pos` avait-il été posé par un joueur ? Il est alors oublié.
 fn reprendre_la_pose(h: &mut dyn ServerHost, pos: [i32; 3]) -> bool {
     let chunk = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
-    let Some(mut l) = POSES.get_existing(h.attachments(), chunk).ok().flatten() else { return false };
+    let Some(mut l) = POSES.get_existing(h.attachments(), chunk).ok().flatten().map(|g| g.val) else { return false };
     let Some(i) = l.iter().position(|p| p.pos == pos) else { return false };
     l.remove(i);
-    serveur::ecrire(h, &POSES, chunk, l);
+    serveur::ecrire_garde(h, &POSES, chunk, l);
     true
 }
 
@@ -1789,7 +1789,7 @@ fn lignes_etat(h: &mut dyn ServerHost, joueur: Option<PlayerRef>, m: &CartesMond
         l.push(eau::message("cmd_automne_patrouille", vec![nombre(w.jour() + n + 1)]));
     }
     if m.trouver("noir").is_some_and(|c| c.exposee)
-        && let Some(n) = joueur.and_then(|j| serveur::lire(h, &NOIR, Holder::Player(j.uuid())))
+        && let Some(n) = joueur.and_then(|j| serveur::lire_garde(h, &NOIR, Holder::Player(j.uuid())))
     {
         let voulue = regles::lumiere_voulue(cartes::force("noir"));
         l.push(eau::message("cmd_automne_noir", vec![nombre(n.lumiere), nombre(voulue), nombre(n.sombres)]));
