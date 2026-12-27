@@ -20,7 +20,7 @@ use crate::domaine::cartes_hiver::{
 };
 use crate::domaine::climat::{self, DetailRessenti};
 use crate::domaine::couchage::Sorte;
-use crate::domaine::elevage::{self, Fourrage};
+use crate::domaine::elevage;
 use crate::domaine::lieux as geo;
 use crate::domaine::maladie::Symptomes;
 use crate::domaine::meteo::{Ciel, Hasard, MeteoJour};
@@ -199,10 +199,6 @@ fn sorte(h: &dyn Host, e: EntityRef) -> String {
     e.kind(h).map(|k| k.id(h)).unwrap_or_default()
 }
 
-/// Une bête qu'on élève : elle mange au râtelier.
-fn est_du_betail(kind: &str) -> bool {
-    elevage::espece(kind).is_some_and(|e| e.fourrage != Fourrage::Aucun)
-}
 
 fn a_l_etiquette(h: &dyn Host, e: EntityRef, etiquette: &str) -> bool {
     e.tags(h).is_some_and(|t| t.iter().any(|t| t == etiquette))
@@ -895,7 +891,7 @@ fn bruler(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, level: LevelRef
     };
     if carte == "toux" {
         let r = regles::FOYER_DE_L_ETABLE;
-        if !autour(h, level, pos, r, 4.0).into_iter().any(|e| est_du_betail(&sorte(h, e))) {
+        if !autour(h, level, pos, r, 4.0).into_iter().any(|e| elevage::est_du_betail(&sorte(h, e))) {
             eau::dire(h, joueur, "hiver_pas_une_etable", vec![]);
             return;
         }
@@ -944,7 +940,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
         return;
     };
     let mut pieces: HashMap<u32, (Option<f32>, Vec<EntityRef>)> = HashMap::new();
-    for e in level.entities_in(h, min, max).unwrap_or_default().into_iter().filter(|e| est_du_betail(&sorte(h, *e))).take(BETES_REGARDEES) {
+    for e in level.entities_in(h, min, max).unwrap_or_default().into_iter().filter(|e| elevage::est_du_betail(&sorte(h, *e))).take(BETES_REGARDEES) {
         let Some(p) = e.position(h) else { continue };
         let ici = [p[0].floor() as i32, (p[1] + 0.9).floor() as i32, p[2].floor() as i32];
         if let Some((k, air)) = thermique::piece_en(uuid, &dimension, ici) {
@@ -1103,7 +1099,7 @@ fn proie(h: &mut dyn ServerHost, level: LevelRef, joueur: PlayerRef) -> Option<(
     let ici = joueur.entity().block_position(h)?;
     autour(h, level, ici, RAYON_DE_LA_MEUTE, 16.0).into_iter().take(256).find_map(|e| {
         let kind = sorte(h, e);
-        let p = e.block_position(h).filter(|_| est_du_betail(&kind) && e.is_alive(h) == Some(true) && !e.is_vehicle(h).unwrap_or(false))?;
+        let p = e.block_position(h).filter(|_| elevage::est_du_betail(&kind) && e.is_alive(h) == Some(true) && !e.is_vehicle(h).unwrap_or(false))?;
         let tete = [p[0], p[1] + 1, p[2]];
         let dehors = level.can_see_sky(h, tete).unwrap_or(false);
         let lumiere = level.brightness(h, LightLayer::Block, tete).unwrap_or(15);
@@ -1473,7 +1469,7 @@ fn betes_de_loin(h: &mut dyn ServerHost, joueur: PlayerRef) {
     let moi = joueur.entity().id();
     let rentre = geo::distance(ici, chez) <= cartes::RAYON_DE_LA_MAISON;
     for e in autour(h, level, ici, 12.0, 8.0) {
-        if !est_du_betail(&sorte(h, e)) {
+        if !elevage::est_du_betail(&sorte(h, e)) {
             continue;
         }
         let mene = matches!(e.leash_holder(h), Some(LeashHolder::Entity(p)) if p.id() == moi)
@@ -1563,7 +1559,7 @@ pub fn place(h: &dyn Host, e: &mut MobSpawnPositionCheckEvent<'_>) {
     }
     let alea = regles::alea_du_point(etat::monde().graine, pos, etat::game_time());
     let force = cartes::force("disette");
-    let refuse = (est_du_betail(e.kind) && !regles::gibier_passe(alea, force))
+    let refuse = (elevage::est_du_betail(e.kind) && !regles::gibier_passe(alea, force))
         || (regles::est_un_poisson(e.kind) && !regles::poisson_passe(alea, force));
     if refuse {
         *e.result = SpawnCheck::Fail;

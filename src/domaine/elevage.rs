@@ -144,6 +144,11 @@ pub fn espece(kind: &str) -> Option<Espece> {
     Some(Espece { confort_bas, confort_haut, survie_bas, survie_haut, cave: false, fourrage })
 }
 
+/// Du bétail : une bête qu'on élève et qui mange au râtelier. Ni le chat, ni le chien, ni le perroquet.
+pub fn est_du_betail(kind: &str) -> bool {
+    espece(kind).is_some_and(|e| e.fourrage != Fourrage::Aucun)
+}
+
 /// Une bête que ni les loups ni les pillards ne prennent : apprivoisée, elle porte une selle, une
 /// couverture ou un nom ; ou bien elle est chargée d'un coffre.
 pub fn epargnee(apprivoisee: bool, equipee: bool, nommee: bool, batee: bool) -> bool {
@@ -1127,6 +1132,17 @@ mod tests {
         // Une vache nommée, un cochon sellé : ils se prennent (la selle reste).
         assert!(!epargnee(false, true, true, false));
         assert!(epargnee(true, false, false, true) && epargnee(false, false, false, true), "un coffre protège toujours");
+    }
+
+    #[test]
+    fn le_betail_est_ce_qui_mange_au_ratelier() {
+        for kind in ["minecraft:cow", "minecraft:sheep", "minecraft:pig", "minecraft:chicken", "minecraft:mule"] {
+            assert!(est_du_betail(kind), "{kind}");
+        }
+        // Ce que les pillards et les loups ne visent jamais.
+        for kind in ["minecraft:cat", "minecraft:wolf", "minecraft:parrot", "minecraft:fox", "minecraft:bee", "minecraft:villager"] {
+            assert!(!est_du_betail(kind), "{kind}");
+        }
     }
 
     #[test]

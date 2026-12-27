@@ -1,7 +1,7 @@
 //! Ce que plusieurs saisons demandent à une bête : si on peut la prendre, et son départ sans rien perdre de
 //! ce qu'elle portait.
 
-use mod_api::{EntityRef, EquipmentSlot, Host, ItemStack, LevelRef, LivingRef, ServerHost, Tag};
+use mod_api::{EntityRef, EquipmentSlot, Host, ItemStack, LeashHolder, LevelRef, LivingRef, ServerHost, Tag};
 
 use crate::domaine::elevage;
 
@@ -17,8 +17,14 @@ fn batee(h: &mut dyn ServerHost, e: EntityRef) -> bool {
     e.nbt(h).is_some_and(|n| matches!(n.get(&"ChestedHorse".into()), Some(Tag::Byte(b)) if *b != 0))
 }
 
-/// Ni la meute ni les pillards ne la prennent : le joueur l'a équipée, chargée ou nommée.
+/// Ni la meute ni les pillards ne la prennent : le joueur l'a équipée, chargée ou nommée, ou bien un autre que
+/// lui la mène (le lama d'un marchand ambulant).
 pub fn epargnee(h: &mut dyn ServerHost, e: EntityRef) -> bool {
+    if let Some(LeashHolder::Entity(meneur)) = e.leash_holder(h)
+        && meneur.kind(h).is_some_and(|k| k.id(h) != "minecraft:player")
+    {
+        return true;
+    }
     let nommee = e.custom_name(h).is_ok_and(|n| n.is_some());
     let equipee = PORTES.iter().any(|&p| porte(h, e, p));
     elevage::epargnee(LivingRef::new(e).is_tamed(h).unwrap_or(false), equipee, nommee, batee(h, e))

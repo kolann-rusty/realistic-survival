@@ -1479,20 +1479,16 @@ fn nom_de_la_bete(h: &dyn Host, e: EntityRef) -> Text {
     })
 }
 
-/// La bête d'élevage la plus proche de la maison dont l'enclos est ouvert ; jamais une monture équipée ou
+/// Le bétail le plus proche de la maison dont l'enclos est ouvert ; jamais une monture équipée ou
 /// chargée.
 fn bete_a_prendre(h: &mut dyn ServerHost, ici: LevelRef, maison: [i32; 3]) -> Option<EntityRef> {
     let mut l: Vec<(f64, EntityRef, [i32; 3])> = entites_pres(h, ici, maison, 32.0, 12.0)
         .into_iter()
-        .filter(|e| elevage::espece(&espece(h, *e)).is_some())
+        .filter(|e| elevage::est_du_betail(&espece(h, *e)))
         .filter_map(|e| {
             let (q, p) = (e.position(h)?, e.block_position(h)?);
-            let v = LivingRef::new(e);
-            let a_lui = e.tags(h).is_some_and(|t| t.iter().any(|t| t == serveur::ETIQUETTE_ELEVAGE))
-                || v.is_tamed(h).unwrap_or(false)
-                || reserves::dans_une_etable(ici, p);
-            let libre = !v.baby(h).unwrap_or(false) && !e.is_vehicle(h).unwrap_or(false);
-            (a_lui && libre).then_some((ecart(q, maison), e, p))
+            let libre = !LivingRef::new(e).baby(h).unwrap_or(false) && !e.is_vehicle(h).unwrap_or(false);
+            (libre && serveur::est_d_elevage(h, e, ici, p)).then_some((ecart(q, maison), e, p))
         })
         .collect();
     l.sort_by(|a, b| a.0.total_cmp(&b.0));
