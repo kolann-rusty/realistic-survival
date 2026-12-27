@@ -89,10 +89,11 @@ flowchart LR
   structures d'entrée (`Environnement`, `Equipement`…) et un trait de lecture du monde (`LecteurBlocs`)
   pour la détection d'abri. Raison : tester les règles par `cargo test` sans lancer le jeu, et survivre
   aux changements de l'API d'Horizon, qui bouge chaque semaine ([ADR 0001](docs/decisions/0001-noyau-pur-et-adaptateurs.md)).
-- **Le serveur décide, le client affiche.** L'état vit dans des pièces jointes synchronisées ;
-  un état du lot « cartes » écrit par une version plus récente du mod est gardé tel quel et ne sert pas
-  (`etat::Garde`) ; celles d'un joueur ne partent qu'à son propre client (`OwnerAttachmentType`), et attendent en mémoire qu'il ait
-  chargé le monde, une minute au plus, pendant que le corps vit déjà (`etat::retenir_les_envois`) ; le client ne calcule que l'ambiance, à partir de ce qu'il reçoit
+- **Le serveur décide, le client affiche.** L'état vit dans des pièces jointes ; le client ne calcule que
+  l'ambiance, à partir de ce qu'il reçoit. Celles d'un joueur ne partent qu'à son propre client
+  (`OwnerAttachmentType`) ; elles attendent en mémoire qu'il ait chargé le monde, une minute au plus, pendant que le
+  corps vit déjà (`etat::retenir_les_envois`). Un état des cartes écrit par une version plus récente du mod est gardé
+  tel quel et ne sert pas (`etat::Garde`)
   ([ADR 0002](docs/decisions/0002-etat-en-pieces-jointes-synchronisees.md)).
 - **Calculer peu souvent.** Environnement du joueur chaque seconde, abri toutes les 5 s, bêtes toutes
   les 10 s, fraîcheur des vivres seulement quand on les regarde ou les mange.
@@ -199,7 +200,7 @@ flowchart TB
 | cartes_hiver | Effets, parades et défis des 13 cartes de l'hiver (règles dans `domaine/cartes_hiver.rs`) : maux du corps chaque seconde, étables, meute, gibier, bûcher et colporteur à budget fixe ; donne à `serveur::tick_niveau` l'écart de l'air du grand hiver (`MeteoJour::carte`, lu par `climat::ambiante` seul) et à `ContexteMonde::caler_ciel` la longue nuit (`docs/lots/cartes-hiver.md`) | cartes, lieux, nuit, foyer, thermique, etat, domaine | `src/jeu/cartes_hiver.rs` |
 | cartes_printemps | Effets et défis des cartes du printemps (`docs/lots/cartes-printemps.md`) : les effets du moment et le ciel voulu, recalculés chaque seconde au tic de l'Overworld et lus sans hôte par les cultures, la météo et le vent | cartes, serveur, cultures, gourde, reserves, `domaine/cartes_printemps.rs` | `src/jeu/cartes_printemps.rs` |
 | cartes_ete | Effets et défis des cartes de l'été : relevés une fois par seconde au tic de l'Overworld (écart de l'air donné à `MeteoJour::cartes`, ciel sec, tempêtes, feux de pierre), lus ensuite sans hôte ; seconde du joueur ; accroches de `lib.rs` (feu, écorçage, clics, poses, sommeil, butin) ; pièces jointes `ETE_*` | cartes, lieux, serveur, domaine | `src/jeu/cartes_ete.rs` |
-| lieux | Recherche étalée d'un biome ou d'une construction (un appel au jeu à la fois, budget par tic), distance d'un joueur à son but, reliques glissées dans le premier coffre rempli près du lieu (`container_loot_filled`) ou dans un coffre marqué | cartes, domaine | `src/jeu/lieux.rs` |
+| lieux | Recherche étalée d'un biome ou d'une construction (un appel au jeu à la fois, budget par tic), distance d'un joueur à son but, reliques glissées dans le premier coffre rempli près du lieu (`container_loot_filled`), une fois pour le monde, ou une fois par joueur pour une épreuve du corps, ou dans un coffre marqué | cartes, domaine | `src/jeu/lieux.rs` |
 | hud::cartes | Onglet « Cartes » du carnet : vignettes de la saison, effet et parade, défi et direction, album des 50 cartes ; textes par `ClientHost::translate`, gardés en page tant que rien ne change | cartes, langue, domaine | `src/jeu/hud/cartes.rs` |
 | voyage | Tente montée et pliée au clic (deux blocs un bloc au-dessus du sol), eau sur le réchaud (`etat::RECHAUDS`), haltes et relevé de la maison à la seconde des joueurs, repas, bilan, almanach ; `sous_tente` lu par la chaleur, le vent et la nuit ; `feu_proche` pour les défis « sans feu » | foyer, reserves, cartes, lieux, etat, domaine | `src/jeu/voyage.rs` |
 | hud::voyage | Onglet « Route » du carnet | voyage, langue, domaine | `src/jeu/hud/voyage.rs` |
