@@ -562,7 +562,8 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
                 String::new()
             }
         ));
-        if r.modules.meteo && r.modules.saisons && meteo::mousson_demain(&aujourd_hui, &demain) {
+        let mousson = r.modules.meteo && r.modules.saisons && meteo::mousson_demain(&aujourd_hui, &demain);
+        if m.mousson_a_dire(jour, mousson) {
             annoncer_la_mousson(host, level);
         }
     }

@@ -2577,6 +2577,8 @@ pub struct ContexteMonde {
     pub ciel: crate::domaine::jour::CielDuJour,
     pub reglage_ciel: crate::domaine::jour::ReglageJour,
     pub jour_du_ciel: i64,
+    /// Le jour où l'arrivée de la mousson a été annoncée : la météo d'un jour peut se retirer plusieurs fois.
+    pub mousson_dite: i64,
 }
 
 impl Default for ContexteMonde {
@@ -2595,11 +2597,17 @@ impl Default for ContexteMonde {
             ciel: crate::domaine::jour::CielDuJour::DU_JEU,
             reglage_ciel: crate::domaine::jour::ReglageJour::DU_JEU,
             jour_du_ciel: i64::MIN,
+            mousson_dite: i64::MIN,
         }
     }
 }
 
 impl ContexteMonde {
+    /// Faut-il annoncer la mousson ce jour-là ? Une seule fois par jour.
+    pub fn mousson_a_dire(&mut self, jour: i64, demain: bool) -> bool {
+        demain && std::mem::replace(&mut self.mousson_dite, jour) != jour
+    }
+
     /// Jour du calendrier (jour du monde + décalage).
     pub fn jour(&self) -> i64 {
         self.jour_a(self.day_time)
@@ -3811,6 +3819,15 @@ mod tests {
         let mut m = Compound::new();
         m.insert("grain".into(), Tag::List(vec![Tag::IntArray(vec![1])]));
         assert_eq!((c.decode)(&m).unwrap(), PrintempsMonde::default());
+    }
+
+    #[test]
+    fn la_mousson_s_annonce_une_fois() {
+        let mut m = ContexteMonde::default();
+        assert!(!m.mousson_a_dire(27, false));
+        // La météo se retire au lever et au coucher : une annonce, pas deux.
+        assert!(m.mousson_a_dire(27, true) && !m.mousson_a_dire(27, true));
+        assert!(m.mousson_a_dire(139, true), "l'année d'après");
     }
 
     /// Le texte sans ses commentaires ni ses chaînes, lignes gardées.
