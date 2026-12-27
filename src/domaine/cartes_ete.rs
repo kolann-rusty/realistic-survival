@@ -203,6 +203,9 @@ pub const CHUTE_AU_LOIN: (f32, f32) = (44.0, 96.0);
 /// Le feu d'une pierre ne passe pas ce rayon et ne dure pas plus.
 pub const RAYON_DU_FEU: i32 = 10;
 pub const DUREE_DU_FEU: i64 = 90 * 20;
+/// Au plus tant de feux suivis à la fois : autant que la sauvegarde en relit. Au-delà, une pierre tombe sans flammes,
+/// plutôt que d'allumer un feu que personne n'éteindrait.
+pub const FEUX_SUIVIS: usize = 64;
 /// Éclats à remettre au portail.
 pub const ECLATS_DU_PORTAIL: u32 = 3;
 /// Le soir, au coucher du soleil : l'annonce ; la nuit : les pierres.

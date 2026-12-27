@@ -2552,7 +2552,7 @@ pub static ETE_MONDE: AttachmentType<crate::domaine::cartes_ete::EteMonde> = Att
                     ecart: lire_borne(m, "chaleur", 0.0, 0.0, ete::CANICULE_MAX),
                 },
                 mares: positions("mares", ete::MARES_RETENUES),
-                feux_de_pierre: lire_paquets(m, "feux_de_pierre", 4, MAX_FEUX_LUS)
+                feux_de_pierre: lire_paquets(m, "feux_de_pierre", 4, ete::FEUX_SUIVIS)
                     .iter()
                     .map(|v| FeuDePierre { centre: position(v), fin: v[3] })
                     .collect(),

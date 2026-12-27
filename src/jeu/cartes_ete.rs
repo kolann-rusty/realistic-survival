@@ -834,7 +834,10 @@ fn frapper(h: &mut dyn ServerHost, ici: LevelRef, sol: [i32; 3], graine: u64) {
         let _ = ici.set_block(h, *p, air, drapeaux);
     }
     poser(h, ici, fond, METEORITE);
-    for (dx, dz) in regles::flammes(graine) {
+    // Un feu loin de tout joueur attend, chunk déchargé, d'être éteint : il garde sa place jusque-là.
+    let suivi = verrou(&FEUX).len() < regles::FEUX_SUIVIS;
+    let flammes = if suivi { regles::flammes(graine) } else { Default::default() };
+    for (dx, dz) in flammes {
         let place = (-2..=3).rev().map(|dy| voisin(sol, [dx, dy, dz])).find(|p| {
             bloc_a(h, ici, voisin(*p, [0, -1, 0])).is_some_and(|b| regles::terrain_naturel(&b.nom))
                 && bloc_a(h, ici, *p).is_some_and(|b| b.air || (regles::vegetation(&b.nom) && b.passable))
@@ -843,10 +846,12 @@ fn frapper(h: &mut dyn ServerHost, ici: LevelRef, sol: [i32; 3], graine: u64) {
             let _ = ici.set_block(h, p, feu, drapeaux);
         }
     }
-    let f = FeuDePierre { centre: sol, fin: etat::game_time() + regles::DUREE_DU_FEU };
-    verrou(&FEUX).push(f);
-    FEUX_ACTIFS.store(true, Relaxed);
-    monde(|m| m.feux_de_pierre.push(f));
+    if suivi {
+        let f = FeuDePierre { centre: sol, fin: etat::game_time() + regles::DUREE_DU_FEU };
+        verrou(&FEUX).push(f);
+        FEUX_ACTIFS.store(true, Relaxed);
+        monde(|m| m.feux_de_pierre.push(f));
+    }
     for j in ici.online_players(h).unwrap_or_default() {
         let Some(p) = j.entity().block_position(h).filter(|p| geo::distance(*p, sol) <= 160.0) else { continue };
         let vers = eau::message(&format!("cartes_dir_{}", geo::DIRECTIONS[usize::from(geo::direction(p, sol)) % 8]), vec![]);
