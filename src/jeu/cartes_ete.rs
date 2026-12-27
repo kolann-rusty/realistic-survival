@@ -38,6 +38,9 @@ const MEMBRANE: &str = "minecraft:phantom_membrane";
 const GLACE_BLEUE: &str = "minecraft:blue_ice";
 const FEU: &str = "minecraft:fire";
 const TERRE_LABOUREE: &str = "minecraft:farmland";
+const SOUFRE: &str = "minecraft:sulfur";
+/// L'enclos d'un joueur : plus loin que son seuil (`cartes::RAYON_DE_LA_MAISON`).
+const RAYON_DE_L_ELEVAGE: f32 = 64.0;
 /// La marque d'une bête prise au loin, gardée avec elle.
 const SANG_NEUF: &str = "realistic_survival.sang_neuf";
 /// La marque de l'eau d'une grotte luxuriante, dans les données de la gourde.
@@ -129,6 +132,8 @@ struct Passager {
     comptees: Vec<([i32; 3], i64)>,
     /// L'obsidienne d'un portail du Nether que l'on casse.
     portail: Option<[i32; 3]>,
+    /// Les feux qu'un joueur vient d'allumer pendant « Le maître du vent », à juger à la seconde qui vient.
+    feux_poses: Vec<(u128, [i32; 3])>,
     /// La dernière température lue dans la glacière.
     glaciere: Option<f32>,
     /// Dernier passage auprès des bêtes, en tics du calendrier.
@@ -452,7 +457,8 @@ fn remplir_les_mares(h: &mut dyn ServerHost, ici: LevelRef) {
     }
 }
 
-/// Les glaces bleues posées dans la rivière fondent ; chacune compte pour « L'iceberg ».
+/// Les glaces des défis fondent : les bleues dans la rivière, pour « L'iceberg » ; les autres au bord d'un
+/// champ, pour « L'eau d'en dessous », sans laisser une eau qui emporterait les semis.
 fn fondre_les_glaces(h: &mut dyn ServerHost, ici: LevelRef) {
     let maintenant = etat::game_time();
     let mures: Vec<Fonte> = match &*verrou(&MONDE) {
@@ -463,16 +469,37 @@ fn fondre_les_glaces(h: &mut dyn ServerHost, ici: LevelRef) {
         // Le poseur parti ou le chunk déchargé : la glace attend.
         let Some(joueur) = h.player(f.joueur).filter(|_| ici.is_loaded(h, f.pos)) else { continue };
         monde(|m| m.fontes.retain(|x| x != &f));
-        if nom_du_bloc(h, ici, f.pos).as_deref() != Some(GLACE_BLEUE) {
-            continue;
-        }
-        poser(h, ici, f.pos, "minecraft:water");
+        let (id, voie, reste) = match nom_du_bloc(h, ici, f.pos).as_deref() {
+            Some(GLACE_BLEUE) => ("canicule", Voie::A, "minecraft:water"),
+            Some(n) if glace_ordinaire(n) => ("secheresse", Voie::B, "minecraft:air"),
+            _ => continue,
+        };
+        poser(h, ici, f.pos, reste);
         let _ = ici.play_sound(h, "minecraft:block.fire.extinguish", centre(f.pos), SoundSource::Blocks, 0.6, 1.6);
         if let Some(c) = PARTICULES.get() {
             let _ = ici.send_particles(h, &ParticleOptions::simple(c.nuage), None, centre(f.pos), [0.4, 0.4, 0.4], 0.02, 10);
         }
-        cartes::avancer(h, joueur, "canicule", Voie::A, 1);
+        cartes::avancer(h, joueur, id, voie, 1);
     }
+}
+
+/// La glace et la glace compactée : celle d'un biome froid.
+fn glace_ordinaire(nom: &str) -> bool {
+    matches!(nom, "minecraft:ice" | "minecraft:packed_ice")
+}
+
+/// Un champ à portée de cette glace : une terre labourée, paillée ou non.
+fn pres_d_un_champ(h: &dyn Host, level: LevelRef, pos: [i32; 3]) -> bool {
+    let r = regles::GLACE_PRES_DU_CHAMP;
+    (-3..=3).any(|dy| {
+        (-r..=r).any(|dx| {
+            (-r..=r).any(|dz| {
+                dx * dx + dz * dz <= r * r
+                    && bloc_a(h, level, voisin(pos, [dx, dy, dz]))
+                        .is_some_and(|b| matches!(&*b.nom, TERRE_LABOUREE | crate::jeu::cultures::PAILLAGE))
+            })
+        })
+    })
 }
 
 // ---------------------------------------------------------------- la sécheresse
@@ -634,12 +661,29 @@ fn user_un(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, pile: &ItemSta
     }
 }
 
+fn au_sommet(h: &mut dyn ServerHost, level: LevelRef, [x, y, z]: [i32; 3]) -> bool {
+    let Ok(autour) = h.surface_heights(OVERWORLD, &regles::couronne(x, z), Heightmap::MotionBlockingNoLeaves) else { return false };
+    let mer = level.sea_level(h).unwrap_or(63);
+    regles::au_sommet_d_une_colline(y, &autour, mer)
+}
+
+fn feu_allume(h: &dyn Host, level: LevelRef, p: [i32; 3]) -> bool {
+    bloc_a(h, level, p).is_some_and(|b| &*b.nom == FEU || (b.allume && matches!(&*b.nom, "minecraft:campfire" | "minecraft:soul_campfire")))
+}
+
+/// Retient un feu que ce joueur vient d'allumer : `feux_des_collines` dira s'il compte.
+fn noter_un_feu(uuid: u128, p: [i32; 3]) {
+    passager(|t| {
+        if t.feux_poses.len() < 64 && !t.feux_poses.contains(&(uuid, p)) {
+            t.feux_poses.push((uuid, p));
+        }
+    });
+}
+
 /// Un feu allumé près du joueur, au sommet d'une colline : le premier trouvé.
 fn feu_au_sommet(h: &mut dyn ServerHost, ici: &Ici) -> Option<[i32; 3]> {
     let [x, _, z] = ici.pos;
-    let autour = h.surface_heights(OVERWORLD, &regles::couronne(x, z), Heightmap::MotionBlockingNoLeaves).ok()?;
-    let mer = ici.level.sea_level(h).unwrap_or(63);
-    if !regles::au_sommet_d_une_colline(ici.pos[1], &autour, mer) {
+    if !au_sommet(h, ici.level, ici.pos) {
         return None;
     }
     let mut trouve = None;
@@ -647,9 +691,7 @@ fn feu_au_sommet(h: &mut dyn ServerHost, ici: &Ici) -> Option<[i32; 3]> {
         for dz in -3..=3 {
             for dy in -2..=2 {
                 let p = [x + dx, ici.pos[1] + dy, z + dz];
-                let feu = bloc_a(h, ici.level, p)
-                    .is_some_and(|b| &*b.nom == FEU || (b.allume && matches!(&*b.nom, "minecraft:campfire" | "minecraft:soul_campfire")));
-                if feu && ici.level.can_see_sky(h, voisin(p, [0, 1, 0])).unwrap_or(false) {
+                if feu_allume(h, ici.level, p) && ici.level.can_see_sky(h, voisin(p, [0, 1, 0])).unwrap_or(false) {
                     trouve = Some(p);
                 }
             }
@@ -672,13 +714,33 @@ fn feux_des_collines(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
     if deja.is_none() {
         cartes::poser_le_progres(h, joueur, "vents", Voie::B, 0);
     }
-    let Some(p) = feu_au_sommet(h, ici) else { return };
-    let Some(Some(n)) = monde(|m| m.feux.allumer(jour, p).then_some(m.feux.collines.len() as u32)) else { return };
+    // Ceux qu'il vient d'allumer, même s'il s'en est éloigné ; puis celui près duquel il se tient.
+    let poses: Vec<[i32; 3]> = passager(|t| t.feux_poses.extract_if(.., |(u, _)| *u == ici.uuid).map(|(_, p)| p).collect());
+    for p in poses {
+        if !feu_allume(h, ici.level, p) {
+            continue;
+        }
+        let bon = au_sommet(h, ici.level, p) && ici.level.can_see_sky(h, voisin(p, [0, 1, 0])).unwrap_or(false);
+        // Un second feu au même endroit n'est pas un refus : la colline compte déjà.
+        let deja = monde(|m| m.feux.collines.iter().any(|c| geo::distance(*c, p) <= 8.0)).unwrap_or(false);
+        if !(bon && compter_la_colline(h, joueur, jour, p)) && !deja {
+            dire(h, joueur, "ete_feu_refuse", vec![nombre(regles::ENTRE_COLLINES)]);
+        }
+    }
+    if let Some(p) = feu_au_sommet(h, ici) {
+        compter_la_colline(h, joueur, jour, p);
+    }
+}
+
+/// Une colline de plus éclairée aujourd'hui ? Faux si une autre, trop proche, l'est déjà.
+fn compter_la_colline(h: &mut dyn ServerHost, joueur: PlayerRef, jour: i64, p: [i32; 3]) -> bool {
+    let Some(Some(n)) = monde(|m| m.feux.allumer(jour, p).then_some(m.feux.collines.len() as u32)) else { return false };
     cartes::poser_le_progres(h, joueur, "vents", Voie::B, n);
     let o = objectif("vents", Voie::B).unwrap_or(3);
     if n < o {
         ecrire(h, joueur, "ete_feu_de_colline", vec![nombre(n), nombre(o)]);
     }
+    true
 }
 
 // ---------------------------------------------------------------- la pluie d'étoiles
@@ -1002,6 +1064,12 @@ pub fn clic(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, pos: [i32; 3]
             doubler_l_oreiller(h, joueur, main, pos, pile);
             true
         }
+        // Le jeu allume lui-même le feu ; ici, on retient où.
+        "minecraft:flint_and_steel" | "minecraft:fire_charge" if ouverte("vents") => {
+            noter_un_feu(joueur.uuid(), pos);
+            noter_un_feu(joueur.uuid(), voisin(pos, face));
+            false
+        }
         _ => false,
     }
 }
@@ -1022,13 +1090,19 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
     }
     let bleue = ouverte("canicule");
     let glaciere = ouverte("mouches");
-    if !bleue && !glaciere {
+    let champ = ouverte("secheresse");
+    let collines = ouverte("vents");
+    if !bleue && !glaciere && !champ && !collines {
         return;
     }
     let nom = info(h, event.state).nom;
     let Some(joueur) = event.placer.and_then(|p| p.uuid(h)).and_then(|u| h.player(u)) else { return };
     let (uuid, pos) = (joueur.uuid(), [event.pos.x, event.pos.y, event.pos.z]);
     let Some(level) = joueur.level(h).filter(|l| h.level(OVERWORLD) == Some(*l)) else { return };
+    if collines && matches!(&*nom, FEU | "minecraft:campfire" | "minecraft:soul_campfire") {
+        noter_un_feu(uuid, pos);
+        return;
+    }
     if bleue && &*nom == GLACE_BLEUE {
         let riviere = level.biome_at(h, pos).is_some_and(|b| regles::est_une_riviere(&b)) && chez_soi(h, joueur, pos, regles::RIVIERE_PROCHE);
         let dans_l_eau = VOISINS.iter().any(|d| {
@@ -1045,6 +1119,12 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
             });
             dire(h, joueur, "ete_glace_fond", vec![]);
         }
+    } else if champ && glace_ordinaire(&nom) && pres_d_un_champ(h, level, pos) {
+        monde(|m| {
+            m.fontes.retain(|f| f.pos != pos);
+            m.fontes.push(Fonte { pos, joueur: uuid, quand: etat::game_time() + regles::FONTE_DE_LA_GLACE });
+        });
+        dire(h, joueur, "ete_glace_au_champ", vec![]);
     } else if glaciere
         && matches!(&*nom, "minecraft:ice" | "minecraft:packed_ice" | GLACE_BLEUE)
         && chez_soi(h, joueur, pos, cartes::RAYON_DE_LA_MAISON)
@@ -1060,8 +1140,10 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
         let voulu = regles::GLACES_DE_LA_GLACIERE;
         match n {
             Some(n) if n < voulu => dire(h, joueur, "ete_glaciere_glaces", vec![nombre(n), nombre(voulu)]),
-            _ => dire(h, joueur, "ete_glaciere_prete", vec![]),
+            _ => dire(h, joueur, "ete_glaciere_prete", vec![nombre(objectif("mouches", Voie::A).unwrap_or(2))]),
         }
+    } else if champ && glace_ordinaire(&nom) {
+        dire(h, joueur, "ete_glace_loin_du_champ", vec![nombre(regles::GLACE_PRES_DU_CHAMP)]);
     }
 }
 
@@ -1292,6 +1374,34 @@ pub fn soigner(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, m
         let _ = e.play_sound(h, "minecraft:entity.generic.eat", 0.8, 1.0);
     }
     dire(h, joueur, "ete_bete_soignee", soins(&mal));
+    true
+}
+
+/// « Le sang neuf », l'autre voie : un bloc de soufre passé sur une bête de son enclos. Vrai si le clic s'arrête
+/// là.
+pub fn soufrer(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, main: Hand, pile: Option<&ItemStack>) -> bool {
+    let Some(pile) = pile.filter(|p| main == Hand::Main && ouverte("troupeau") && p.item().id(h) == SOUFRE) else { return false };
+    if joueur.is_spectator(h).unwrap_or(false) || !elevage::espece(kind).is_some_and(|e| !e.cave) {
+        return false;
+    }
+    let Some(bete) = u32::try_from(id).ok().and_then(|id| h.entity(id)) else { return false };
+    if !bete.block_position(h).is_some_and(|p| chez_soi(h, joueur, p, RAYON_DE_L_ELEVAGE)) {
+        dire(h, joueur, "ete_soufre_au_loin", vec![]);
+        return true;
+    }
+    user_un(h, joueur, main, pile, 1);
+    let _ = bete.play_sound(h, "minecraft:item.brush.brushing.generic", 0.8, 1.0);
+    if let (Some(c), Some(p)) = (PARTICULES.get(), bete.position(h))
+        && let Some(level) = joueur.level(h)
+    {
+        let _ = level.send_particles(h, &ParticleOptions::simple(c.nuage), None, [p[0], p[1] + 0.8, p[2]], [0.3, 0.3, 0.3], 0.01, 6);
+    }
+    cartes::avancer(h, joueur, "troupeau", Voie::B, 1);
+    if ouverte("troupeau")
+        && let Some((fait, objectif)) = cartes::progres("troupeau", Voie::B)
+    {
+        dire(h, joueur, "ete_soufre_passe", vec![nombre(fait), nombre(objectif)]);
+    }
     true
 }
 
@@ -1826,7 +1936,10 @@ pub fn renaissance(h: &mut dyn ServerHost, uuid: u128) {
 /// Un joueur s'en va : son état est déjà écrit.
 pub fn oublier(uuid: u128) {
     verrou(&JOUEURS).remove(&uuid);
-    passager(|p| p.joueurs.remove(&uuid));
+    passager(|p| {
+        p.joueurs.remove(&uuid);
+        p.feux_poses.retain(|(u, _)| *u != uuid);
+    });
 }
 
 /// Le monde se ferme.

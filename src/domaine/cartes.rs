@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use super::lieux::{But, Lieu};
 use super::meteo::Hasard;
-use super::reglages::{Difficulte, Reglages};
+use super::reglages::{Difficulte, ModeleHabitat, Reglages};
 use super::saisons::{Famille, Saison};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -116,7 +116,8 @@ pub struct Defi {
     pub n: [u32; 2],
     /// La clé de l'unité du progrès (`cartes_unite_<mot>`).
     pub unite: &'static str,
-    /// L'objet que le mod met dans un coffre du lieu, tant que la carte est en jeu.
+    /// L'objet que le mod met dans un coffre du lieu, tant que la carte est en jeu ; pour `Vaincre`, ce que
+    /// laisse chaque monstre vaincu au bon endroit.
     pub relique: Option<&'static str>,
 }
 
@@ -410,7 +411,8 @@ pub static CARTES: [Carte; 50] = [
         Ete,
         Domaine,
         defi(LUXURIANTE, Action, [1, 2], "gourde"),
-        defi(BIOMES_FROIDS, Rapporter("minecraft:ice|minecraft:packed_ice"), [8, 16], "glace"),
+        // La glace fond, posée au bord d'un champ (`jeu::cartes_ete`).
+        defi(BIOMES_FROIDS, Action, [8, 16], "glace"),
     )
     // Sous les tropiques, la pluie suit l'horloge et non le ciel du jour : rien à y assécher.
     .sauf(CHAUDS_ET_SECS),
@@ -419,7 +421,8 @@ pub static CARTES: [Carte; 50] = [
         Ete,
         Domaine,
         defi(SOMMETS_ENNEIGES, Action, [2, 4], "jour"),
-        defi(But::Aucun, Rapporter("realistic_survival:salt"), [12, 24], "sel"),
+        // Le sel se met dans un tonneau, chez soi (`jeu::cartes_depots`).
+        defi(But::Aucun, Action, [12, 24], "sel"),
     )
     .des_le_jour(1),
     mal(
@@ -427,7 +430,8 @@ pub static CARTES: [Carte; 50] = [
         Ete,
         Domaine,
         defi(But::Loin(1000), Action, [2, 4], "bete"),
-        defi(SOUFRE, Rapporter("minecraft:sulfur"), [8, 16], "soufre"),
+        // Le soufre se passe sur les bêtes de l'enclos (`jeu::cartes_ete::soufrer`).
+        defi(SOUFRE, Action, [8, 16], "soufre"),
     ),
     faveur("soirees", Ete),
     faveur("moisson", Ete),
@@ -463,7 +467,8 @@ pub static CARTES: [Carte; 50] = [
         Automne,
         Corps,
         defi(But::Aucun, Action, [1, 2], "aube"),
-        defi(LUXURIANTE, Rapporter("minecraft:glow_berries"), [8, 16], "baie"),
+        // Les baies se plantent autour du lit (`jeu::cartes_automne::eclairer_la_chambre`).
+        defi(LUXURIANTE, Action, [8, 16], "baie"),
     ),
     mal(
         "brume",
@@ -476,8 +481,9 @@ pub static CARTES: [Carte; 50] = [
         "moisissure",
         Automne,
         Domaine,
-        defi(But::Aucun, Rapporter("realistic_survival:salt"), [12, 24], "sel"),
-        defi(SOUFRE, Rapporter("minecraft:sulfur"), [8, 16], "soufre"),
+        // Le sel se range dans la réserve (`jeu::cartes_depots`), le soufre brûle chez soi (`jeu::cartes_hiver`).
+        defi(But::Aucun, Action, [12, 24], "sel"),
+        defi(SOUFRE, Action, [8, 16], "soufre"),
     ),
     mal(
         "tempetes",
@@ -537,7 +543,7 @@ pub static CARTES: [Carte; 50] = [
         Hiver,
         Corps,
         defi(IGLOO, Prendre(LUNETTES), [1, 1], "lunettes").relique(LUNETTES),
-        defi(But::Biome(&["minecraft:snowy_plains", "minecraft:ice_spikes"]), Vaincre("minecraft:stray"), [1, 3], "vagabond"),
+        defi(But::Biome(&["minecraft:snowy_plains", "minecraft:ice_spikes"]), Vaincre("minecraft:stray"), [1, 3], "vagabond").relique(BANDEAU),
     )
     .sauf(CHAUDS_ET_SECS),
     mal("toux", Hiver, Domaine, defi(SOUFRE, Action, [8, 16], "soufre"), defi(But::Nether, Action, [4, 8], "poudre")),
@@ -576,6 +582,94 @@ const INCOMPATIBLES: [[&str; 2]; 2] = [["engelures", "gel"], ["insolation", "can
 
 pub fn compatibles(a: &str, b: &str) -> bool {
     !INCOMPATIBLES.iter().any(|[x, y]| (a == *x && b == *y) || (a == *y && b == *x))
+}
+
+// ---------------------------------------------------------------- modules nécessaires
+
+/// Ce qu'une carte demande aux réglages du serveur pour que son effet agisse, que sa parade existe et que
+/// ses deux voies puissent se gagner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Besoin {
+    Temperature,
+    /// L'air des pièces, suivi bloc par bloc.
+    Pieces,
+    Meteo,
+    /// Le vent qui souffle, et ses tempêtes.
+    Vent,
+    Hydratation,
+    Cultures,
+    Elevage,
+    Conservation,
+    /// Le jour des saisons : le mod règle le lever et le coucher.
+    Jour,
+    /// La nuit qui compte : sans elle, aucun réveil n'est noté.
+    Nuit,
+}
+
+impl Besoin {
+    pub fn tenu(self, r: &Reglages) -> bool {
+        let m = &r.modules;
+        match self {
+            Besoin::Temperature => m.temperature,
+            Besoin::Pieces => {
+                m.habitat && r.modele_habitat == ModeleHabitat::Thermique && (m.temperature || m.hydratation || m.nutrition || m.air)
+            }
+            Besoin::Meteo => m.meteo,
+            Besoin::Vent => r.vent_souffle(),
+            Besoin::Hydratation => m.hydratation,
+            Besoin::Cultures => m.cultures,
+            Besoin::Elevage => m.elevage,
+            Besoin::Conservation => m.conservation,
+            Besoin::Jour => m.jour_des_saisons(),
+            Besoin::Nuit => r.nuit_compte && m.temperature,
+        }
+    }
+}
+
+/// Les cartes qui dépendent d'un module ; les autres se tirent toujours.
+const BESOINS: [(&str, &[Besoin]); 29] = [
+    ("rouille", &[Besoin::Cultures]),
+    ("crue", &[Besoin::Meteo]),
+    ("troubles", &[Besoin::Hydratation]),
+    ("gelees", &[Besoin::Cultures]),
+    ("misesbas", &[Besoin::Elevage]),
+    ("ruches", &[Besoin::Cultures]),
+    ("seve", &[Besoin::Cultures]),
+    ("pluiedouce", &[Besoin::Meteo]),
+    ("vents", &[Besoin::Vent]),
+    ("canicule", &[Besoin::Temperature]),
+    // Nausée, soif, course coupée, lenteur : le module de l'eau les pose.
+    ("insolation", &[Besoin::Hydratation]),
+    ("marais", &[Besoin::Hydratation]),
+    ("secheresse", &[Besoin::Meteo]),
+    // La glacière se lit dans une pièce suivie.
+    ("mouches", &[Besoin::Conservation, Besoin::Pieces]),
+    ("troupeau", &[Besoin::Elevage]),
+    ("sources", &[Besoin::Hydratation]),
+    ("belleetoile", &[Besoin::Nuit]),
+    ("rhumatismes", &[Besoin::Temperature]),
+    // Sans vent, elle ne se lèverait plus de la saison.
+    ("brume", &[Besoin::Meteo]),
+    ("moisissure", &[Besoin::Conservation]),
+    ("tempetes", &[Besoin::Vent]),
+    ("bonsel", &[Besoin::Conservation]),
+    ("gel", &[Besoin::Temperature]),
+    ("nuit", &[Besoin::Jour]),
+    ("grippe", &[Besoin::Temperature, Besoin::Nuit]),
+    ("engelures", &[Besoin::Temperature, Besoin::Nuit]),
+    ("toux", &[Besoin::Elevage, Besoin::Pieces]),
+    ("neigedouce", &[Besoin::Temperature]),
+    ("cielcristal", &[Besoin::Nuit]),
+];
+
+/// Les modules que cette carte demande.
+pub fn besoins(id: &str) -> &'static [Besoin] {
+    BESOINS.iter().find(|(c, _)| *c == id).map_or(&[], |(_, b)| b)
+}
+
+/// Cette carte a-t-elle un sens avec ces réglages ?
+pub fn jouable(id: &str, r: &Reglages) -> bool {
+    besoins(id).iter().all(|b| b.tenu(r))
 }
 
 // ---------------------------------------------------------------- rangs
@@ -733,14 +827,14 @@ fn melanger(mut l: Vec<&'static Carte>, h: &mut Hasard) -> Vec<&'static Carte> {
     l
 }
 
-/// Tire la main d'une saison, la même pour la même graine. `maitresse` dit les cartes conjurées trois
-/// fois, qui ne reviennent plus.
-pub fn tirer(c: &Contexte, maitresse: &dyn Fn(&str) -> bool) -> Candidats {
+/// Tire la main d'une saison, la même pour la même graine. `ecartee` dit les cartes qui ne se tirent pas :
+/// conjurées trois fois, ou dont un module est coupé (`jouable`).
+pub fn tirer(c: &Contexte, ecartee: &dyn Fn(&str) -> bool) -> Candidats {
     let saison = saison_de(c.saison);
     let possibles = |genre: Genre| -> Vec<&'static Carte> {
         CARTES
             .iter()
-            .filter(|x| x.saison == saison && x.genre == genre && x.permise(c.climat) && !maitresse(x.id))
+            .filter(|x| x.saison == saison && x.genre == genre && x.permise(c.climat) && !ecartee(x.id))
             .collect()
     };
     let faveur = melanger(possibles(Genre::Faveur), &mut hasard(c, 0));
@@ -1084,6 +1178,13 @@ impl Progres {
     }
 }
 
+/// Le progrès d'un défi où l'on range des objets, après un conteneur qui en gardait `avant` et en garde
+/// `apres` : ce qu'on y met avance, ce qu'on en reprend recule. Le même sel, sorti et remis, ne compte
+/// qu'une fois ; celui rangé avant le présage compte dès qu'on le sort pour le ranger de nouveau.
+pub fn apres_un_depot(fait: u32, avant: u32, apres: u32, objectif: u32) -> u32 {
+    (i64::from(fait) + i64::from(apres) - i64::from(avant)).clamp(0, i64::from(objectif)) as u32
+}
+
 // ---------------------------------------------------------------- état d'un joueur
 
 /// Une carte en jeu, vue d'un joueur.
@@ -1292,10 +1393,10 @@ mod tests {
     }
 
     #[test]
-    fn une_relique_ne_sort_que_d_une_construction() {
+    fn une_relique_ne_sort_que_d_une_construction_ou_d_un_monstre() {
         for c in &CARTES {
             for d in c.defis.iter().flatten() {
-                assert!(d.relique.is_none() || matches!(d.but, But::Construction(_)), "{}", c.id);
+                assert!(d.relique.is_none() || matches!(d.but, But::Construction(_)) || matches!(d.sorte, Vaincre(_)), "{}", c.id);
                 assert!(d.n[0] >= 1 && d.n[1] >= d.n[0], "{}", c.id);
                 // Un objet du mod à prendre ou à servir vient bien d'un coffre du défi.
                 if let Prendre(o) | Utiliser(o, _, _) | Rapporter(o) = d.sorte
@@ -1400,6 +1501,32 @@ mod tests {
             let t = tirer(&contexte(g, 3), &|id| id == "grippe" || id == "gel");
             assert!(t.corps.iter().chain(&t.domaine).all(|c| c.id != "grippe" && c.id != "gel"));
         }
+    }
+
+    #[test]
+    fn un_module_coupe_ecarte_ses_cartes() {
+        let r = Reglages::default();
+        assert!(CARTES.iter().all(|c| jouable(c.id, &r)), "tout allumé, tout se tire");
+        // Chaque ligne de la table nomme une carte, une seule fois.
+        for (i, (id, b)) in BESOINS.iter().enumerate() {
+            assert!(carte(id).is_some() && !b.is_empty() && !BESOINS[..i].iter().any(|(autre, _)| autre == id), "{id}");
+        }
+        let mut sans = Reglages { nuit_compte: false, ..Reglages::default() };
+        assert!(!jouable("grippe", &sans) && !jouable("engelures", &sans) && jouable("scorbut", &sans));
+        sans.nuit_compte = true;
+        sans.vent_actif = false;
+        assert!(!jouable("tempetes", &sans) && !jouable("vents", &sans) && jouable("brume", &sans));
+        sans.modules.elevage = false;
+        sans.modules.conservation = false;
+        for g in 0..60 {
+            for s in 0..4 {
+                let t = tirer(&contexte(g, s), &|id| !jouable(id, &sans));
+                assert!(t.corps.iter().chain(&t.domaine).chain(&t.faveur).all(|c| jouable(c.id, &sans)));
+            }
+        }
+        assert!(!jouable("troupeau", &sans) && !jouable("mouches", &sans) && !jouable("toux", &sans));
+        let simple = Reglages { modele_habitat: ModeleHabitat::Simple, ..Reglages::default() };
+        assert!(!jouable("toux", &simple) && jouable("gel", &simple));
     }
 
     #[test]
@@ -1586,6 +1713,22 @@ mod tests {
         assert_eq!((p.fait[1], p.voies[1]), (8, false), "montrer ne fait pas gagner");
         p.montrer(Voie::B, 2, 8);
         assert_eq!(p.fait[1], 2);
+    }
+
+    #[test]
+    fn le_sel_range_compte_une_fois() {
+        assert_eq!(apres_un_depot(0, 0, 12, 12), 12);
+        assert_eq!(apres_un_depot(5, 30, 34, 12), 9, "ce qui était déjà là ne compte pas");
+        // Un sel sorti et remis douze fois reste un sel.
+        let mut fait = 0;
+        for _ in 0..12 {
+            fait = apres_un_depot(fait, 0, 1, 12);
+            fait = apres_un_depot(fait, 1, 0, 12);
+        }
+        assert_eq!(fait, 0);
+        // Une réserve déjà garnie : sortir les douze, puis les ranger.
+        assert_eq!(apres_un_depot(apres_un_depot(0, 12, 0, 12), 0, 12, 12), 12);
+        assert_eq!(apres_un_depot(10, 0, 64, 12), 12);
     }
 
     #[test]

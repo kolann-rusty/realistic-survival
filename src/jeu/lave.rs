@@ -43,7 +43,7 @@ fn concerne(host: &dyn Host, player: PlayerRef, stack: &ItemStack) -> bool {
 }
 
 fn prevenir(host: &mut dyn ServerHost, player: PlayerRef) {
-    let _ = player.action_bar(host, crate::jeu::eau::message(MESSAGE, vec![]));
+    crate::jeu::eau::barre(host, player, crate::jeu::eau::message(MESSAGE, vec![]));
 }
 
 /// Hook `fill_bucket` : un seau vide visant la source de lave en `pos` ne la prend pas. Le joueur

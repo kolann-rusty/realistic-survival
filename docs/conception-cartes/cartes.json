@@ -25,7 +25,7 @@
   "parade": "Champs en hauteur, chemins de planches, enduit imperméable.",
   "lien": "La mer déborde parce qu'on lui a pris son cœur.",
   "defi": "Le cœur de la mer",
-  "voie_a": "Trouver le trésor enfoui dont une épave garde le secret, et rendre le cœur de la mer à l'océan.",
+  "voie_a": "Trouver le trésor enfoui dont une épave garde le secret, et rendre le cœur de la mer à l'océan : clic droit, cœur en main, en mer.",
   "voie_b": "Rapporter une éponge d'un monument océanique.",
   "reste": "La barque passe partout, la pêche donne le double."
  },
@@ -53,8 +53,8 @@
   "declencheur": "Dès le premier jour du printemps.",
   "parade": "Bouillir, filtrer, recueillir la pluie.",
   "defi": "La source haute",
-  "voie_a": "Remplir une gourde au-dessus de Y 150 et la boire chez soi.",
-  "voie_b": "Remplir une gourde dans une grotte luxuriante et la boire chez soi.",
+  "voie_a": "Remplir une gourde vide au-dessus de Y 150 et la boire chez soi.",
+  "voie_b": "Remplir une gourde vide dans une grotte luxuriante et la boire chez soi.",
   "lien": "L'eau prise à la source n'a pas encore ramassé la boue."
  },
  {
@@ -68,8 +68,8 @@
   "parade": "Pantalon, chemins fauchés.",
   "lien": "La sorcière des marais connaît ce mal.",
   "defi": "Le remède de la sorcière",
-  "voie_a": "Trouver une cabane de sorcière et prendre la fiole posée dans son chaudron.",
-  "voie_b": "Rapporter 4 morceaux de résine d'un jardin pâle et s'en frotter."
+  "voie_a": "Trouver une cabane de sorcière et prendre la fiole dans le coffre marqué.",
+  "voie_b": "Rapporter 4 morceaux de résine d'un jardin pâle et s'en frotter (clic droit, un par un)."
  },
  {
   "id": "gelees",
@@ -176,7 +176,7 @@
   "lien": "Ces vents ont un maître : un Breeze, dans une chambre d'épreuve.",
   "defi": "Le maître du vent",
   "voie_a": "Vaincre un Breeze dans une chambre d'épreuve et planter son bâton au sommet de sa maison.",
-  "voie_b": "Allumer trois feux au sommet de trois collines, le même jour.",
+  "voie_b": "Allumer, le même jour, un feu au sommet de trois collines, à ciel ouvert, à plus de 300 blocs l'une de l'autre.",
   "reste": "Avant 11 h, on fait encore 1 400 blocs à pied."
  },
  {
@@ -234,7 +234,7 @@
   "lien": "Un pilleur a troublé une tombe. Il faut rendre ce qu'il a pris.",
   "defi": "Rendre au temple",
   "voie_a": "Trouver l'amulette dans l'épave du pilleur, puis la reposer dans un temple de la jungle.",
-  "voie_b": "Rapporter 4 membranes de Phantom et en doubler son oreiller."
+  "voie_b": "Rapporter 4 membranes de Phantom et en doubler son oreiller : clic droit sur son lit, les 4 en main."
  },
  {
   "id": "secheresse",
@@ -247,7 +247,7 @@
   "parade": "Paillage, rigoles, champs resserrés.",
   "defi": "L'eau d'en dessous",
   "voie_a": "Remplir une gourde dans une grotte luxuriante et la vider dans le chaudron de la maison.",
-  "voie_b": "Rapporter 8 blocs de glace d'un biome froid et les faire fondre près du champ.",
+  "voie_b": "Rapporter 8 blocs de glace d'un biome froid et les poser à moins de 8 blocs d'un champ : ils y fondent.",
   "lien": "L'eau profonde, versée au grand air, rappelle la pluie."
  },
  {
@@ -261,7 +261,7 @@
   "parade": "Saler, sécher, fumer le jour même. Descendre les coffres à la cave.",
   "defi": "La glacière",
   "voie_a": "Rapporter 4 blocs de glace d'un sommet et tenir une pièce sous 8 °C pendant deux jours.",
-  "voie_b": "Rapporter 12 sels d'une mine de sel gemme et remplir un tonneau.",
+  "voie_b": "Rapporter 12 sels d'une mine de sel gemme et les mettre dans un tonneau, chez soi.",
   "lien": "Le froid et le sel éloignent les mouches."
  },
  {
@@ -274,8 +274,8 @@
   "declencheur": "Plus de 8 bêtes dans le même enclos.",
   "parade": "Petits enclos, quarantaine, râtelier garni.",
   "defi": "Le sang neuf",
-  "voie_a": "Ramener vivantes deux bêtes de la même espèce, prises à plus de 1 000 blocs.",
-  "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre pour traiter l'enclos.",
+  "voie_a": "Ramener vivantes, en laisse, montées ou en barque, deux bêtes de la même espèce prises à plus de 1 000 blocs.",
+  "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre et les passer sur les bêtes de l'enclos (clic droit, un par un).",
   "lien": "Des bêtes venues d'ailleurs apportent un sang résistant."
  },
  {
@@ -322,7 +322,7 @@
   "icone": "bois",
   "effet": "Un champignon ronge les arbres du pays : une bûche coupée ne donne plus de planches, à peine de quoi brûler.",
   "declencheur": "Au huitième jour, et pour une année entière si rien n'est fait.",
-  "parade": "Faire des planches dès le présage, bâtir en pierre, garder ses coffres.",
+  "parade": "Faire des planches dès le présage, garder quelques bûches pour un feu de camp, bâtir en pierre.",
   "lien": "La souche mère pousse sur les vieux étais d'une mine abandonnée.",
   "defi": "La souche mère",
   "voie_a": "Trouver la mine abandonnée, brûler la souche mère et tenir le feu 3 min parmi les araignées.",
@@ -337,7 +337,7 @@
   "icone": "pillards",
   "effet": "Tous les cinq jours, une patrouille vient droit sur la maison, vole une bête et force un coffre.",
   "declencheur": "À partir du huitième jour, un cor sonne la veille.",
-  "parade": "Enclos fermé, golems, vivres à la cave, chien de garde.",
+  "parade": "Enclos fermé, golems, vivres à plus de 8 blocs sous terre, chien de garde.",
   "lien": "Ils ont un camp. Sans chef, ils se dispersent.",
   "defi": "L'avant-poste",
   "voie_a": "Prendre la bannière du capitaine dans un avant-poste de pillards.",
@@ -368,8 +368,8 @@
   "declencheur": "Deux jours de suite avec moins de 2 min de lumière du jour.",
   "parade": "Sortir à midi, varier les repas.",
   "defi": "Au-dessus des nuages",
-  "voie_a": "Voir le soleil se lever depuis Y 200 ou plus.",
-  "voie_b": "Rapporter 8 baies lumineuses d'une grotte luxuriante et en éclairer sa chambre.",
+  "voie_a": "Voir le soleil se lever, à ciel ouvert, depuis Y 200 ou plus.",
+  "voie_b": "Rapporter 8 baies lumineuses d'une grotte luxuriante et les planter au plafond de sa chambre, à moins de 8 blocs du lit.",
   "lien": "Une aube vue d'assez haut suffit à chasser le noir."
  },
  {
@@ -396,8 +396,8 @@
   "declencheur": "Réserve sans grille ni ouverture, ou air sous 90 %.",
   "parade": "Une grille de cuivre par cave, le grain à part.",
   "defi": "Le sel des profondeurs",
-  "voie_a": "Miner 12 sels gemmes et en garnir la réserve.",
-  "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre et y brûler une mèche.",
+  "voie_a": "Miner 12 sels dans le sel gemme et les ranger dans des coffres ou des tonneaux, chez soi.",
+  "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre et les brûler chez soi, dans un foyer ou un feu de camp allumé (clic droit, un par un).",
   "lien": "Le sel et le soufre tuent la moisissure."
  },
  {
@@ -490,7 +490,7 @@
   "parade": "Éclairer les abords, relier maison et étable par un couloir, travailler sous terre.",
   "lien": "Dans le jardin pâle, le cœur d'un grinceur boit la lumière.",
   "defi": "Le cœur pâle",
-  "voie_a": "Trouver un jardin pâle de nuit, prendre le cœur d'un grinceur et le brûler dans son foyer.",
+  "voie_a": "Trouver un jardin pâle de nuit, prendre le cœur d'un grinceur et le brûler dans son foyer allumé (clic droit).",
   "voie_b": "Fouiller une cité antique et en rapporter la lanterne sourde.",
   "reste": "Miner, soigner les bêtes, préparer le printemps."
  },
@@ -501,11 +501,11 @@
   "genre": "corps",
   "icone": "grippe",
   "effet": "Trois jours de fièvre (+1 °C) : Faiblesse, soif × 1,5, et le lit ne donne plus de bonus. Elle passe d'un joueur à l'autre à moins de 4 blocs.",
-  "declencheur": "Corps sous 36,5 °C pendant 5 min dans la journée, ou nuit dans une chambre sous 8 °C.",
+  "declencheur": "Corps sous 36,5 °C pendant 5 min dans la journée, ou au réveil d'une nuit sous 8 °C.",
   "parade": "Rester sec, chauffer la chambre, doubler son lit. Une tisane et un lit chaud raccourcissent d'un jour.",
   "defi": "La nuit bleue",
   "voie_a": "Dormir une nuit dans une grotte de glace, en sac de couchage, sans feu, et se réveiller à 36 °C ou plus.",
-  "voie_b": "Dormir en sac de couchage sur un sommet enneigé, au-dessus de Y 140.",
+  "voie_b": "La même nuit sur un sommet enneigé, au-dessus de Y 140 : sac de couchage, aucun feu à 8 blocs, réveil à 36 °C ou plus.",
   "lien": "Le corps qui a tenu une nuit à −30 °C ne craint plus le froid de la saison."
  },
  {
@@ -548,7 +548,7 @@
   "lien": "Les gens des neiges taillent des lunettes à fente étroite.",
   "defi": "Les lunettes d'os",
   "voie_a": "Trouver un igloo et prendre les lunettes d'os dans son coffre.",
-  "voie_b": "Vaincre un vagabond gelé sur une plaine enneigée et prendre son bandeau."
+  "voie_b": "Vaincre un vagabond gelé sur une plaine enneigée : il laisse son bandeau."
  },
  {
   "id": "toux",
@@ -560,7 +560,7 @@
   "declencheur": "Étable où l'air passe sous 80 %, ou plus de 12 bêtes dans la même pièce.",
   "parade": "Grille de cuivre, bêtes réparties en deux pièces, malade isolée.",
   "defi": "La fumigation",
-  "voie_a": "Rapporter 8 blocs de soufre d'une grotte de soufre et les brûler dans le foyer de l'étable.",
+  "voie_a": "Rapporter 8 blocs de soufre d'une grotte de soufre et les brûler dans un foyer allumé de l'étable (clic droit, un par un).",
   "voie_b": "Rapporter 4 poudres de Blaze du Nether et les brûler de même.",
   "lien": "La fumée de soufre assainit l'étable."
  },
@@ -575,7 +575,7 @@
   "parade": "Les réserves de l'automne, ou abattre une partie du troupeau et la saler.",
   "defi": "Le convoi",
   "voie_a": "Mener une mule ou un âne à un village situé à plus de 800 blocs, y échanger trois lots de vivres et rentrer avec la bête.",
-  "voie_b": "Ramener vivantes deux bêtes prises à plus de 1 000 blocs.",
+  "voie_b": "Ramener vivantes deux bêtes prises à plus de 1 000 blocs, en laisse, montées ou en barque.",
   "lien": "Les vivres viennent d'un pays que la disette n'a pas touché."
  },
  {
@@ -590,7 +590,7 @@
   "lien": "La meute suit une louve grise. Où elle va, ils vont.",
   "defi": "La louve grise",
   "voie_a": "Suivre sa piste jusqu'à une vieille taïga, puis l'apprivoiser ou la vaincre.",
-  "voie_b": "Déposer 16 viandes à plus de 500 blocs, trois nuits de suite."
+  "voie_b": "Jeter au sol 16 viandes, la nuit tombée, à plus de 500 blocs, trois nuits de suite."
  },
  {
   "id": "boissec",

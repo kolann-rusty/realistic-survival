@@ -96,6 +96,14 @@ pub const HAUTEUR_DE_L_AUBE: i32 = 200;
 /// Secondes à passer là-haut pendant le lever.
 pub const SECONDES_D_AUBE: u32 = 8;
 
+/// Les baies lumineuses éclairent la chambre jusqu'à tant de blocs du lit.
+pub const BAIES_PRES_DU_LIT: i32 = 8;
+
+/// Ce point est-il dans la chambre, autour du lit ?
+pub fn dans_la_chambre(lit: [i32; 3], p: [i32; 3]) -> bool {
+    super::lieux::distance(lit, p) <= BAIES_PRES_DU_LIT as f32 && (lit[1] - p[1]).abs() <= BAIES_PRES_DU_LIT
+}
+
 /// L'heure solaire `heure` est-elle celle du lever ? Une demi-heure, vingt-cinq secondes de jeu environ.
 pub fn aube(heure: f32) -> bool {
     heure.is_finite() && (6.0..6.5).contains(&heure)
@@ -613,6 +621,12 @@ mod tests {
         for s in 0..presence {
             n.seconde(jour, s < lumiere, 120);
         }
+    }
+
+    #[test]
+    fn la_chambre_va_jusqu_a_huit_blocs_du_lit() {
+        assert!(dans_la_chambre([0, 64, 0], [8, 72, 0]));
+        assert!(!dans_la_chambre([0, 64, 0], [9, 64, 0]) && !dans_la_chambre([0, 64, 0], [0, 73, 0]));
     }
 
     #[test]

@@ -6,8 +6,8 @@ MESSAGES = {
     # La grippe.
     "hiver_grippe_froid": ("Vous avez pris froid : la grippe couve. Demain, la fièvre.",
                            "You have caught a chill: the flu is brewing. Fever tomorrow."),
-    "hiver_grippe_chambre": ("Une nuit dans une chambre sous 8 °C : la grippe couve. Demain, la fièvre.",
-                             "A night in a bedroom below 8 °C: the flu is brewing. Fever tomorrow."),
+    "hiver_grippe_chambre": ("Réveil transi, après une nuit sous 8 °C : la grippe couve. Demain, la fièvre.",
+                             "You wake chilled after a night below 8 °C: the flu is brewing. Fever tomorrow."),
     "hiver_grippe_contact": ("Un malade vous a passé la grippe : elle couve. Demain, la fièvre.",
                              "Someone sick gave you the flu: it is brewing. Fever tomorrow."),
     "hiver_grippe_fievre": ("La fièvre monte : faiblesse et soif. Une tisane et une nuit au chaud (16 °C) la raccourcissent d'un jour.",
@@ -70,7 +70,7 @@ MESSAGES = {
     "hiver_offrande_peu": ("Viandes au sol : %s sur %s", "Meat on the ground: %s of %s"),
     "hiver_offrande": ("La meute viendra manger ici. Nuit %s sur %s, sans en manquer une.", "The pack will feed here. Night %s of %s, without missing one."),
     # La disette.
-    "hiver_disette_vivres": ("La disette : ce village n'a plus de vivres à vendre.", "Famine: this village has no food left to sell."),
+    "hiver_disette_vivres": ("La disette : ce village n'a plus de vivres à vendre.", "The Lean Season: this village has no food left to sell."),
     "hiver_disette_peche": ("Le poisson manque : rien au bout de la ligne.", "Fish are scarce: nothing on the line."),
     "hiver_convoi_sans_bete": ("Pour le convoi, venez avec une mule, un âne ou un lama apprivoisé.",
                                "For the convoy, come with a tamed mule, donkey or llama."),

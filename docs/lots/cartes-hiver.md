@@ -15,7 +15,7 @@ Les effets, les parades et les défis des 13 cartes de l'hiver (`docs/conception
 
 | Carte | Effet | Parade | Défis codés ici |
 |---|---|---|---|
-| Grippe | 5 min sous 36,5 °C dans la journée, nuit sous 8 °C, ou 5 min à moins de 4 blocs d'un malade. Un jour d'incubation, trois de fièvre : +1 °C, Faiblesse I, soif × 1,5, plus de cœur doré au réveil. Une fois tous les 8 jours | Tisane et nuit à 16 °C : un jour de moins | A et B : la nuit bleue, avec la raison d'un échec |
+| Grippe | 5 min sous 36,5 °C dans la journée, réveil sous 36,5 °C après une nuit sous 8 °C, ou 5 min à moins de 4 blocs d'un malade. Un jour d'incubation, trois de fièvre : +1 °C, Faiblesse I, soif × 1,5, plus de cœur doré au réveil. Une fois tous les 8 jours | Tisane et nuit à 16 °C : un jour de moins | A et B : la nuit bleue, avec la raison d'un échec |
 | Engelures | Une minute sous 35 °C : un cœur de moins, trois au plus | Une nuit à 16 °C rend un cœur ; tous rendus à la fin de la carte | A : 8 poissons, bouchon en mer gelée, glace à 3 blocs |
 | Scorbut | 5 jours sans végétal (prévenu au 3e) : un soin naturel sur trois, un repas coûte de l'épuisement | Trois repas de végétaux, à 5 min d'écart | B : 16 baies cueillies à la main en taïga, six par repas au plus |
 | Neige aveugle | Tête nue sur la neige en plein soleil : voile blanc dès 30 s, une minute de Cécité à 2 min | Un casque, l'ombre | aucun (socle) |

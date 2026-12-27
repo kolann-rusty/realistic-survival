@@ -24,7 +24,7 @@ fn borne(force: f32) -> f32 {
 pub const GRIPPE_T_CORPS: f32 = 36.5;
 /// Secondes sous ce froid, dans une journée, qui donnent la grippe.
 pub const GRIPPE_FROID: f32 = 300.0;
-/// Une nuit dans une chambre plus froide la donne aussi.
+/// Une nuit dans une chambre plus froide la donne aussi, si le corps s'y est refroidi (`GRIPPE_T_CORPS`).
 pub const GRIPPE_CHAMBRE: f32 = 8.0;
 /// Secondes, dans une journée, à moins de `GRIPPE_DISTANCE` blocs d'un malade.
 pub const GRIPPE_CONTACT: f32 = 300.0;
@@ -125,12 +125,13 @@ impl Grippe {
         }
     }
 
-    /// Une nuit dans une chambre à `chambre` °C : elle soigne le malade au chaud, et la donne au froid.
-    pub fn nuit(&mut self, maintenant: i64, chambre: f32, force: f32) -> Option<Source> {
+    /// Une nuit dans une chambre à `chambre` °C, le corps à `t_corps` au réveil : elle soigne le malade au
+    /// chaud ; au froid, elle la donne à qui s'est refroidi. Un bon couchage en protège donc.
+    pub fn nuit(&mut self, maintenant: i64, chambre: f32, t_corps: f32, force: f32) -> Option<Source> {
         if self.etat(maintenant, force) == EtatGrippe::Fievre {
             self.lit_chaud |= chambre >= CHAMBRE_CHAUDE;
         }
-        if chambre < GRIPPE_CHAMBRE && self.peut_la_prendre(maintenant) {
+        if chambre < GRIPPE_CHAMBRE && t_corps < GRIPPE_T_CORPS && self.peut_la_prendre(maintenant) {
             return self.prendre(maintenant, Source::Nuit);
         }
         None
@@ -732,17 +733,20 @@ mod tests {
         // Au rang II, elle dure moitié plus.
         assert_eq!(g.etat(prise + 5 * JOUR, 1.5), EtatGrippe::Fievre);
         // Une fois tous les huit jours.
-        assert_eq!(g.nuit(prise + 6 * JOUR, -5.0, 1.0), None);
-        assert_eq!(g.nuit(prise + 8 * JOUR, -5.0, 1.0), Some(Source::Nuit));
+        assert_eq!(g.nuit(prise + 6 * JOUR, -5.0, 36.0, 1.0), None);
+        // Au chaud dans un sac doublé, l'air froid ne la donne pas ; ni une chambre tiède à un corps frais.
+        assert_eq!(g.nuit(prise + 8 * JOUR, -5.0, 36.5, 1.0), None);
+        assert_eq!(g.nuit(prise + 8 * JOUR, 8.0, 36.0, 1.0), None);
+        assert_eq!(g.nuit(prise + 8 * JOUR, -5.0, 36.4, 1.0), Some(Source::Nuit));
     }
 
     #[test]
     fn une_tisane_et_un_lit_chaud_retirent_un_jour() {
         let mut g = Grippe { prise: Some(0), ..Grippe::default() };
         // Avant la fièvre, la chambre chaude ne compte pas encore.
-        assert_eq!(g.nuit(JOUR / 2, 18.0, 1.0), None);
+        assert_eq!(g.nuit(JOUR / 2, 18.0, 37.0, 1.0), None);
         assert!(!g.lit_chaud);
-        g.nuit(2 * JOUR, 18.0, 1.0);
+        g.nuit(2 * JOUR, 18.0, 37.0, 1.0);
         assert!(g.lit_chaud);
         assert_eq!(g.etat(3 * JOUR, 1.0), EtatGrippe::Fievre, "le lit seul ne suffit pas");
         g.tisane = true;

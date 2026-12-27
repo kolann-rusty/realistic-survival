@@ -101,9 +101,26 @@ pub(crate) fn nom_de_l_eau(p: Provenance) -> Text {
     Text::translate(format!("eau.realistic_survival.{}", p.code()), vec![])
 }
 
+/// Quand chaque joueur a lu son dernier message au-dessus de la barre d'objets, en tics de jeu.
+static DITS: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Le temps de lire un message avant qu'une ligne reposée sans cesse ne le remplace.
+const TEMPS_DE_LIRE: i64 = 60;
+
+/// Un message vient-il de s'afficher au-dessus de la barre ? La ligne de la boussole attend alors.
+pub(crate) fn message_a_lire(joueur: u128) -> bool {
+    let maintenant = crate::jeu::etat::game_time();
+    crate::jeu::etat::verrou(&DITS).get(&joueur).is_some_and(|t| (0..TEMPS_DE_LIRE).contains(&(maintenant - t)))
+}
+
 /// Un message au-dessus de la barre d'objets.
 pub(crate) fn dire(host: &mut dyn ServerHost, player: PlayerRef, cle: &str, args: Vec<Text>) {
-    let _ = player.action_bar(host, message(cle, args));
+    barre(host, player, message(cle, args));
+}
+
+/// Un texte déjà composé au-dessus de la barre d'objets, gardé le temps de le lire.
+pub(crate) fn barre(host: &mut dyn ServerHost, player: PlayerRef, texte: Text) {
+    crate::jeu::etat::verrou(&DITS).insert(player.uuid(), crate::jeu::etat::game_time());
+    let _ = player.action_bar(host, texte);
 }
 
 /// Un message gardé dans la discussion, pour ce qui doit se relire (un champ mort la nuit).
@@ -697,11 +714,13 @@ pub fn recettes_du_feu() -> Vec<(String, Vec<u8>)> {
 pub fn oublier_le_monde() {
     attentes().clear();
     derniers_clics().clear();
+    crate::jeu::etat::verrou(&DITS).clear();
 }
 
 pub fn oublier(uuid: u128) {
     attentes().remove(&uuid);
     derniers_clics().remove(&uuid);
+    crate::jeu::etat::verrou(&DITS).remove(&uuid);
 }
 
 #[cfg(test)]

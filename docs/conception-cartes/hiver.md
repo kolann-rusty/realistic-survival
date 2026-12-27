@@ -99,7 +99,7 @@ Dans cette étape, les maux du corps sont **la grippe** et **le scorbut** ; ceux
 
 | Carte | Comment le jeu la déclenche | Valeurs | Comment elle se lève |
 |---|---|---|---|
-| La grippe | Compteur du froid : 5 min sous 36,5 °C dans la journée, ou une nuit sous 8 °C. Contagion : 5 min à moins de 4 blocs | Incubation 1 jour, durée 3 jours, 2 avec tisane et lit chaud. Fièvre +1 °C, Faiblesse I, soif × 1,5. Une seule fois tous les 8 jours | Réveil à 36 °C ou plus, dans un sac de couchage, en grotte de glace ou au-dessus de Y 140, sans feu à 8 blocs |
+| La grippe | Compteur du froid : 5 min sous 36,5 °C dans la journée, ou un réveil sous 36,5 °C après une nuit sous 8 °C. Contagion : 5 min à moins de 4 blocs | Incubation 1 jour, durée 3 jours, 2 avec tisane et lit chaud. Fièvre +1 °C, Faiblesse I, soif × 1,5. Une seule fois tous les 8 jours | Réveil à 36 °C ou plus, dans un sac de couchage, en grotte de glace ou au-dessus de Y 140, sans feu à 8 blocs |
 | Le scorbut | 5 jours sans végétal avalé | Guérison naturelle ÷ 3, jusqu'à 3 repas de végétaux | Tonneau de baies d'un village de la taïga, ou 16 baies cueillies en taïga |
 | La toux des étables | Air de l'étable sous 80 %, ou plus de 12 bêtes suivies dans la pièce | +6 de stress par jour, plus de produit, une contagion par jour | 8 soufres ou 4 poudres de Blaze brûlés dans un foyer de l'étable |
 | Les loups affamés | Une nuit sur trois, si une bête d'élevage dort dehors ou sans lumière | 3 à 5 loups. Ils repartent avec une bête, jamais plus d'une par nuit | Louve grise apprivoisée ou vaincue, ou 16 viandes déposées trois nuits de suite |

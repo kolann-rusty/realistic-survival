@@ -53,6 +53,8 @@ Puis une ligne dans `jeu/cartes.rs` : `const ABONNES: … = &[crate::jeu::cartes
 - **Lieu** : `lieux::pres_du_lieu(h, joueur, id, voie)` rend 0 quand le joueur y est, sinon la distance.
 - **Changer un défi** : sa ligne de `CARTES` (`domaine/cartes.rs`). Une voie notée `Rapporter` se gagne au retour chez soi.
   Quand la saison code le geste final (garnir la réserve, semer), passer la voie en `Action` et appeler `avancer`.
+- **Module nécessaire** : si l'effet, la parade ou une voie dépend d'un module, l'ajouter à `BESOINS` ; la carte ne se tire
+  pas quand il est coupé.
 - **Autre relique** : `lieux::relique("realistic_survival:…", id, voie)` à `Evenement::Exposee`. Elle n'est pas gardée
   dans la sauvegarde : la redemander au démarrage du monde, ou la mettre dans la table.
 - Une étape longue (une nuit, trois minutes de feu) : compter dans le module de la saison, puis `avancer` d'une unité.
@@ -61,10 +63,10 @@ Puis une ligne dans `jeu/cartes.rs` : `const ABONNES: … = &[crate::jeu::cartes
 
 | Sorte | Mené par | Cartes |
 |---|---|---|
-| `Rapporter` | le socle | crue B, misesbas B, canicule B, secheresse B, mouches B, troupeau B, noir B, moisissure A et B, tempetes B, nuit B, engelures B, scorbut A |
+| `Rapporter` | le socle | crue B, canicule B, tempetes B, nuit B, engelures B, scorbut A |
 | `Prendre` | le socle | tiques A, pillards A, neigeaveugle A |
 | `Utiliser` (clic droit) | le socle | rouille A et B, crue A, tiques B, reves A, brume A |
-| `Vaincre` | le socle | neigeaveugle B |
+| `Vaincre` | le socle | neigeaveugle B ; chaque vagabond vaincu au bon endroit laisse la relique de la voie |
 | `Etre` | le socle | aucune pour l'instant |
 | `Action` | la saison | toutes les autres : sans leur code, ces voies ne se gagnent que par la commande |
 
@@ -114,7 +116,7 @@ deux règles proches.
   distances ne sont justes que pour lui.
 - Le Nether n'est pas vérifié : une voie du Nether compte toujours comme possible.
 - Une relique perdue (lave, coffre détruit) n'est pas remplacée ; l'autre voie reste ouverte.
-- `stray_headband`, `ember_pot`, `sky_iron`, `bitter_bark`, `bitter_brew` sont déclarés, mais rien ne les donne encore en
+- `ember_pot`, `sky_iron`, `bitter_bark`, `bitter_brew` sont déclarés, mais rien ne les donne encore en
   jeu, sauf les deux qui servent de relique de fléau (`ember_pot`, `sky_iron`).
 
 ## À essayer en jeu
@@ -141,7 +143,7 @@ Rien de ce lot n'a tourné en jeu. Les points marqués ★ reposent sur l'interf
 | `poser bois`, descendre dans la mine | ★ la souche dans le premier wagonnet ou un coffre marqué, jamais posé en surface |
 | `poser scorbut`, tonneau en main, revenir à moins de 32 blocs du lit | la carte se conjure ; à 40 blocs, non |
 | `poser brume`, `/give` de `captain_lantern`, clic droit loin puis près du lit | « Cela ne sert que chez vous », puis conjurée |
-| `poser neigeaveugle`, vaincre un vagabond en plaine enneigée | ★ la voie B avance |
+| `poser neigeaveugle`, vaincre un vagabond en plaine enneigée | ★ la voie B avance et son bandeau tombe |
 | `/survie saison fixer 78`, puis 82, puis 85 (monde âgé de plus de 28 jours, sans fléau tiré) | au 78, la main de l'automne sauté se tire et s'annonce (rattrapage) ; au 82, le présage d'hiver (dès le 78 avec un fléau) ; au 85, le début |
 | Mourir, changer de dimension, quitter et revenir | la main, les progrès et l'album restent ; le présage ne se redit pas |
 | `[modules] cartes = false`, enregistrer | l'onglet disparaît, `/survie cartes` dit « coupées » ; remis à `true`, la main revient |

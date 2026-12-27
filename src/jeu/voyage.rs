@@ -640,7 +640,7 @@ pub fn refuge(uuid: u128, ici: [i32; 3], maison: [i32; 3]) -> ([i32; 3], bool) {
     regles::refuge(ici, Some(maison), haltes).unwrap_or((maison, false))
 }
 
-fn est_un_coffre(nom: &str) -> bool {
+pub(crate) fn est_un_coffre(nom: &str) -> bool {
     nom == "minecraft:barrel" || nom.starts_with("minecraft:") && nom.ends_with("chest") && nom != "minecraft:ender_chest"
 }
 

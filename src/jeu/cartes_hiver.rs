@@ -29,6 +29,7 @@ use crate::domaine::nutrition;
 use crate::domaine::retour::cap;
 use crate::domaine::voyage::RAYON_SANS_FEU;
 use crate::jeu::etat::{self, Garde, HIVER_BETE, HIVER_JOUEUR, HIVER_MONDE, HIVER_VOILE, JOUEUR};
+use crate::jeu::cartes::progres;
 use crate::jeu::lecture::bloc_a;
 use crate::jeu::{betes, cartes, eau, foyer, gourde, lieux, nuit, serveur, thermique};
 
@@ -152,13 +153,6 @@ fn ouverte(id: &str) -> bool {
 /// Et ce joueur ne l'a pas déjà conjurée pour lui.
 fn ouverte_pour(uuid: u128, id: &str) -> bool {
     ouverte(id) && (!cartes::active(id) || cartes::active_pour(uuid, id))
-}
-
-/// Le progrès commun d'une voie (épreuve du domaine, fléau) et son objectif.
-fn progres(id: &str, voie: Voie) -> Option<(u32, u32)> {
-    let m = cartes::monde()?;
-    let c = m.trouver(id)?;
-    Some((c.progres.fait[voie.index()], c.carte()?.defi(voie)?.objectif(c.rang())))
 }
 
 fn nombre(n: impl ToString) -> Text {
@@ -558,7 +552,7 @@ fn au_reveil(h: &mut dyn ServerHost, joueur: PlayerRef, r: &nuit::Reveil, t: i64
     let gagnee = nuit_bleue(h, joueur, r);
     if cartes::active_pour(uuid, "grippe") && !gagnee {
         let force = cartes::force("grippe");
-        if let Some(Some(source)) = modifier_corps(h, uuid, |c| c.grippe.nuit(t, r.t_chambre, force)) {
+        if let Some(Some(source)) = modifier_corps(h, uuid, |c| c.grippe.nuit(t, r.t_chambre, r.t_corps, force)) {
             dire_la_grippe(h, joueur, source);
         }
     }
@@ -804,11 +798,13 @@ enum Offrande {
 }
 
 impl Geste {
-    fn carte(self) -> &'static str {
+    /// Les cartes que ce geste sert. Le soufre assainit l'étable, ou la réserve (« La moisissure », automne).
+    fn cartes(self) -> &'static [&'static str] {
         match self {
-            Geste::Bruler(Offrande::Soufre | Offrande::Poudre) => "toux",
-            Geste::Bruler(Offrande::Coeur) => "nuit",
-            Geste::PrendreUneBraise | Geste::Bruler(Offrande::Braise) => "gel",
+            Geste::Bruler(Offrande::Soufre) => &["toux", "moisissure"],
+            Geste::Bruler(Offrande::Poudre) => &["toux"],
+            Geste::Bruler(Offrande::Coeur) => &["nuit"],
+            Geste::PrendreUneBraise | Geste::Bruler(Offrande::Braise) => &["gel"],
         }
     }
 }
@@ -851,7 +847,7 @@ pub fn clic(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, pos: [i32; 3]
         return false;
     }
     let nether = joueur.dimension(h).is_some_and(|d| d.to_string() == lieux::NETHER);
-    let Some(g) = geste(h, level, nether, pos, &id).filter(|g| ouverte(g.carte())) else { return false };
+    let Some(g) = geste(h, level, nether, pos, &id).filter(|g| g.cartes().iter().any(|id| ouverte(id))) else { return false };
     match g {
         Geste::PrendreUneBraise => prendre_une_braise(h, joueur, main, tenu),
         Geste::Bruler(o) => bruler(h, joueur, main, level, pos, tenu, o),
@@ -864,11 +860,11 @@ pub fn clic_client(h: &dyn ClientHost, joueur: PlayerRef, level: LevelRef, pos: 
     let Some(tenu) = tenu else { return false };
     let vue = cartes::vue_client();
     let ouverte = |id: &str| vue.0.actif && vue.0.trouver(id).is_some_and(|c| !c.conjuree);
-    if !["toux", "nuit", "gel"].into_iter().any(ouverte) {
+    if !["toux", "moisissure", "nuit", "gel"].into_iter().any(ouverte) {
         return false;
     }
     let nether = joueur.dimension(h).is_some_and(|d| d.to_string() == lieux::NETHER);
-    geste(h, level, nether, pos, &tenu.item().id(h)).is_some_and(|g| ouverte(g.carte()))
+    geste(h, level, nether, pos, &tenu.item().id(h)).is_some_and(|g| g.cartes().iter().any(|id| ouverte(id)))
 }
 
 fn bruler(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, level: LevelRef, pos: [i32; 3], tenu: &ItemStack, o: Offrande) {
@@ -882,14 +878,16 @@ fn bruler(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, level: LevelRef
         eau::dire(h, joueur, "hiver_feu_eteint", vec![]);
         return;
     }
+    let etable = autour(h, level, pos, regles::FOYER_DE_L_ETABLE, 4.0).into_iter().any(|e| elevage::est_du_betail(&sorte(h, e)));
     let (carte, voie) = match o {
+        // Les deux cartes ouvertes ensemble : près des bêtes, l'étable d'abord.
+        Offrande::Soufre if ouverte("moisissure") && !(etable && ouverte("toux")) => ("moisissure", Voie::B),
         Offrande::Soufre => ("toux", Voie::A),
         Offrande::Poudre => ("toux", Voie::B),
         _ => ("nuit", Voie::A),
     };
     if carte == "toux" {
-        let r = regles::FOYER_DE_L_ETABLE;
-        if !autour(h, level, pos, r, 4.0).into_iter().any(|e| elevage::est_du_betail(&sorte(h, e))) {
+        if !etable {
             eau::dire(h, joueur, "hiver_pas_une_etable", vec![]);
             return;
         }
@@ -1915,7 +1913,7 @@ mod tests {
     fn chaque_geste_a_sa_carte() {
         use crate::domaine::cartes::carte;
         for g in [Geste::PrendreUneBraise, Geste::Bruler(Offrande::Soufre), Geste::Bruler(Offrande::Coeur), Geste::Bruler(Offrande::Braise)] {
-            assert!(carte(g.carte()).is_some());
+            assert!(g.cartes().iter().all(|id| carte(id).is_some()));
         }
         // Les biomes et les distances des défis viennent de la table des cartes.
         assert_eq!(carte("disette").and_then(|c| c.defi(Voie::A)).map(|d| d.min as f32), Some(regles::DISETTE_VILLAGES));

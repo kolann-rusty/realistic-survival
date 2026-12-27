@@ -640,6 +640,10 @@ impl Geste {
         if self.ecrire(host, TONNEAU, Some(Reserve::Tonneau(apres))) {
             son(host, self.player, if id == LAIT { "minecraft:item.bucket.empty" } else { "minecraft:block.barrel.close" });
             self.decrire_tonneau(host, apres);
+            if id == SEL {
+                // Le sel d'un défi des cartes (« Les mouches », « La moisissure »).
+                crate::jeu::cartes_depots::sel_au_tonneau(host, self.player, self.pos, pris as u32);
+            }
         } else if id != LAIT {
             self.rendre(host, s, pris as u32);
         }

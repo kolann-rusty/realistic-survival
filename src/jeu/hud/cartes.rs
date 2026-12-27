@@ -215,8 +215,17 @@ impl Texte<'_> {
     }
 }
 
-/// L'effet, ce qui le déclenche, la parade : « aucun effet caché ». `jour` : le jour du calendrier.
-pub fn lignes_effet(c: &CarteVue, jour: i64, l: &Langue, lire: Lire, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<Ligne> {
+/// Cette faveur est-elle venue sans épreuve (première saison, ou `epreuves = 0`) ? Rien ne peut alors la doubler.
+/// Une épreuve de la même main commence pendant la saison de la faveur ; une plus ancienne qui dure encore n'en est
+/// pas.
+fn faveur_seule(c: &CarteVue, main: &[CarteVue]) -> bool {
+    let mal = |id: &str| regles::carte(id).is_some_and(|x| x.genre.mal());
+    !mal(&c.id) && !main.iter().any(|x| mal(&x.id) && (c.debut..c.fin).contains(&x.debut))
+}
+
+/// L'effet, ce qui le déclenche, la parade : « aucun effet caché ». `jour` : le jour du calendrier ; `seule` :
+/// `faveur_seule`.
+pub fn lignes_effet(c: &CarteVue, seule: bool, jour: i64, l: &Langue, lire: Lire, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<Ligne> {
     let mut t = Texte { lignes: Vec::new(), mesure };
     let Some(carte) = regles::carte(&c.id) else { return t.lignes };
     t.bloc(&champ(lire, &c.id, "nom").unwrap_or_default(), couleur_du_genre(carte.genre), true);
@@ -240,6 +249,10 @@ pub fn lignes_effet(c: &CarteVue, jour: i64, l: &Langue, lire: Lire, mesure: &dy
     t.partie(&l.texte("cartes_titre_quand"), champ(lire, &c.id, "declencheur"));
     t.partie(&l.texte("cartes_titre_parade"), champ(lire, &c.id, "parade"));
     t.partie(&l.texte("cartes_titre_reste"), champ(lire, &c.id, "reste"));
+    if seule {
+        t.bloc(&l.texte("cartes_faveur_seule"), GRIS, false);
+        return t.lignes;
+    }
     let doublee = l.texte(if c.doublee { "cartes_titre_doublee_oui" } else { "cartes_titre_doublee" });
     t.partie(&doublee, champ(lire, &c.id, "doublee"));
     t.lignes
@@ -254,11 +267,11 @@ fn ligne_du_lieu(v: &regles::LieuVu, l: &Langue, lire: Lire) -> String {
 }
 
 /// Le défi, ses deux voies, leur progrès et leur direction.
-pub fn lignes_defi(c: &CarteVue, boussole: bool, l: &Langue, lire: Lire, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<Ligne> {
+pub fn lignes_defi(c: &CarteVue, seule: bool, boussole: bool, l: &Langue, lire: Lire, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<Ligne> {
     let mut t = Texte { lignes: Vec::new(), mesure };
     let Some(carte) = regles::carte(&c.id) else { return t.lignes };
     if !carte.genre.mal() {
-        t.bloc(&l.texte("cartes_faveur_sans_defi"), g::PARCHEMIN, false);
+        t.bloc(&l.texte(if seule { "cartes_faveur_seule" } else { "cartes_faveur_sans_defi" }), g::PARCHEMIN, false);
         // « Le bon cap » doublé : la construction révélée.
         if let Some(v) = &c.lieux[0] {
             t.bloc(&l.texte("cartes_revele"), GRIS, false);
@@ -272,6 +285,10 @@ pub fn lignes_defi(c: &CarteVue, boussole: bool, l: &Langue, lire: Lire, mesure:
         t.bloc(&l.texte("cartes_etat_conjuree"), OR, false);
     } else {
         t.bloc(&l.texte(if rang.deux_voies() { "cartes_deux_voies" } else { "cartes_une_des_voies" }), GRIS, false);
+        // Les textes des voies disent les nombres du rang I ; les barres, ceux du rang de la carte.
+        if carte.defis.iter().flatten().any(|d| d.objectif(rang) > d.objectif(Rang::I)) {
+            t.bloc(&l.texte("cartes_defi_rang"), g::BRAISE_CLAIRE, false);
+        }
     }
     for (voie, nom) in Voie::TOUTES.into_iter().zip(["voie_a", "voie_b"]) {
         let Some(defi) = carte.defi(voie) else { continue };
@@ -338,8 +355,8 @@ pub fn legende_de_l_album(survol: Option<usize>, collection: &Collection, l: &La
     [champ(lire, c.id, "nom").unwrap_or_default(), sort]
 }
 
-/// Ce qui distingue un texte déjà mis en page : la vue, la carte, la langue, le jour.
-type Cle = (Vue, bool, i64, String, CarteVue);
+/// Ce qui distingue un texte déjà mis en page : la vue, la boussole, la faveur seule, le jour, la langue, la carte.
+type Cle = (Vue, bool, bool, i64, String, CarteVue);
 
 /// La dernière mise en page : couper le texte à chaque image coûterait pour rien.
 static TEXTE: Mutex<Option<(Cle, Arc<Vec<Ligne>>)>> = Mutex::new(None);
@@ -430,12 +447,13 @@ pub fn dessiner(host: &dyn ClientHost, draw: &mut dyn DrawContext, ix: f32, iy: 
         texte(draw, &champ(&lire, &c.id, "nom").unwrap_or_default(), z[0], z[1] + h + 3.0, g::PARCHEMIN, true, true);
         return;
     }
-    let cle: Cle = (v, vue_recue.boussole, jour, l.texte("cartes_titre_effet"), c.clone());
+    let seule = faveur_seule(c, &vue_recue.cartes);
+    let cle: Cle = (v, vue_recue.boussole, seule, jour, l.texte("cartes_titre_effet"), c.clone());
     let lignes = {
         let mesure = super::mesureur(draw);
         mise_en_page(cle, || match v {
-            Vue::Defi => lignes_defi(c, vue_recue.boussole, l, &lire, &mesure),
-            _ => lignes_effet(c, jour, l, &lire, &mesure),
+            Vue::Defi => lignes_defi(c, seule, vue_recue.boussole, l, &lire, &mesure),
+            _ => lignes_effet(c, seule, jour, l, &lire, &mesure),
         })
     };
     let visibles = (z[3] / LIGNE_H).floor() as usize;
@@ -538,10 +556,10 @@ mod tests {
             let t = essais::table(nom);
             let lire = |cle: &str| t.get(cle).cloned();
             for c in &CARTES {
-                let lignes = lignes_effet(&vue_de(c.id), 84, &l, &lire, &mesure);
+                let lignes = lignes_effet(&vue_de(c.id), false, 84, &l, &lire, &mesure);
                 assert!(lignes.len() >= 5, "{nom} {}", c.id);
                 assert!(lignes.iter().all(|x| mesure(&x.texte, x.gras) <= LIGNE_L + 0.1 || !x.texte.contains(' ')), "{nom} {}", c.id);
-                let defi = lignes_defi(&vue_de(c.id), true, &l, &lire, &mesure);
+                let defi = lignes_defi(&vue_de(c.id), false, true, &l, &lire, &mesure);
                 assert!(!defi.is_empty() && defi.iter().all(|x| !x.texte.contains("cartes ")), "{nom} {} {}", c.id, joint(&defi));
             }
         }
@@ -550,7 +568,7 @@ mod tests {
         let lire = |cle: &str| t.get(cle).cloned();
         let mut c = vue_de("gel");
         c.conjurations = 1;
-        let texte = joint(&lignes_effet(&c, 84, &l, &lire, &mesure));
+        let texte = joint(&lignes_effet(&c, false, 84, &l, &lire, &mesure));
         assert!(texte.starts_with("Le grand hiver"), "{texte}");
         assert!(texte.contains("rang II") && texte.contains("dans 7 jours"), "{texte}");
     }
@@ -573,20 +591,46 @@ mod tests {
             nuit: Some(-20),
         };
         c.lieux[0] = Some(lieu);
-        let lignes = lignes_defi(&c, true, &l, &lire, &mesure);
+        let lignes = lignes_defi(&c, false, true, &l, &lire, &mesure);
         let texte = joint(&lignes);
         assert!(texte.contains("soufre : 5 sur 8"), "{texte}");
         assert!(texte.contains("Grottes de soufre, au nord-est de la maison, un jour et demi de marche"), "{texte}");
         assert!(texte.contains("nuit vers -20"), "{texte}");
         assert_eq!(lignes.iter().filter_map(|l| l.barre).next(), Some(0.625));
+        // Au rang II, le défi demande plus que son texte ne le dit.
+        assert!(!texte.contains("davantage"), "{texte}");
+        let plus_dure = CarteVue { conjurations: 1, ..c.clone() };
+        let texte = joint(&lignes_defi(&plus_dure, false, true, &l, &lire, &mesure));
+        assert!(texte.contains("demande davantage") && texte.contains("soufre : 5 sur 16"), "{texte}");
+        let jarre = CarteVue { conjurations: 1, ..vue_de("rouille") };
+        assert!(!joint(&lignes_defi(&jarre, false, true, &l, &lire, &mesure)).contains("davantage"), "une jarre reste une jarre");
         // Sans boussole reliée, le lieu reste caché.
-        let texte = joint(&lignes_defi(&c, false, &l, &lire, &mesure));
+        let texte = joint(&lignes_defi(&c, false, false, &l, &lire, &mesure));
         assert!(!texte.contains("nord-est") && texte.contains("boussole"), "{texte}");
         // La distance exacte remplace les jours de marche.
         c.lieux[0].as_mut().unwrap().blocs = 1234;
-        assert!(joint(&lignes_defi(&c, true, &l, &lire, &mesure)).contains("1234 blocs"));
+        assert!(joint(&lignes_defi(&c, false, true, &l, &lire, &mesure)).contains("1234 blocs"));
         c.conjuree = true;
-        assert!(!joint(&lignes_defi(&c, true, &l, &lire, &mesure)).contains("5 sur 8"));
+        assert!(!joint(&lignes_defi(&c, false, true, &l, &lire, &mesure)).contains("5 sur 8"));
+    }
+
+    #[test]
+    fn une_faveur_venue_seule_ne_promet_pas_de_doubler() {
+        let l = essais::francais();
+        let t = essais::table("fr_fr");
+        let lire = |cle: &str| t.get(cle).cloned();
+        let faveur = CarteVue { debut: 84, ..vue_de("boissec") };
+        // Le mal du bois de l'automne dure encore : il n'est pas de cette main.
+        let bois = CarteVue { debut: 63, fin: 175, ..vue_de("bois") };
+        assert!(faveur_seule(&faveur, &[faveur.clone(), bois.clone()]));
+        assert!(!faveur_seule(&faveur, &[faveur.clone(), bois.clone(), vue_de("gel")]));
+        assert!(!faveur_seule(&bois, std::slice::from_ref(&bois)), "une épreuve n'est pas une faveur");
+        for lignes in [lignes_effet(&faveur, true, 84, &l, &lire, &mesure), lignes_defi(&faveur, true, true, &l, &lire, &mesure)] {
+            let texte = joint(&lignes);
+            assert!(texte.contains("Aucune épreuve cette saison") && !texte.to_lowercase().contains("conjur"), "{texte}");
+        }
+        let texte = joint(&lignes_effet(&faveur, false, 84, &l, &lire, &mesure));
+        assert!(texte.contains("Si les épreuves sont conjurées"), "{texte}");
     }
 
     #[test]

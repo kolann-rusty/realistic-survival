@@ -202,8 +202,8 @@ pub fn fraction_a(heure: f32, horloge: &dyn Fn(f32) -> f32) -> f32 {
 
 /// Au-dessus de la mer d'au moins autant, et de ses alentours d'autant : une colline.
 pub const HAUTEUR_D_UNE_COLLINE: i32 = 8;
-/// Trois feux sur trois collines, et non trois feux sur la même.
-pub const ENTRE_COLLINES: f32 = 64.0;
+/// Trois feux sur trois collines éloignées : une journée de marche, et non trois feux autour de la maison.
+pub const ENTRE_COLLINES: f32 = 300.0;
 
 /// Les colonnes à lire autour d'un point pour le savoir au sommet.
 pub fn couronne(x: i32, z: i32) -> Vec<(i32, i32)> {
@@ -584,6 +584,9 @@ pub fn eau_trop_loin(terre: [i32; 3], eau: [i32; 3], portee: i32) -> bool {
     (terre[0] - eau[0]).abs().max((terre[2] - eau[2]).abs()) > portee
 }
 
+/// La glace d'un biome froid fond pour le champ jusqu'à tant de blocs de lui.
+pub const GLACE_PRES_DU_CHAMP: i32 = 8;
+
 // ---------------------------------------------------------------- les mouches
 
 /// Ce qui attire les mouches : les vivres frais, ni les réserves, ni le grain.
@@ -960,7 +963,7 @@ mod tests {
         assert!(!au_sommet_d_une_colline(80, &vec![None; n], 63), "rien de lu");
         // Trois collines, le même jour.
         let mut f = Feux::default();
-        assert!(f.allumer(3, [0, 80, 0]) && !f.allumer(3, [10, 80, 0]) && f.allumer(3, [100, 80, 0]));
+        assert!(f.allumer(3, [0, 80, 0]) && !f.allumer(3, [10, 80, 0]) && !f.allumer(3, [299, 80, 0]) && f.allumer(3, [300, 80, 0]));
         assert_eq!(f.collines.len(), 2);
         assert!(f.allumer(4, [0, 80, 0]) && f.collines.len() == 1, "un autre jour repart de zéro");
     }

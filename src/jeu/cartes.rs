@@ -45,18 +45,11 @@ const ABONNES: &[fn(&mut dyn ServerHost, &Evenement)] = &[
 
 // ---------------------------------------------------------------- à brancher à l'assemblage
 
-/// Le joueur peut-il rentrer chez lui : une boussole reliée à une magnétite posée ? `donner` : lui
-/// remettre ce qui manque (au présage seulement).
-///
-/// La magnétite chez soi et la boussole reliée (`jeu::boussole`).
-fn retour(h: &mut dyn ServerHost, joueur: PlayerRef, donner: bool) -> bool {
-    crate::jeu::boussole::garantir(h, joueur, donner) == crate::jeu::boussole::Retour::Pret
-}
-
-/// Le retour est-il garanti ? Tant qu'il ne l'est pas, le lieu du défi reste caché. Toujours vrai
-/// quand le réglage `[cartes] retour_garanti` est coupé.
+/// Le retour est-il garanti : une boussole reliée à une magnétite qui existe, où que dorme le joueur ?
+/// Tant qu'il ne l'est pas, le lieu du défi reste caché. Toujours vrai quand le réglage `[cartes]
+/// retour_garanti` est coupé.
 pub fn retour_garanti(h: &mut dyn ServerHost, joueur: PlayerRef) -> bool {
-    !etat::reglages().cartes_retour_garanti || retour(h, joueur, false)
+    !etat::reglages().cartes_retour_garanti || crate::jeu::boussole::montre_la_maison(h, joueur)
 }
 
 /// La maison du joueur, dans la Surface : sa magnétite reliée, sinon son lit, sinon le point de
@@ -87,6 +80,10 @@ static JOUEURS: LazyLock<RwLock<HashMap<u128, Arc<CartesJoueur>>>> = LazyLock::n
 static ENVOYE: LazyLock<Mutex<HashMap<u128, (VueCartes, Collection)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 /// Les approches déjà dites : joueur, carte, saison, voie.
 static APPROCHES: LazyLock<Mutex<HashSet<(u128, String, i64, Voie)>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+/// Depuis quel tic le bilan de l'année attend d'être dit à chaque joueur.
+static BILANS: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Une minute : le bilan laisse passer les messages du changement de saison.
+const ATTENTE_DU_BILAN: i64 = 1_200;
 static TIRAGE: Mutex<Option<Tirage>> = Mutex::new(None);
 
 fn lire_verrou<T: Clone>(v: &RwLock<T>) -> T {
@@ -191,6 +188,13 @@ pub fn faveur(id: &str) -> Option<bool> {
 /// Où en est ce joueur avec une carte en jeu : lieux visités, conjurée ou non.
 pub(crate) fn suivi(uuid: u128, id: &str) -> Option<regles::SuiviJoueur> {
     joueur_connu(uuid)?.suivi(id).cloned()
+}
+
+/// Le progrès commun d'une voie (épreuve du domaine, fléau) et son objectif.
+pub(crate) fn progres(id: &str, voie: Voie) -> Option<(u32, u32)> {
+    let m = monde()?;
+    let c = m.trouver(id)?;
+    Some((c.progres.fait[voie.index()], c.carte()?.defi(voie)?.objectif(c.rang())))
 }
 
 /// Le lieu retenu au tirage pour cette voie.
@@ -298,6 +302,7 @@ fn journee(h: &mut dyn ServerHost, level: LevelRef) {
     let (jour, jps) = aujourd_hui();
     let naissance = etat::monde().decalage_jours;
     let Some((ev, a_tirer)) = modifier_monde(|m| m.journee(jour, naissance, jps)) else { return };
+    dire_les_departs(h, &ev);
     for e in &ev {
         prevenir(h, e);
     }
@@ -324,6 +329,25 @@ fn relever_le_climat(h: &dyn Host, level: LevelRef, joueur: PlayerRef) {
     }
 }
 
+/// Les cartes que la saison emporte, en une seule ligne ; celles qu'un joueur a conjurées ne lui sont pas dites.
+fn dire_les_departs(h: &mut dyn ServerHost, ev: &[Evenement]) {
+    let finies: Vec<(&str, bool)> =
+        ev.iter().filter_map(|e| if let Evenement::Finie { id, levee } = e { Some((id.as_str(), *levee)) } else { None }).collect();
+    if finies.is_empty() {
+        return;
+    }
+    for j in joueurs(h) {
+        let connu = joueur_connu(j.uuid());
+        let conjuree = |id: &str| connu.as_ref().is_some_and(|s| s.conjuree(id));
+        let noms: Vec<Text> = finies.iter().filter(|(id, levee)| !levee && !conjuree(id)).map(|(id, _)| nom(id)).collect();
+        let cle = if noms.len() == 1 { "cartes_finie" } else { "cartes_finies" };
+        let liste = noms.into_iter().reduce(|a, b| a.append(Text::literal(", ")).append(b));
+        if let Some(l) = liste {
+            eau::ecrire(h, j, cle, vec![l]);
+        }
+    }
+}
+
 /// Dit un évènement au journal, aux joueurs et aux modules des saisons.
 fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
     match e {
@@ -340,13 +364,8 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
             }
         }
         Evenement::Finie { id, levee } => {
+            // Aux joueurs : `dire_les_departs`, une ligne pour toutes.
             serveur::journal(&format!("cartes : {id} finie{}", if *levee { ", levée" } else { "" }));
-            for j in joueurs(h) {
-                let conjuree = *levee || joueur_connu(j.uuid()).is_some_and(|s| s.conjuree(id));
-                if !conjuree {
-                    eau::ecrire(h, j, "cartes_finie", vec![nom(id)]);
-                }
-            }
         }
         Evenement::Conjuree { id, joueur } => {
             serveur::journal(&format!("cartes : {id} conjurée{}", if joueur.is_some() { " par un joueur, pour lui" } else { "" }));
@@ -550,7 +569,7 @@ fn tirer_la_main(saison: i64, origine: [i32; 3], essai: u64) {
         age: if force { regles::JOURS_SANS_FLEAU } else { saison.saturating_mul(i64::from(jps)) - w.decalage_jours },
         fleau_deja: !force && m.fleau_deja(saison, jps),
     };
-    let t = regles::tirer(&c, &|id| m.rang(id) == regles::Rang::Maitresse);
+    let t = regles::tirer(&c, &|id| m.rang(id) == regles::Rang::Maitresse || !regles::jouable(id, &r));
     // Le domaine d'abord : son fléau écarte l'épreuve du corps qui ne va pas avec lui.
     let places = [t.domaine, t.corps, t.faveur].into_iter().filter(|p| !p.is_empty()).collect();
     *etat::verrou(&TIRAGE) = Some(Tirage::nouveau(Usage::Main, saison, jps, origine, places));
@@ -761,13 +780,22 @@ fn dire_le_presage(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
     eau::son(h, joueur, "minecraft:item.book.page_turn");
     // Avant de l'envoyer au loin, de quoi rentrer (le module du retour dit lui-même ce qu'il donne).
     if mal && etat::reglages().cartes_retour_garanti {
-        retour(h, joueur, true);
+        crate::jeu::boussole::garantir(h, joueur, true);
     }
 }
 
-/// Le bilan de l'année passée, une fois, au printemps.
+/// Le bilan de l'année passée, une fois, au printemps, une minute après les messages de la saison.
 fn dire_le_bilan(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
     let Some(b) = m.bilan_passe.filter(|b| b.annee + 1 == m.bilan.annee && b.jours > 0) else { return };
+    if joueur_connu(joueur.uuid()).is_none_or(|j| j.bilan_dit == Some(b.annee)) {
+        return;
+    }
+    let maintenant = etat::game_time();
+    let depuis = *etat::verrou(&BILANS).entry(joueur.uuid()).or_insert(maintenant);
+    if (0..ATTENTE_DU_BILAN).contains(&(maintenant - depuis)) {
+        return;
+    }
+    etat::verrou(&BILANS).remove(&joueur.uuid());
     if modifier_joueur(h, joueur.uuid(), |j| j.bilan_dit.replace(b.annee) != Some(b.annee)) != Some(true) {
         return;
     }
@@ -850,15 +878,16 @@ fn approcher(h: &mut dyn ServerHost, joueur: PlayerRef, c: &CarteEnJeu, voie: Vo
         && etat::verrou(&APPROCHES).insert((joueur.uuid(), c.id.clone(), c.saison, voie))
     {
         let lieu = c.lieu(voie, false).map(|l| lieux::nom_du_lieu(&l.id, l.construction)).unwrap_or_else(|| nom(&c.id));
-        eau::dire(h, joueur, "cartes_approche", vec![lieu]);
+        // Dit une seule fois : dans la discussion, où cela se relit.
+        eau::ecrire(h, joueur, "cartes_approche", vec![lieu]);
     }
     if distance <= RAYON_DE_CHASSE && etat::game_time() / 20 % 5 == 0 {
         lieux::approche(h, joueur, c, voie);
     }
 }
 
-/// Hook `living_death` : un monstre vaincu près du lieu d'un défi.
-pub fn mort(h: &mut dyn ServerHost, kind: &str, source: &HurtSource<'_>) {
+/// Hook `living_death` : un monstre vaincu près du lieu d'un défi ; il laisse la relique de cette voie.
+pub fn mort(h: &mut dyn ServerHost, entite: u32, kind: &str, source: &HurtSource<'_>) {
     let Some(m) = monde() else { return };
     let voulus: Vec<(String, Voie)> = m
         .en_jeu
@@ -874,8 +903,24 @@ pub fn mort(h: &mut dyn ServerHost, kind: &str, source: &HurtSource<'_>) {
     let Some(joueur) = joueurs(h).into_iter().find(|j| i64::from(j.entity().id()) == i64::from(source.causing)) else { return };
     for (id, voie) in voulus {
         if lieux::pres_du_lieu(h, joueur, &id, voie).is_some_and(|d| d <= RAYON_DE_CHASSE) {
+            // Avant le progrès, qui peut finir le défi.
+            laisser_la_relique(h, joueur, entite, &m, &id, voie);
             avancer(h, joueur, &id, voie, 1);
         }
+    }
+}
+
+/// La relique d'un monstre vaincu tombe à sa place, pour un joueur dont le défi est encore à relever.
+fn laisser_la_relique(h: &mut dyn ServerHost, joueur: PlayerRef, entite: u32, m: &CartesMonde, id: &str, voie: Voie) {
+    if joueur_connu(joueur.uuid()).is_some_and(|j| j.conjuree(id)) {
+        return;
+    }
+    let Some(c) = m.trouver(id) else { return };
+    let relique = c.carte().and_then(|x| x.defi(voie)).and_then(|d| d.relique);
+    let Some(pile) = relique.and_then(|r| lieux::pile_relique(r, c.saison)) else { return };
+    let place = h.entity(entite).or(Some(joueur.entity())).and_then(|e| e.position(h));
+    if let (Some(level), Some(p)) = (joueur.level(h), place) {
+        let _ = level.spawn_item(h, p[0], p[1] + 0.3, p[2], pile, 10);
     }
 }
 
@@ -1062,6 +1107,7 @@ pub fn oublier(uuid: u128) {
     JOUEURS.write().unwrap_or_else(|e| e.into_inner()).remove(&uuid);
     etat::verrou(&ENVOYE).remove(&uuid);
     etat::verrou(&APPROCHES).retain(|(u, ..)| *u != uuid);
+    etat::verrou(&BILANS).remove(&uuid);
 }
 
 /// Le joueur renaît : ses pièces jointes le suivent (`copy_on_death`), sa vue repart au client.
@@ -1077,6 +1123,7 @@ pub fn oublier_le_monde() {
     JOUEURS.write().unwrap_or_else(|e| e.into_inner()).clear();
     etat::verrou(&ENVOYE).clear();
     etat::verrou(&APPROCHES).clear();
+    etat::verrou(&BILANS).clear();
     *etat::verrou(&TIRAGE) = None;
     lieux::oublier_le_monde();
 }
@@ -1339,7 +1386,7 @@ mod tests {
                 }
                 assert!(t.contains_key(&format!("message.realistic_survival.cartes_genre_{}", c.genre.cle())));
             }
-            for code in [include_str!("cartes.rs"), include_str!("lieux.rs")] {
+            for code in [include_str!("cartes.rs"), include_str!("cartes_depots.rs"), include_str!("lieux.rs")] {
                 let code = code.split("#[cfg(test)]").next().unwrap_or_default();
                 for s in code.split('"').skip(1).step_by(2) {
                     let cle = (s.starts_with("cartes_") || s.starts_with("cmd_cartes_"))

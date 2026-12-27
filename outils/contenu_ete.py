@@ -42,6 +42,9 @@ MESSAGES = {
     "ete_eau_profonde": ("Votre gourde garde l'eau d'en dessous : videz-la dans un chaudron, chez vous (clic droit).",
                          "Your canteen holds water from below: empty it into a cauldron at home (right-click)."),
     "ete_eau_sans_effet": ("La sécheresse est finie : gardez cette eau pour vous.", "The drought is over: keep this water for yourself."),
+    "ete_glace_au_champ": ("La glace commence à fondre : la terre du champ la boit.", "The ice starts melting: the soil of the field drinks it."),
+    "ete_glace_loin_du_champ": ("Trop loin du champ : posez la glace à moins de %s blocs d'une terre labourée.",
+                                "Too far from the field: place the ice within %s blocks of tilled soil."),
     "ete_meteo_secheresse": ("Sécheresse : pas de pluie en vue, l'eau n'irrigue que les cases proches.",
                              "Drought: no rain in sight, water only reaches the nearest tiles."),
     # La canicule.
@@ -54,13 +57,13 @@ MESSAGES = {
     # Les mouches.
     "ete_glace_sans_sommet": ("Cette glace fait du froid, mais les mouches ne craignent que celle d'un sommet enneigé.",
                               "This ice keeps things cold, but flies only fear the ice of a snowy peak."),
-    "ete_glaciere_glaces": ("Glacière : %s glaces sur %s.", "Ice room: %s blocks of ice out of %s."),
-    "ete_glaciere_prete": ("Glacière prête : tenez cette pièce à 8 °C ou moins pendant deux jours. Le temps ne compte que si vous êtes chez vous.",
-                           "Ice room ready: keep this room at 8 °C or below for two days. Time only counts while you are home."),
+    "ete_glaciere_glaces": ("Glacière : %s glaces sur %s.", "Icehouse: %s blocks of ice out of %s."),
+    "ete_glaciere_prete": ("Glacière prête : tenez cette pièce à 8 °C ou moins pendant %s jours. Le temps ne compte que si vous êtes chez vous.",
+                           "Icehouse ready: keep this room at 8 °C or below for %s days. Time only counts while you are home."),
     "ete_glaciere_glace_perdue": ("Une glace de la glacière a fondu : il en reste %s sur %s.",
-                                  "A block of the ice room has melted: %s left out of %s."),
-    "ete_glaciere_perdue": ("La glacière a dépassé 8 °C : les deux jours repartent de zéro.",
-                            "The ice room rose above 8 °C: the two days start over."),
+                                  "A block of the icehouse has melted: %s left out of %s."),
+    "ete_glaciere_perdue": ("La glacière a dépassé 8 °C : le compte des jours repart de zéro.",
+                            "The icehouse rose above 8 °C: the count of days starts over."),
     # Le mal du troupeau.
     "ete_bete_malade": ("Mal du troupeau : %s est malade. Éloignez les autres de plus de 6 blocs, et nourrissez-la deux jours de suite.",
                         "Herd sickness: %s is ill. Keep the others more than 6 blocks away, and feed it two days in a row."),
@@ -72,6 +75,8 @@ MESSAGES = {
     "ete_bete_deja_soignee": ("Elle a déjà mangé aujourd'hui : revenez demain.", "It has already eaten today: come back tomorrow."),
     "ete_sang_neuf": ("Cette bête vient de loin : ramenez-la chez vous avec une autre de son espèce.",
                       "This animal comes from afar: bring it home with another of its kind."),
+    "ete_soufre_passe": ("Soufre passé sur les bêtes : %s sur %s.", "Sulfur rubbed on the animals: %s of %s."),
+    "ete_soufre_au_loin": ("Passez ce soufre sur les bêtes de votre enclos, chez vous.", "Rub this sulfur on the animals of your own pen, at home."),
     # La pluie d'étoiles.
     "ete_pierres_annonce": ("Le soleil se couche sur un ciel zébré : des pierres tomberont cette nuit, loin des maisons. Rentrez les bêtes.",
                             "The sun sets on a streaked sky: stones will fall tonight, far from homes. Bring the animals in."),
@@ -91,6 +96,8 @@ MESSAGES = {
                             "Higher: plant it in the open, at the highest point of your house."),
     "ete_feu_de_colline": ("Feux allumés sur les collines : %s sur %s. Les autres doivent brûler avant demain.",
                            "Fires lit on the hills: %s out of %s. The others must burn before tomorrow."),
+    "ete_feu_refuse": ("Ce feu n'est pas au sommet d'une colline, à ciel ouvert, ou il est à moins de %s blocs d'un autre.",
+                       "This fire is not on a hilltop under the open sky, or it is within %s blocks of another."),
     # La belle étoile.
     "ete_belle_etoile": ("La belle étoile : vous avez dormi comme dans une chambre chaude.",
                          "Under the stars: you slept as well as in a warm room."),
