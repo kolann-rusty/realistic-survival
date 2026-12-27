@@ -44,8 +44,8 @@ CARTES_EN = {
         "declencheur": "From the first day of spring.",
         "parade": "Boil, filter, collect rainwater.",
         "defi": "The High Spring",
-        "voie_a": "Fill a canteen above Y 150 and drink it at home.",
-        "voie_b": "Fill a canteen in a lush cave and drink it at home.",
+        "voie_a": "Fill an empty canteen above Y 150 and drink it at home.",
+        "voie_b": "Fill an empty canteen in a lush cave and drink it at home.",
         "lien": "Water taken at the source has not picked up the mud yet.",
     },
     "tiques": {

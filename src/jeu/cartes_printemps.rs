@@ -926,9 +926,14 @@ pub fn gourde_remplie(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, eta
     let source = joueur
         .entity()
         .block_position(h)
-        .filter(|_| etait_vide && en_surface(h, joueur))
+        .filter(|_| en_surface(h, joueur))
         .and_then(|pos| Source::du_lieu(&joueur.level(h)?.biome_at(h, pos)?, pos[1]));
     let vivant = LivingRef::new(joueur.entity());
+    if source.is_some() && !etait_vide {
+        // Une gourde complétée n'a pas l'eau d'une seule source : elle ne comptera pas, autant le dire ici.
+        eau::dire(h, joueur, "printemps_gourde_pas_vide", vec![]);
+        return;
+    }
     if let Some(s) = source
         && let Some(g) = vivant.hand_item(h, main).and_then(|g| gourde::avec_source(&g, s))
     {

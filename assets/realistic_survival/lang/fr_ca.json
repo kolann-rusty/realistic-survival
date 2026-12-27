@@ -1114,8 +1114,8 @@
   "carte.realistic_survival.troubles.parade": "Bouillir, filtrer, recueillir la pluie.",
   "carte.realistic_survival.troubles.lien": "L'eau prise à la source n'a pas encore ramassé la boue.",
   "carte.realistic_survival.troubles.defi": "La source haute",
-  "carte.realistic_survival.troubles.voie_a": "Remplir une gourde au-dessus de Y 150 et la boire chez soi.",
-  "carte.realistic_survival.troubles.voie_b": "Remplir une gourde dans une grotte luxuriante et la boire chez soi.",
+  "carte.realistic_survival.troubles.voie_a": "Remplir une gourde vide au-dessus de Y 150 et la boire chez soi.",
+  "carte.realistic_survival.troubles.voie_b": "Remplir une gourde vide dans une grotte luxuriante et la boire chez soi.",
   "carte.realistic_survival.tiques.nom": "La fièvre des tiques",
   "carte.realistic_survival.tiques.effet": "Deux jours de Faiblesse, puis un jour de répit, jusqu'au remède.",
   "carte.realistic_survival.tiques.declencheur": "Marcher dans les hautes herbes, jambes nues.",
@@ -1771,5 +1771,6 @@
   "message.realistic_survival.ete_soufre_au_loin": "Passez ce soufre sur les bêtes de votre enclos, chez vous.",
   "message.realistic_survival.automne_baies": "Lianes lumineuses autour de votre lit : %s sur %s.",
   "message.realistic_survival.automne_baies_loin": "Pour chasser le mal du noir, plantez ces baies à moins de %s blocs de votre lit.",
-  "message.realistic_survival.ete_feu_refuse": "Ce feu n'est pas au sommet d'une colline, à ciel ouvert, ou il est à moins de %s blocs d'un autre."
+  "message.realistic_survival.ete_feu_refuse": "Ce feu n'est pas au sommet d'une colline, à ciel ouvert, ou il est à moins de %s blocs d'un autre.",
+  "message.realistic_survival.printemps_gourde_pas_vide": "Videz d'abord votre gourde : l'eau de la source s'y mélangerait."
 }

@@ -1114,8 +1114,8 @@
   "carte.realistic_survival.troubles.parade": "Boil, filter, collect rainwater.",
   "carte.realistic_survival.troubles.lien": "Water taken at the source has not picked up the mud yet.",
   "carte.realistic_survival.troubles.defi": "The High Spring",
-  "carte.realistic_survival.troubles.voie_a": "Fill a canteen above Y 150 and drink it at home.",
-  "carte.realistic_survival.troubles.voie_b": "Fill a canteen in a lush cave and drink it at home.",
+  "carte.realistic_survival.troubles.voie_a": "Fill an empty canteen above Y 150 and drink it at home.",
+  "carte.realistic_survival.troubles.voie_b": "Fill an empty canteen in a lush cave and drink it at home.",
   "carte.realistic_survival.tiques.nom": "Tick Fever",
   "carte.realistic_survival.tiques.effet": "Two days of Weakness, then a day of respite, over and over until cured.",
   "carte.realistic_survival.tiques.declencheur": "Walking through tall grass with bare legs.",
@@ -1771,5 +1771,6 @@
   "message.realistic_survival.ete_soufre_au_loin": "Rub this sulfur on the animals of your own pen, at home.",
   "message.realistic_survival.automne_baies": "Glowing vines around your bed: %s of %s.",
   "message.realistic_survival.automne_baies_loin": "To chase the dark sickness away, plant these berries within %s blocks of your bed.",
-  "message.realistic_survival.ete_feu_refuse": "This fire is not on a hilltop under the open sky, or it is within %s blocks of another."
+  "message.realistic_survival.ete_feu_refuse": "This fire is not on a hilltop under the open sky, or it is within %s blocks of another.",
+  "message.realistic_survival.printemps_gourde_pas_vide": "Empty your canteen first: the spring water would get mixed."
 }

@@ -37,6 +37,8 @@ MESSAGES = {
     "printemps_source_haute": ("Source haute : à boire chez vous", "High spring: drink it at home"),
     "printemps_source_luxuriante": ("Source d'une grotte luxuriante : à boire chez vous", "Lush cave spring: drink it at home"),
     "printemps_source_prise": ("Une eau claire, prise à la source. Buvez-la chez vous.", "Clear water, taken at the spring. Drink it at home."),
+    "printemps_gourde_pas_vide": ("Videz d'abord votre gourde : l'eau de la source s'y mélangerait.",
+                                  "Empty your canteen first: the spring water would get mixed."),
     "printemps_source_encore": ("L'eau de la source. Gorgées encore à boire : %s.", "Spring water. Sips left to drink: %s."),
     "printemps_source_pas_chez_soi": ("Cette eau de source se boit chez vous, jusqu'à la dernière gorgée.",
                                       "This spring water is to be drunk at home, down to the last sip."),
