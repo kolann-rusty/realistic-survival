@@ -1785,5 +1785,7 @@
   "message.realistic_survival.cmd_cartes_pas_encore": "Les lieux des nouvelles cartes se cherchent encore : recommencez une fois qu'elles sont annoncées.",
   "message.realistic_survival.cartes_effet_froid": "Rang %s : %s °C de moins, au lieu de %s.",
   "message.realistic_survival.cartes_effet_chaud": "Rang %s : %s °C de plus, au lieu de %s.",
-  "message.realistic_survival.cartes_effet_fixe": "Rang %s : l'effet reste le même, le défi s'allonge."
+  "message.realistic_survival.cartes_effet_fixe": "Rang %s : l'effet reste le même, le défi s'allonge.",
+  "message.realistic_survival.automne_pillards_paisible": "Le monde est en Paisible : les pillards ne viendront pas demain.",
+  "message.realistic_survival.cmd_automne_paisible": "Le monde est en Paisible : les pillards ne viennent pas."
 }

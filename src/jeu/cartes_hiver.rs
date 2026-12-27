@@ -1046,7 +1046,8 @@ fn meute(h: &mut dyn ServerHost, level: LevelRef) {
     }
     let (m, Some(hiver)) = (etat::monde(), monde()) else { return };
     let (jour, heure) = (m.jour(), m.day_time.rem_euclid(24_000));
-    if hiver.meute == Some(jour)
+    if cartes::paisible(h, level)
+        || hiver.meute == Some(jour)
         || !regles::MEUTE_HEURES.contains(&heure)
         || !regles::nuit_de_meute(m.graine, jour, cartes::force("loups"))
     {
@@ -1074,7 +1075,7 @@ fn meute_pendant_le_sommeil(h: &mut dyn ServerHost, joueur: PlayerRef, nuit: i64
     if hiver.meute == Some(nuit) || !regles::nuit_de_meute(etat::monde().graine, nuit, cartes::force("loups")) {
         return;
     }
-    let Some(level) = joueur.level(h).filter(|l| h.level(lieux::SURFACE) == Some(*l)) else { return };
+    let Some(level) = joueur.level(h).filter(|l| h.level(lieux::SURFACE) == Some(*l) && !cartes::paisible(h, *l)) else { return };
     let Some((victime, kind, dehors)) = proie(h, level, joueur) else { return };
     modifier_monde(|m| m.meute = Some(nuit));
     if chien_de_garde(h, level, joueur).is_some() {
@@ -1553,7 +1554,7 @@ fn penombre(h: &dyn Host, level: LevelRef, dimension: &str, kind: &str, pos: [i3
         && regles::sort_dans_la_penombre(kind, etat::monde().day_time)
         && level.can_see_sky(h, pos).unwrap_or(false)
         && level.brightness(h, LightLayer::Block, pos) == Some(0)
-        && level.difficulty(h).is_some_and(|d| d != "peaceful")
+        && !cartes::paisible(h, level)
         && bloc_a(h, level, pos).is_some_and(|b| b.passable && !b.nom.ends_with("water"))
 }
 

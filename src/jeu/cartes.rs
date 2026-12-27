@@ -181,6 +181,11 @@ pub fn force(id: &str) -> f32 {
     monde().and_then(|m| m.trouver(id).map(|c| c.rang().force())).unwrap_or(1.0)
 }
 
+/// Le monde est-il en Paisible : ni monstre, ni patrouille, ni meute ? Non si la difficulté ne se lit pas.
+pub(crate) fn paisible(h: &dyn Host, level: LevelRef) -> bool {
+    level.difficulty(h) == Some("peaceful")
+}
+
 /// La faveur est-elle en cours, et doublée ?
 pub fn faveur(id: &str) -> Option<bool> {
     monde()?.faveur(id)
@@ -325,7 +330,7 @@ fn journee(h: &mut dyn ServerHost, level: LevelRef) {
         let libre = etat::verrou(&TIRAGE).is_none();
         if libre && let Some(origine) = maison(h, premier) {
             relever_le_climat(h, level, premier);
-            tirer_la_main(s, origine, 0);
+            tirer_la_main(s, origine, 0, paisible(h, level));
         }
     }
 }
@@ -575,8 +580,9 @@ fn finir_le_tirage(h: &mut dyn ServerHost, level: LevelRef, t: Tirage) {
     }
 }
 
-/// Lance le tirage de la main d'une saison absolue. `essai` change la main (`/survie cartes tirer`).
-fn tirer_la_main(saison: i64, origine: [i32; 3], essai: u64) {
+/// Lance le tirage de la main d'une saison absolue. `essai` change la main (`/survie cartes tirer`). `paisible` : les
+/// cartes qui demandent des monstres restent dans le paquet.
+fn tirer_la_main(saison: i64, origine: [i32; 3], essai: u64, paisible: bool) {
     let Some(m) = monde() else { return };
     let r = etat::reglages();
     let w = etat::monde();
@@ -593,7 +599,10 @@ fn tirer_la_main(saison: i64, origine: [i32; 3], essai: u64) {
         age: if force { regles::JOURS_SANS_FLEAU } else { saison.saturating_mul(i64::from(jps)) - w.decalage_jours },
         fleau_deja: !force && m.fleau_deja(saison, jps),
     };
-    let t = regles::tirer(&c, &|id| m.rang(id) == regles::Rang::Maitresse || !regles::jouable(id, &r));
+    let t = regles::tirer(&c, &|id| {
+        let rang = m.rang(id);
+        rang == regles::Rang::Maitresse || !regles::jouable(id, &r) || (paisible && regles::demande_des_monstres(id, rang))
+    });
     // Le domaine d'abord : son fléau écarte l'épreuve du corps qui ne va pas avec lui.
     let places = [t.domaine, t.corps, t.faveur].into_iter().filter(|p| !p.is_empty()).collect();
     *etat::verrou(&TIRAGE) = Some(Tirage::nouveau(Usage::Main, saison, jps, origine, places));
@@ -1236,7 +1245,8 @@ pub fn commande_tirer(h: &dyn Host, joueur: Option<PlayerRef>) -> Vec<Text> {
     let Some(origine) = origine_d_essai(h, joueur) else { return reponse("cmd_cartes_coupees", vec![]) };
     let (jour, jps) = aujourd_hui();
     // L'heure du monde change la main à chaque demande.
-    tirer_la_main(regles::saison_absolue(jour, jps), origine, etat::game_time().unsigned_abs().max(1));
+    let paisible = h.level(lieux::SURFACE).is_some_and(|l| paisible(h, l));
+    tirer_la_main(regles::saison_absolue(jour, jps), origine, etat::game_time().unsigned_abs().max(1), paisible);
     reponse("cmd_cartes_tire", vec![])
 }
 

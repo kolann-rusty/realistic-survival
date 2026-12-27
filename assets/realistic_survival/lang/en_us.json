@@ -1785,5 +1785,7 @@
   "message.realistic_survival.cmd_cartes_pas_encore": "The places of the new cards are still being searched for: try again once they are announced.",
   "message.realistic_survival.cartes_effet_froid": "Rank %s: %s °C colder, instead of %s.",
   "message.realistic_survival.cartes_effet_chaud": "Rank %s: %s °C hotter, instead of %s.",
-  "message.realistic_survival.cartes_effet_fixe": "Rank %s: same effect, a longer quest."
+  "message.realistic_survival.cartes_effet_fixe": "Rank %s: same effect, a longer quest.",
+  "message.realistic_survival.automne_pillards_paisible": "The world is on Peaceful: the pillagers will not come tomorrow.",
+  "message.realistic_survival.cmd_automne_paisible": "The world is on Peaceful: the pillagers do not come."
 }

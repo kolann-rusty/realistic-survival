@@ -672,6 +672,17 @@ pub fn jouable(id: &str, r: &Reglages) -> bool {
     besoins(id).iter().all(|b| b.tenu(r))
 }
 
+/// Les cartes dont l'effet est fait de monstres, ou de loups qui attaquent.
+const FAITES_DE_MONSTRES: [&str; 3] = ["pillards", "nuit", "loups"];
+/// Celles dont une voie sur deux demande d'en vaincre : Breeze, Phantoms, vagabonds, Blazes.
+const UNE_VOIE_DE_MONSTRES: [&str; 4] = ["vents", "reves", "neigeaveugle", "toux"];
+
+/// En Paisible, cette carte perd-elle son effet ou son défi ? Elle ne se tire pas alors. Une seule voie perdue ne compte
+/// qu'au rang où il faut les deux.
+pub fn demande_des_monstres(id: &str, rang: Rang) -> bool {
+    FAITES_DE_MONSTRES.contains(&id) || (rang.deux_voies() && UNE_VOIE_DE_MONSTRES.contains(&id))
+}
+
 // ---------------------------------------------------------------- rangs
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -1741,6 +1752,23 @@ mod tests {
         let (ev, t) = m.journee(28 * 9 + 3, 0, 28);
         assert_eq!(ev, vec![Evenement::Finie { id: "insolation".into(), levee: false }]);
         assert_eq!(t, ATirer::Saison(9));
+    }
+
+    #[test]
+    fn les_cartes_a_monstres_ne_vont_pas_en_paisible() {
+        assert!(FAITES_DE_MONSTRES.iter().chain(&UNE_VOIE_DE_MONSTRES).all(|id| carte(id).is_some()));
+        assert!(demande_des_monstres("pillards", Rang::I) && demande_des_monstres("loups", Rang::I));
+        assert!(!demande_des_monstres("toux", Rang::II) && demande_des_monstres("toux", Rang::III));
+        // Un vagabond à vaincre est un monstre : toute voie `Vaincre` est dans la liste.
+        for c in CARTES.iter().filter(|c| c.defis.iter().flatten().any(|d| matches!(d.sorte, Sorte::Vaincre(_)))) {
+            assert!(demande_des_monstres(c.id, Rang::III), "{}", c.id);
+        }
+        // Il reste des fléaux et des épreuves à chaque saison.
+        for saison in [Printemps, Ete, Automne, Hiver] {
+            for genre in [Genre::Fleau, Genre::Corps, Genre::Domaine] {
+                assert!(CARTES.iter().any(|c| c.saison == saison && c.genre == genre && !demande_des_monstres(c.id, Rang::III)), "{saison:?} {genre:?}");
+            }
+        }
     }
 
     #[test]
