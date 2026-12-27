@@ -327,10 +327,11 @@ pub fn seconde_du_monde(h: &mut dyn ServerHost, ici: LevelRef) {
         }
         relever_la_glaciere(h, ici, maintenant);
     }
-    if A_ECRIRE.swap(false, Relaxed)
-        && let Some(e) = verrou(&MONDE).clone()
-    {
-        serveur::ecrire(h, &ETE_MONDE, Holder::Level, e);
+    if A_ECRIRE.swap(false, Relaxed) {
+        let ete = verrou(&MONDE).clone();
+        if let Some(e) = ete {
+            serveur::ecrire(h, &ETE_MONDE, Holder::Level, e);
+        }
     }
 }
 
@@ -874,7 +875,8 @@ fn eteindre_les_feux(h: &mut dyn ServerHost, ici: LevelRef) {
     }
     let maintenant = etat::game_time();
     let r = regles::RAYON_DU_FEU;
-    let Some(f) = verrou(&FEUX).iter().find(|f| maintenant >= f.fin && ici.is_loaded(h, f.centre)).copied() else { return };
+    let finis: Vec<FeuDePierre> = verrou(&FEUX).iter().filter(|f| maintenant >= f.fin).copied().collect();
+    let Some(f) = finis.into_iter().find(|f| ici.is_loaded(h, f.centre)) else { return };
     let Some(air) = h.block_state_id("minecraft:air") else { return };
     let tranche = passager(|p| *p.tranches.get(&f.centre).unwrap_or(&-r));
     for dx in tranche..(tranche + 7).min(r + 1) {

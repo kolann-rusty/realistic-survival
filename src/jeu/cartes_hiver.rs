@@ -281,7 +281,8 @@ pub fn seconde(h: &mut dyn ServerHost, joueur: PlayerRef) {
     }
     if !cartes::actif() {
         // Module coupé en cours de partie : plus rien ne reste sur le joueur.
-        if let Some(s) = etat::verrou(&JOUEURS).remove(&uuid) {
+        let suivi = etat::verrou(&JOUEURS).remove(&uuid);
+        if let Some(s) = suivi {
             liberer(h, joueur, &s);
         }
         return;
@@ -349,10 +350,11 @@ pub fn seconde_du_monde(h: &mut dyn ServerHost, ici: LevelRef) {
     bucher(h, ici);
     meute(h, ici);
     colporteur(h, ici);
-    if let Some(m) = monde()
-        && etat::verrou(&ECRIT).replace(m) != Some(m)
-    {
-        serveur::ecrire(h, &HIVER_MONDE, Holder::Level, Garde { val: m, inconnu: None });
+    if let Some(m) = monde() {
+        let ecrit = etat::verrou(&ECRIT).replace(m);
+        if ecrit != Some(m) {
+            serveur::ecrire(h, &HIVER_MONDE, Holder::Level, Garde { val: m, inconnu: None });
+        }
     }
 }
 
@@ -1790,7 +1792,9 @@ const VISITE: i64 = 12_000;
 
 fn colporteur(h: &mut dyn ServerHost, level: LevelRef) {
     let maintenant = etat::game_time();
-    if let Some((e, fin)) = *etat::verrou(&MARCHAND) {
+    // Copié d'abord : un verrou pris dans la condition d'un `if let` vivrait jusqu'à la fin du bloc.
+    let visite = *etat::verrou(&MARCHAND);
+    if let Some((e, fin)) = visite {
         let parti = e.is_alive(h) != Some(true);
         let en_affaires = h.merchant(e).and_then(|m| m.trading_player(h)).is_some();
         let soir = etat::monde().day_time.rem_euclid(24_000) >= 12_500;
