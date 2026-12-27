@@ -28,3 +28,5 @@ de la synchronisation complète est négligeable.
 - Chaque format porte un numéro de version ; un format inconnu redonne la valeur par défaut.
 - Un client sans le mod ne reçoit rien (le canal `horizon:attachment_sync` est optionnel).
 - Les données des bêtes et des cultures ne sont pas synchronisées : le client n'en a pas besoin.
+- Depuis le lot « cartes » (27/12/2026), les pièces d'un joueur que le client affiche sont des `OwnerAttachmentType` :
+  même identifiant et même codec, mais envoyées au seul client de ce joueur, pas à ceux qui le voient.

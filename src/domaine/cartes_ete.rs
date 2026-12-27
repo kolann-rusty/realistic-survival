@@ -252,6 +252,9 @@ pub const CHUTE_AU_LOIN: (f32, f32) = (44.0, 96.0);
 /// Le feu d'une pierre ne passe pas ce rayon et ne dure pas plus.
 pub const RAYON_DU_FEU: i32 = 10;
 pub const DUREE_DU_FEU: i64 = 90 * 20;
+/// Au plus tant de feux suivis à la fois : autant que la sauvegarde en relit. Au-delà, une pierre tombe sans flammes,
+/// plutôt que d'allumer un feu que personne n'éteindrait.
+pub const FEUX_SUIVIS: usize = 64;
 /// Éclats à remettre au portail.
 pub const ECLATS_DU_PORTAIL: u32 = 3;
 /// Le soir, au coucher du soleil : l'annonce ; la nuit : les pierres.
@@ -795,6 +798,35 @@ pub fn risque_de_l_eau(p: Provenance, risque: f32, faveur: Option<bool>) -> f32 
 /// « La belle étoile » doublée guérit d'un cran : un stade de la maladie.
 pub const UN_CRAN: f32 = 25.0;
 
+/// Un coup de hache attend la seconde de son joueur, pas davantage.
+const ATTENTE_DE_L_ECORCE: i64 = 40;
+/// Et un joueur n'en a jamais tant d'un coup : les siens ne prennent pas la place de ceux des autres.
+const COUPS_PAR_JOUEUR: usize = 16;
+
+/// Les bûches écorcées à vérifier : numéro d'entité du joueur, position, tic du jeu. Un coup que personne ne
+/// relève (défi déjà conjuré, joueur mort ou parti) sort au bout de deux secondes.
+#[derive(Clone, Debug, Default)]
+pub struct Ecorces(Vec<(u32, [i32; 3], i64)>);
+
+impl Ecorces {
+    pub fn noter(&mut self, qui: u32, pos: [i32; 3], tic: i64) {
+        self.purger(tic);
+        let miens = self.0.iter().filter(|(j, _, _)| *j == qui);
+        if miens.clone().count() < COUPS_PAR_JOUEUR && !miens.clone().any(|(_, p, _)| *p == pos) {
+            self.0.push((qui, pos, tic));
+        }
+    }
+
+    pub fn purger(&mut self, tic: i64) {
+        self.0.retain(|(_, _, t)| (0..=ATTENTE_DE_L_ECORCE).contains(&tic.saturating_sub(*t)));
+    }
+
+    /// Retire et rend les coups de ce joueur.
+    pub fn prendre(&mut self, qui: u32) -> Vec<[i32; 3]> {
+        self.0.extract_if(.., |(j, _, _)| *j == qui).map(|(_, p, _)| p).collect()
+    }
+}
+
 // ---------------------------------------------------------------- ce qui se garde
 
 /// Le feu d'une pierre tombée : son centre et le tic du jeu où il s'éteint.
@@ -850,6 +882,28 @@ pub struct EteMonde {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn les_coups_de_hache_oublies_ne_bouchent_pas_ceux_des_autres() {
+        let mut e = Ecorces::default();
+        // Cent coups d'un joueur que personne ne relève : son plafond, pas celui des autres.
+        for x in 0..100 {
+            e.noter(1, [x, 70, 0], 1_000);
+        }
+        e.noter(2, [0, 70, 0], 1_000);
+        e.noter(2, [0, 70, 0], 1_001);
+        assert_eq!(e.prendre(2), vec![[0, 70, 0]], "le même coup, dit deux fois");
+        assert_eq!(e.prendre(2), Vec::<[i32; 3]>::new());
+        assert_eq!(e.0.len(), COUPS_PAR_JOUEUR);
+        e.purger(1_040);
+        assert_eq!(e.0.len(), COUPS_PAR_JOUEUR);
+        e.purger(1_041);
+        assert!(e.0.is_empty());
+        // Le temps du jeu recule (un autre monde) : rien ne reste.
+        e.noter(1, [0; 3], 9_000);
+        e.purger(10);
+        assert!(e.0.is_empty());
+    }
 
     #[test]
     fn la_canicule_monte_et_redescend_en_deux_jours() {

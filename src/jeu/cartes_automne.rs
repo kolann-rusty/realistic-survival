@@ -29,11 +29,13 @@ use crate::domaine::conservation::{self, Vieilli};
 use crate::domaine::corps::EtatCorps;
 use crate::domaine::lieux::{self as geo, But};
 use crate::domaine::meteo::Hasard;
+use crate::domaine::retour::y_habite;
 use crate::domaine::saisons::Saison;
 use crate::domaine::{air, chauffage, elevage, meteo, saisons, vent};
 use crate::jeu::bouilloire::{etat_texte, poser};
-use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, VENT};
+use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, Pose, VENT};
 use crate::jeu::lieux::{self, NETHER, Recherche, SURFACE};
+use crate::jeu::nuit::lit_du_joueur;
 use crate::jeu::{betes, cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
 
 /// Ce que donne une bûche malade.
@@ -61,6 +63,8 @@ struct BilanDesRats {
 
 /// Une patrouille en marche.
 struct Patrouille {
+    /// Celui dont c'est la maison : lui seul apprend où est le coffre forcé.
+    joueur: u128,
     maison: [i32; 3],
     membres: Vec<u32>,
     depuis: i64,
@@ -97,7 +101,6 @@ struct Memoire {
     dans_le_noir: HashSet<u128>,
     /// Secondes passées en haut pendant ce lever : jour, compte.
     aubes: HashMap<u128, (i64, u32)>,
-    mats: HashMap<u128, i64>,
     /// Les baies lumineuses qu'un joueur vient de planter.
     baies: Vec<(u128, [i32; 3])>,
     /// Ce qui a déjà été dit : joueur, sujet, date.
@@ -319,7 +322,6 @@ pub fn oublier(uuid: u128) {
         m.noirs.remove(&uuid);
         m.dans_le_noir.remove(&uuid);
         m.aubes.remove(&uuid);
-        m.mats.remove(&uuid);
         m.baies.retain(|(u, _)| *u != uuid);
     });
 }
@@ -409,6 +411,22 @@ fn conjuree_pour(m: &CartesMonde, uuid: u128, id: &str) -> bool {
 
 // ---------------------------------------------------------------- le mal du noir
 
+/// Ce que le jour a donné à un joueur, lu une fois ; `None` si sa pièce jointe ne se lit pas.
+fn noir_de(h: &mut dyn ServerHost, uuid: u128) -> Option<Noir> {
+    mem(|m| m.noirs.get(&uuid).copied()).or_else(|| serveur::lire_garde(h, &NOIR, Holder::Player(uuid)))
+}
+
+/// Une aube ou un mât compte une fois par jour : la date s'écrit aussitôt, pour qu'une reconnexion ne l'efface pas.
+fn compter_ce_jour(h: &mut dyn ServerHost, uuid: u128, compter: fn(&mut Noir, i64) -> bool) -> bool {
+    let Some(mut n) = noir_de(h, uuid) else { return false };
+    if !compter(&mut n, jour()) {
+        return false;
+    }
+    mem(|m| m.noirs.insert(uuid, n));
+    serveur::ecrire_garde(h, &NOIR, Holder::Player(uuid), n);
+    true
+}
+
 /// Compte la lumière du jour reçue ; deux jours sombres de suite fatiguent.
 fn noir(h: &mut dyn ServerHost, joueur: PlayerRef) {
     let uuid = joueur.uuid();
@@ -418,18 +436,12 @@ fn noir(h: &mut dyn ServerHost, joueur: PlayerRef) {
     }
     let voulue = regles::lumiere_voulue(cartes::force("noir"));
     let a_la_lumiere = regles::plein_jour(heure()) && a_la_surface(h, joueur) && lumiere_a_la_tete(h, joueur) >= regles::LUMIERE_DU_JOUR;
-    let mut n = match mem(|m| m.noirs.get(&uuid).copied()) {
-        Some(n) => n,
-        None => match serveur::lire(h, &NOIR, Holder::Player(uuid)) {
-            Some(n) => n,
-            None => return,
-        },
-    };
+    let Some(mut n) = noir_de(h, uuid) else { return };
     let avant = n;
     n.seconde(jour(), a_la_lumiere, voulue);
     mem(|m| m.noirs.insert(uuid, n));
     if n.jour != avant.jour || n.presence % 10 == 0 {
-        serveur::ecrire(h, &NOIR, Holder::Player(uuid), n);
+        serveur::ecrire_garde(h, &NOIR, Holder::Player(uuid), n);
     }
     let atteint = n.atteint(voulue);
     let deja = mem(|m| if atteint { !m.dans_le_noir.insert(uuid) } else { m.dans_le_noir.remove(&uuid) });
@@ -473,7 +485,7 @@ fn voir_l_aube(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
         *a = if a.0 == jour { (jour, a.1.saturating_add(1)) } else { (jour, 1) };
         a.1
     });
-    if s == regles::SECONDES_D_AUBE {
+    if s == regles::SECONDES_D_AUBE && compter_ce_jour(h, uuid, Noir::compter_l_aube) {
         cartes::avancer(h, joueur, "noir", Voie::A, 1);
     }
 }
@@ -769,8 +781,7 @@ fn planter_le_mat(h: &mut dyn ServerHost, joueur: PlayerRef, pos: [i32; 3]) {
         eau::dire(h, joueur, "automne_mat_calme", vec![crate::jeu::format::nombre_texte(kmh, 0)]);
         return;
     }
-    let jour = jour();
-    if mem(|m| m.mats.insert(joueur.uuid(), jour)) == Some(jour) {
+    if !compter_ce_jour(h, joueur.uuid(), Noir::compter_le_mat) {
         eau::dire(h, joueur, "automne_mat_demain", vec![]);
         return;
     }
@@ -851,6 +862,12 @@ const HAUTEUR_DES_RATS: i32 = 16;
 /// Coffres visités par seconde.
 const COFFRES_PAR_SECONDE: usize = 2;
 
+/// La maison d'un joueur, si son lit est tout près : les rats et les pillards n'en visent pas d'autre. Une boussole
+/// reliée à la magnétite d'un autre joueur ne les envoie donc pas chez lui.
+fn chez_lui(h: &dyn ServerHost, joueur: PlayerRef) -> Option<[i32; 3]> {
+    cartes::maison(h, joueur).filter(|m| y_habite(lit_du_joueur(h, joueur), *m))
+}
+
 /// À l'aube, une fois : les coffres proches de la maison des joueurs présents ; puis deux par seconde.
 fn ronde_des_rats(h: &mut dyn ServerHost, ici: LevelRef) {
     let jour = jour();
@@ -874,7 +891,7 @@ fn ronde_des_rats(h: &mut dyn ServerHost, ici: LevelRef) {
 fn passer_la_nuit_des_rats(h: &mut dyn ServerHost, ici: LevelRef) -> usize {
     let mut maisons: Vec<[i32; 3]> = Vec::new();
     for j in ici.online_players(h).unwrap_or_default() {
-        if let Some(m) = cartes::maison(h, j).filter(|m| maisons.iter().all(|a| geo::distance(*a, *m) > 48.0)) {
+        if let Some(m) = chez_lui(h, j).filter(|m| maisons.iter().all(|a| geo::distance(*a, *m) > 48.0)) {
             maisons.push(m);
         }
     }
@@ -983,7 +1000,7 @@ fn visiter(h: &mut dyn ServerHost, ici: LevelRef, coffre: [i32; 3], maison: [i32
 fn dire_le_bilan_des_rats(h: &mut dyn ServerHost, ici: LevelRef) {
     let bilans = mem(|m| std::mem::take(&mut m.ronde.bilans));
     for j in ici.online_players(h).unwrap_or_default() {
-        let Some(b) = cartes::maison(h, j).and_then(|m| bilans.iter().find(|(a, _)| geo::distance(**a, m) <= 48.0).map(|(_, b)| *b)) else {
+        let Some(b) = chez_lui(h, j).and_then(|m| bilans.iter().find(|(a, _)| geo::distance(**a, m) <= 48.0).map(|(_, b)| *b)) else {
             continue;
         };
         if let Some((p, faute)) = b.exemple {
@@ -1070,27 +1087,38 @@ pub fn pose(h: &mut dyn ServerHost, event: &EntityPlaceEvent) {
         }
         return;
     }
-    if !chauffage::est_une_buche(&nom) && !regles::est_un_champignon(&nom) {
+    if !se_suit(&nom) {
         return;
     }
+    let qui = event.placer.and_then(|e| e.uuid(h)).unwrap_or(0);
     let chunk = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
-    let mut l = POSES.get_existing(h.attachments(), chunk).ok().flatten().unwrap_or_default();
-    if l.contains(&pos) {
-        return;
-    }
+    let mut l = POSES.get_existing(h.attachments(), chunk).ok().flatten().unwrap_or_default().val;
+    // La note d'une bûche disparue sans butin (brûlée) ne garde pas le nom de l'ancien.
+    l.retain(|p| p.pos != pos);
     let trop = (l.len() + 1).saturating_sub(MAX_POSES_PAR_CHUNK);
     l.drain(..trop);
-    l.push(pos);
-    serveur::ecrire(h, &POSES, chunk, l);
+    l.push(Pose { pos, qui });
+    serveur::ecrire_garde(h, &POSES, chunk, l);
+}
+
+/// Ce bloc se retient-il quand un joueur le pose ?
+fn se_suit(nom: &str) -> bool {
+    chauffage::est_une_buche(nom) || regles::est_un_champignon(nom)
+}
+
+/// Ce que ce joueur a posé dans un chunk du niveau en place.
+pub fn poses_de(h: &mut dyn ServerHost, chunk: [i32; 2], qui: u128) -> HashSet<[i32; 3]> {
+    let l = POSES.get_existing(h.attachments(), Holder::Chunk(chunk)).ok().flatten().unwrap_or_default().val;
+    l.into_iter().filter(|p| p.qui == qui && qui != 0).map(|p| p.pos).collect()
 }
 
 /// Le bloc cassé en `pos` avait-il été posé par un joueur ? Il est alors oublié.
 fn reprendre_la_pose(h: &mut dyn ServerHost, pos: [i32; 3]) -> bool {
     let chunk = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
-    let Some(mut l) = POSES.get_existing(h.attachments(), chunk).ok().flatten() else { return false };
-    let Some(i) = l.iter().position(|p| *p == pos) else { return false };
+    let Some(mut l) = POSES.get_existing(h.attachments(), chunk).ok().flatten().map(|g| g.val) else { return false };
+    let Some(i) = l.iter().position(|p| p.pos == pos) else { return false };
     l.remove(i);
-    serveur::ecrire(h, &POSES, chunk, l);
+    serveur::ecrire_garde(h, &POSES, chunk, l);
     true
 }
 
@@ -1103,8 +1131,7 @@ pub fn butin(h: &mut dyn ServerHost, c: &LootDrops<'_>, chute: &mut Vec<ItemStac
     }
     if let Some((pos, state)) = c.block {
         let nom = lecture::info(h, state).nom;
-        let suivi = chauffage::est_une_buche(&nom) || regles::est_un_champignon(&nom);
-        let pose = suivi && reprendre_la_pose(h, pos);
+        let pose = se_suit(&nom) && reprendre_la_pose(h, pos);
         if chauffage::est_une_buche(&nom) && !pose && cartes::active("bois") && c.dimension == SURFACE {
             bois_malade(h, pos, c.player, chute);
         }
@@ -1289,6 +1316,11 @@ pub fn clic_objet(h: &mut dyn ServerHost, joueur: PlayerRef, stack: &ItemStack) 
 /// Éteint ou cassé, il rend la souche.
 fn tenir_le_feu(h: &mut dyn ServerHost, ici: LevelRef, m: &CartesMonde) {
     let Some(pos) = automne(|a| a.brasier).flatten() else { return };
+    // La souche est réduite en cendres : au rang III, la carte attend l'autre voie, plus les araignées.
+    if m.trouver("bois").is_none_or(|c| c.progres.voies[Voie::A.index()]) {
+        changer(|a| a.brasier = None);
+        return;
+    }
     if !ici.is_loaded(h, pos) {
         return;
     }
@@ -1397,9 +1429,9 @@ fn pillards(h: &mut dyn ServerHost, ici: LevelRef, m: &CartesMonde) {
 }
 
 /// Un joueur dans la région de sa maison, et cette maison.
-fn present(h: &dyn Host, ici: LevelRef) -> Option<(PlayerRef, [i32; 3])> {
+fn present(h: &dyn ServerHost, ici: LevelRef) -> Option<(PlayerRef, [i32; 3])> {
     ici.online_players(h)?.into_iter().filter(|j| vivant(h, *j)).find_map(|j| {
-        let (p, m) = (j.entity().block_position(h)?, cartes::maison(h, j)?);
+        let (p, m) = (j.entity().block_position(h)?, chez_lui(h, j)?);
         (geo::distance(p, m) <= regles::REGION && ici.is_loaded(h, m)).then_some((j, m))
     })
 }
@@ -1440,16 +1472,20 @@ fn envoyer(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef, maison: [i3
     joueur.play_sound(h, "minecraft:event.raid.horn", SoundSource::Hostile, 1.0, 1.0);
     prevenir_pres(h, ici, maison, "automne_pillards_arrivent", vec![dir]);
     serveur::journal(&format!("pillards : {} partent de {d:?} vers {maison:?}", membres.len()));
-    mem(|m| m.patrouille = Some(Patrouille { maison, membres, depuis: etat::game_time(), vers, fuite: None }));
+    mem(|m| m.patrouille = Some(Patrouille { joueur: joueur.uuid(), maison, membres, depuis: etat::game_time(), vers, fuite: None }));
     true
 }
 
 fn prevenir_pres(h: &mut dyn ServerHost, ici: LevelRef, maison: [i32; 3], cle: &str, args: Vec<Text>) {
-    for j in ici.online_players(h).unwrap_or_default() {
-        if j.entity().block_position(h).is_some_and(|p| geo::distance(p, maison) <= regles::REGION + 32.0) {
-            eau::ecrire(h, j, cle, args.clone());
-        }
+    for j in presents(h, ici, maison) {
+        eau::ecrire(h, j, cle, args.clone());
     }
+}
+
+/// Les joueurs assez près de la maison pour voir la patrouille.
+fn presents(h: &dyn Host, ici: LevelRef, maison: [i32; 3]) -> Vec<PlayerRef> {
+    let pres = |j: &PlayerRef| j.entity().block_position(h).is_some_and(|p| geo::distance(p, maison) <= regles::REGION + 32.0);
+    ici.online_players(h).unwrap_or_default().into_iter().filter(pres).collect()
 }
 
 /// Une seconde de la patrouille ; `None` : c'est fini.
@@ -1502,7 +1538,13 @@ fn piller(h: &mut dyn ServerHost, ici: LevelRef, p: &Patrouille, maintenant: i64
         let n: u32 = butin.iter().map(ItemStack::count).sum();
         ici.play_sound(h, "minecraft:block.chest.open", centre(c), SoundSource::Blocks, 1.0, 0.8);
         let lieu = Text::literal(format!("{} {} {}", c[0], c[1], c[2]));
-        prevenir_pres(h, ici, p.maison, "automne_pillards_coffre", vec![lieu, nombre(n)]);
+        for j in presents(h, ici, p.maison) {
+            if j.uuid() == p.joueur {
+                eau::ecrire(h, j, "automne_pillards_coffre", vec![lieu.clone(), nombre(n)]);
+            } else {
+                eau::ecrire(h, j, "automne_pillards_coffre_voisin", vec![nombre(n)]);
+            }
+        }
     }
     // Le voleur : le plus proche de la bête, ou de la maison.
     let pres_de = bete.and_then(|b| b.block_position(h)).unwrap_or(p.maison);
@@ -1827,7 +1869,7 @@ fn lignes_etat(h: &mut dyn ServerHost, joueur: Option<PlayerRef>, m: &CartesMond
         l.push(eau::message("cmd_automne_patrouille", vec![nombre(w.jour() + n + 1)]));
     }
     if m.trouver("noir").is_some_and(|c| c.exposee)
-        && let Some(n) = joueur.and_then(|j| serveur::lire(h, &NOIR, Holder::Player(j.uuid())))
+        && let Some(n) = joueur.and_then(|j| serveur::lire_garde(h, &NOIR, Holder::Player(j.uuid())))
     {
         let voulue = regles::lumiere_voulue(cartes::force("noir"));
         l.push(eau::message("cmd_automne_noir", vec![nombre(n.lumiere), nombre(voulue), nombre(n.sombres)]));

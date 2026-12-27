@@ -269,6 +269,14 @@ MESSAGES = {
                                "You receive a compass already bound to your home."),
     "retour_boussole_retrouvee": ("Votre boussole était perdue : en voici une autre, déjà reliée à la maison.",
                                   "Your compass was lost: here is another one, already bound to your home."),
+    "retour_boussole_a_refaire": ("Votre boussole a déjà été remplacée cette saison : retrouvez-la, ou fabriquez-en une et "
+                                  "reliez-la à votre magnétite. Le prochain présage vous rendra ce qui vous manque.",
+                                  "Your compass was already replaced this season: find it, or craft one and bind it to your "
+                                  "lodestone. The next omen will give back what you lack."),
+    "retour_magnetite_a_refaire": ("Votre magnétite n'est ni posée chez vous ni dans votre sac : retrouvez-la, ou fabriquez-en "
+                                   "une. Le prochain présage vous rendra ce qui vous manque.",
+                                   "Your lodestone is neither placed at home nor in your bag: find it, or craft one. The next "
+                                   "omen will give back what you lack."),
     "retour_magnetite_posee": ("Cliquez sur la magnétite avec la boussole pour la relier.",
                                "Use the compass on the lodestone to bind it."),
     "retour_magnetite_cassee": ("Votre boussole ne montre plus la maison : reposez la magnétite et reliez-la de nouveau.",
@@ -299,7 +307,8 @@ MESSAGES = {
     "cmd_boussole_manque": ("Retour : il manque la magnétite, la boussole, ou les deux.",
                             "Return: the lodestone, the compass, or both are missing."),
     "cmd_boussole_maison": ("Magnétite en %s %s %s, à %s blocs, au %s.", "Lodestone at %s %s %s, %s blocks away, %s."),
-    "cmd_boussole_suivie": ("Une boussole perdue sera remplacée au lever du jour.", "A lost compass will be replaced at sunrise."),
+    "cmd_boussole_suivie": ("Une boussole perdue sera remplacée au lever du jour, une fois par saison.",
+                             "A lost compass will be replaced at sunrise, once per season."),
     "cmd_boussole_pas_suivie": ("Aucun présage encore : /survie boussole donner fait comme un présage.",
                                 "No omen yet: /survie boussole donner acts as one."),
     # La nuit.

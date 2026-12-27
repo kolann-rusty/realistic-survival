@@ -959,7 +959,7 @@
   "message.realistic_survival.cmd_boussole_perdue": "Retour : la magnétite est en place, il manque la boussole.",
   "message.realistic_survival.cmd_boussole_manque": "Retour : il manque la magnétite, la boussole, ou les deux.",
   "message.realistic_survival.cmd_boussole_maison": "Magnétite en %s %s %s, à %s blocs, au %s.",
-  "message.realistic_survival.cmd_boussole_suivie": "Une boussole perdue sera remplacée au lever du jour.",
+  "message.realistic_survival.cmd_boussole_suivie": "Une boussole perdue sera remplacée au lever du jour, une fois par saison.",
   "message.realistic_survival.cmd_boussole_pas_suivie": "Aucun présage encore : /survie boussole donner fait comme un présage.",
   "message.realistic_survival.nuit_au_chaud": "Vous avez bien dormi, au chaud.",
   "message.realistic_survival.nuit_chambre_froide": "La chambre est froide : %s °C au réveil.",
@@ -1602,7 +1602,7 @@
   "message.realistic_survival.hiver_convoi_charge": "Le convoi est chargé : rentrez avec votre bête de bât.",
   "message.realistic_survival.hiver_bete_de_loin": "Bête prise à %s blocs de chez vous : ramenez-la vivante.",
   "message.realistic_survival.hiver_gel_recule": "Le grand froid recule : l'air se radoucit en deux jours.",
-  "message.realistic_survival.hiver_bucher_petit": "Un bûcher demande plus de bois : %s bûches qui se touchent, sur %s.",
+  "message.realistic_survival.hiver_bucher_petit": "Un bûcher demande plus de bois : %s bûches posées par vous et qui se touchent, sur %s.",
   "message.realistic_survival.hiver_bucher_dresse": "Le bûcher est dressé (%s bûches). Gardez-le allumé du soir à l'aube.",
   "message.realistic_survival.hiver_bucher_nuit": "La nuit tombe : gardez le bûcher allumé jusqu'à l'aube. Vous pouvez dormir à côté.",
   "message.realistic_survival.hiver_bucher_faiblit": "Le bûcher s'est éteint : rallumez-le vite.",
@@ -1775,5 +1775,8 @@
   "message.realistic_survival.printemps_gourde_pas_vide": "Videz d'abord votre gourde : l'eau de la source s'y mélangerait.",
   "message.realistic_survival.cartes_defi_rang": "À ce rang, le défi demande davantage : fiez-vous aux barres.",
   "message.realistic_survival.cartes_faveur_seule": "Aucune épreuve cette saison : la faveur reste simple.",
-  "message.realistic_survival.cartes_finies": "Avec la saison s'en vont : %s."
+  "message.realistic_survival.cartes_finies": "Avec la saison s'en vont : %s.",
+  "message.realistic_survival.retour_boussole_a_refaire": "Votre boussole a déjà été remplacée cette saison : retrouvez-la, ou fabriquez-en une et reliez-la à votre magnétite. Le prochain présage vous rendra ce qui vous manque.",
+  "message.realistic_survival.retour_magnetite_a_refaire": "Votre magnétite n'est ni posée chez vous ni dans votre sac : retrouvez-la, ou fabriquez-en une. Le prochain présage vous rendra ce qui vous manque.",
+  "message.realistic_survival.automne_pillards_coffre_voisin": "Les pillards ont forcé un coffre de la maison : %s vivres de moins."
 }

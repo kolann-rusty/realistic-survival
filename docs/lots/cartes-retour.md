@@ -14,8 +14,9 @@ dépend d'un crochet du jeu est à vérifier (liste en bas).
 - Magnétite et boussole marquées du présage (`custom_data`), numérotées : en donner une neuve périme
   l'ancienne, retirée du sac ou du coffre de l'Ender dès que le mod la voit (5 s).
 - La magnétite du présage garde sa marque une fois cassée et n'est pas détruite par une explosion.
-- La boussole reliée quitte le butin de la mort et revient à la réapparition. Perdue, une autre, déjà
-  reliée, est donnée au lever du jour.
+- La boussole reliée quitte le butin de la mort et revient à la réapparition. Perdue (ni dans le sac, ni
+  dans le coffre de l'Ender), une autre, déjà reliée, est donnée au lever du jour, une seule fois par saison ;
+  ensuite, un message dit de la retrouver ou de la fabriquer, et le présage suivant redonne ce qui manque.
 - Boussole en main : « Maison : sud-ouest, un jour et demi de marche ». Nether : le portail d'arrivée.
 - Demi-tour : prévenu une fois par jour, au moment où il ne reste plus que le temps de rentrer (marche en
   ligne droite, plus la moitié pour les détours). Rien si l'on campe déjà trop loin.

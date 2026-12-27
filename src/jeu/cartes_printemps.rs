@@ -159,7 +159,7 @@ fn etat_de(h: &mut dyn ServerHost, uuid: u128) -> Option<PrintempsJoueur> {
     let connu = memoire(uuid, |m| m.etat.clone());
     let mut e = match connu {
         Some(e) => e,
-        None => serveur::lire(h, &PRINTEMPS_JOUEUR, Holder::Player(uuid))?,
+        None => serveur::lire_garde(h, &PRINTEMPS_JOUEUR, Holder::Player(uuid))?,
     };
     if let Some(s) = saison_de_la_main()
         && e.saison != s
@@ -176,7 +176,7 @@ fn changer_l_etat(h: &mut dyn ServerHost, uuid: u128, f: impl FnOnce(&mut Printe
     f(&mut e);
     if e != avant {
         memoire(uuid, |m| m.etat = Some(e.clone()));
-        serveur::ecrire(h, &PRINTEMPS_JOUEUR, Holder::Player(uuid), e);
+        serveur::ecrire_garde(h, &PRINTEMPS_JOUEUR, Holder::Player(uuid), e);
     }
 }
 
@@ -395,14 +395,14 @@ fn regler(h: &mut dyn ServerHost, ici: LevelRef) {
         DERNIERE_PLUIE.store(etat::game_time(), Ordering::Relaxed);
     }
     if !GRAIN_LU.load(Ordering::Relaxed)
-        && let Some(g) = serveur::lire(h, &PRINTEMPS_MONDE, Holder::Level)
+        && let Some(g) = serveur::lire_garde(h, &PRINTEMPS_MONDE, Holder::Level)
     {
         *GRAIN_ANCIEN.write().unwrap_or_else(|e| e.into_inner()) = g.grain_ancien;
         GRAIN_LU.store(true, Ordering::Relaxed);
     }
     if GRAIN_LU.load(Ordering::Relaxed) && GRAIN_A_ECRIRE.swap(false, Ordering::Relaxed) {
         let grain_ancien = GRAIN_ANCIEN.read().unwrap_or_else(|e| e.into_inner()).clone();
-        serveur::ecrire(h, &PRINTEMPS_MONDE, Holder::Level, etat::PrintempsMonde { grain_ancien });
+        serveur::ecrire_garde(h, &PRINTEMPS_MONDE, Holder::Level, etat::PrintempsMonde { grain_ancien });
     }
 }
 
@@ -879,7 +879,7 @@ fn tiques(h: &mut dyn ServerHost, joueur: PlayerRef) {
         }
         return;
     };
-    let malade = regles::fievre(calendrier - piqure, force);
+    let malade = regles::fievre(calendrier.saturating_sub(piqure), force);
     if malade {
         serveur::effet_visible(h, vivant, "minecraft:weakness", 0, 60);
     }

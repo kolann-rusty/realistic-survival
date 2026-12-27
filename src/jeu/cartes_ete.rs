@@ -126,8 +126,8 @@ struct Passager {
     tranches: HashMap<[i32; 3], i32>,
     /// La nuit des pierres déjà annoncée.
     annoncee: Option<i64>,
-    /// Bûches écorcées à vérifier : numéro d'entité du joueur, position.
-    ecorces: Vec<(u32, [i32; 3])>,
+    /// Bûches écorcées à vérifier.
+    ecorces: regles::Ecorces,
     /// Bûches déjà comptées, et quand : le client et le serveur disent le même coup de hache.
     comptees: Vec<([i32; 3], i64)>,
     /// L'obsidienne d'un portail du Nether que l'on casse.
@@ -172,7 +172,7 @@ fn charger(h: &mut dyn ServerHost) -> bool {
         return true;
     }
     let ici = h.level(OVERWORLD).is_some_and(|l| l.in_place(h));
-    let Some(m) = ici.then(|| serveur::lire(h, &ETE_MONDE, Holder::Level)).flatten() else { return false };
+    let Some(m) = ici.then(|| serveur::lire_garde(h, &ETE_MONDE, Holder::Level)).flatten() else { return false };
     *verrou(&FEUX) = m.feux_de_pierre.clone();
     FEUX_ACTIFS.store(!m.feux_de_pierre.is_empty(), Relaxed);
     *verrou(&MONDE) = Some(m);
@@ -195,7 +195,7 @@ fn joueur_lu(h: &mut dyn ServerHost, uuid: u128) -> EteJoueur {
     if let Some(e) = verrou(&JOUEURS).get(&uuid) {
         return e.clone();
     }
-    let e = serveur::lire(h, &ETE_JOUEUR, Holder::Player(uuid)).unwrap_or_default();
+    let e = serveur::lire_garde(h, &ETE_JOUEUR, Holder::Player(uuid)).unwrap_or_default();
     verrou(&JOUEURS).insert(uuid, e.clone());
     e
 }
@@ -206,7 +206,7 @@ fn modifier_joueur<T>(h: &mut dyn ServerHost, uuid: u128, f: impl FnOnce(&mut Et
     let r = f(&mut e);
     if e != avant {
         verrou(&JOUEURS).insert(uuid, e.clone());
-        serveur::ecrire(h, &ETE_JOUEUR, Holder::Player(uuid), e);
+        serveur::ecrire_garde(h, &ETE_JOUEUR, Holder::Player(uuid), e);
     }
     r
 }
@@ -323,7 +323,7 @@ pub fn seconde_du_monde(h: &mut dyn ServerHost, ici: LevelRef) {
     if A_ECRIRE.swap(false, Relaxed) {
         let ete = verrou(&MONDE).clone();
         if let Some(e) = ete {
-            serveur::ecrire(h, &ETE_MONDE, Holder::Level, e);
+            serveur::ecrire_garde(h, &ETE_MONDE, Holder::Level, e);
         }
     }
 }
@@ -900,7 +900,10 @@ fn frapper(h: &mut dyn ServerHost, ici: LevelRef, sol: [i32; 3], graine: u64) {
         let _ = ici.set_block(h, *p, air, drapeaux);
     }
     poser(h, ici, fond, METEORITE);
-    for (dx, dz) in regles::flammes(graine) {
+    // Un feu loin de tout joueur attend, chunk déchargé, d'être éteint : il garde sa place jusque-là.
+    let suivi = verrou(&FEUX).len() < regles::FEUX_SUIVIS;
+    let flammes = if suivi { regles::flammes(graine) } else { Default::default() };
+    for (dx, dz) in flammes {
         let place = (-2..=3).rev().map(|dy| voisin(sol, [dx, dy, dz])).find(|p| {
             bloc_a(h, ici, voisin(*p, [0, -1, 0])).is_some_and(|b| regles::terrain_naturel(&b.nom))
                 && bloc_a(h, ici, *p).is_some_and(|b| b.air || (regles::vegetation(&b.nom) && b.passable))
@@ -909,10 +912,12 @@ fn frapper(h: &mut dyn ServerHost, ici: LevelRef, sol: [i32; 3], graine: u64) {
             let _ = ici.set_block(h, p, feu, drapeaux);
         }
     }
-    let f = FeuDePierre { centre: sol, fin: etat::game_time() + regles::DUREE_DU_FEU };
-    verrou(&FEUX).push(f);
-    FEUX_ACTIFS.store(true, Relaxed);
-    monde(|m| m.feux_de_pierre.push(f));
+    if suivi {
+        let f = FeuDePierre { centre: sol, fin: etat::game_time() + regles::DUREE_DU_FEU };
+        verrou(&FEUX).push(f);
+        FEUX_ACTIFS.store(true, Relaxed);
+        monde(|m| m.feux_de_pierre.push(f));
+    }
     for j in ici.online_players(h).unwrap_or_default() {
         let Some(p) = j.entity().block_position(h).filter(|p| geo::distance(*p, sol) <= 160.0) else { continue };
         let vers = eau::message(&format!("cartes_dir_{}", geo::DIRECTIONS[usize::from(geo::direction(p, sol)) % 8]), vec![]);
@@ -1235,7 +1240,7 @@ fn betes_d_elevage(h: &mut dyn ServerHost, ici: LevelRef) -> Vec<Bete> {
             if !serveur::est_d_elevage(h, ent, ici, b) {
                 continue;
             }
-            let mal = serveur::lire(h, &ETE_BETE, Holder::Entity(ent.id())).unwrap_or_default();
+            let mal = serveur::lire_garde(h, &ETE_BETE, Holder::Entity(ent.id())).unwrap_or_default();
             l.push(Bete { ent, kind, p, mal });
         }
     }
@@ -1331,7 +1336,7 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
             }
         }
         if b.mal != avant {
-            serveur::ecrire(h, &ETE_BETE, Holder::Entity(b.ent.id()), b.mal);
+            serveur::ecrire_garde(h, &ETE_BETE, Holder::Entity(b.ent.id()), b.mal);
         }
     }
 }
@@ -1352,7 +1357,7 @@ pub fn soigner(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, m
         return false;
     }
     let (Ok(id), Some(maintenant)) = (u32::try_from(id), etat::calendrier()) else { return false };
-    let Some(mut mal) = serveur::lire(h, &ETE_BETE, Holder::Entity(id)).filter(MalDeBete::malade) else { return false };
+    let Some(mut mal) = serveur::lire_garde(h, &ETE_BETE, Holder::Entity(id)).filter(MalDeBete::malade) else { return false };
     let soins = |m: &MalDeBete| vec![nombre(m.jour(maintenant)), nombre(m.soins), nombre(regles::SOINS_POUR_GUERIR)];
     let Some(pile) = pile else {
         let accroupi = joueur.entity().is_shift_key_down(h).unwrap_or(false);
@@ -1369,7 +1374,7 @@ pub fn soigner(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, m
         return true;
     }
     user_un(h, joueur, main, pile, 1);
-    serveur::ecrire(h, &ETE_BETE, Holder::Entity(id), mal);
+    serveur::ecrire_garde(h, &ETE_BETE, Holder::Entity(id), mal);
     if let Some(e) = h.entity(id) {
         let _ = e.play_sound(h, "minecraft:entity.generic.eat", 0.8, 1.0);
     }
@@ -1666,12 +1671,8 @@ pub fn coup_de_hache(event: &mod_api::BlockToolModificationEvent<'_>) {
         return;
     }
     let Some(qui) = event.tool.player else { return };
-    let bois = (qui, event.tool.pos);
-    passager(|p| {
-        if p.ecorces.len() < 64 && !p.ecorces.contains(&bois) {
-            p.ecorces.push(bois);
-        }
-    });
+    let tic = etat::game_time();
+    passager(|p| p.ecorces.noter(qui, event.tool.pos, tic));
 }
 
 /// La voie de l'écorce où se tient le joueur : la jungle, ou la mangrove.
@@ -1684,9 +1685,9 @@ fn compter_les_ecorces(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
     let tic = etat::game_time();
     let miennes: Vec<[i32; 3]> = passager(|p| {
         p.comptees.retain(|(_, t)| tic - t < 200);
-        let (a_moi, autres) = std::mem::take(&mut p.ecorces).into_iter().partition(|(j, _)| *j == qui);
-        p.ecorces = autres;
-        a_moi.into_iter().map(|(_, pos)| pos).filter(|pos| !p.comptees.iter().any(|(q, _)| q == pos)).collect()
+        p.ecorces.purger(tic);
+        let miens = p.ecorces.prendre(qui);
+        miens.into_iter().filter(|pos| !p.comptees.iter().any(|(q, _)| q == pos)).collect()
     });
     for pos in miennes {
         let ecorcee = nom_du_bloc(h, ici.level, pos).is_some_and(|n| n.contains(":stripped_"));
@@ -2006,8 +2007,9 @@ mod tests {
             derniere_malade: Some(77),
             pluie: Some(41),
         };
+        let m = etat::Garde::de(m);
         assert_eq!((codec.decode)(&(codec.encode)(&m).unwrap()).unwrap(), m);
-        assert_eq!((codec.decode)(&Default::default()).unwrap(), EteMonde::default(), "un monde d'avant");
+        assert_eq!((codec.decode)(&Default::default()).unwrap(), Default::default(), "un monde d'avant");
         let codec = ETE_JOUEUR.codec.as_ref().unwrap();
         let j = EteJoueur {
             soleil: regles::Soleil { expose: 12.0, malade: true, ombre: 30.0, bu: true },
@@ -2017,11 +2019,13 @@ mod tests {
             chambre: Some(([1, 64, 2], 39)),
             pierres: (40, 2),
         };
+        let j = etat::Garde::de(j);
         assert_eq!((codec.decode)(&(codec.encode)(&j).unwrap()).unwrap(), j);
-        assert_eq!((codec.decode)(&Default::default()).unwrap(), EteJoueur::default());
+        assert_eq!((codec.decode)(&Default::default()).unwrap(), Default::default());
         let codec = ETE_BETE.codec.as_ref().unwrap();
         let b = MalDeBete { depuis: Some(3), soins: 1, soignee_jusqua: 24_003 };
+        let b = etat::Garde::de(b);
         assert_eq!((codec.decode)(&(codec.encode)(&b).unwrap()).unwrap(), b);
-        assert_eq!((codec.decode)(&Default::default()).unwrap(), MalDeBete::default());
+        assert_eq!((codec.decode)(&Default::default()).unwrap(), Default::default());
     }
 }

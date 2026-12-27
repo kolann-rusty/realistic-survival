@@ -959,7 +959,7 @@
   "message.realistic_survival.cmd_boussole_perdue": "Return: the lodestone is in place, the compass is missing.",
   "message.realistic_survival.cmd_boussole_manque": "Return: the lodestone, the compass, or both are missing.",
   "message.realistic_survival.cmd_boussole_maison": "Lodestone at %s %s %s, %s blocks away, %s.",
-  "message.realistic_survival.cmd_boussole_suivie": "A lost compass will be replaced at sunrise.",
+  "message.realistic_survival.cmd_boussole_suivie": "A lost compass will be replaced at sunrise, once per season.",
   "message.realistic_survival.cmd_boussole_pas_suivie": "No omen yet: /survie boussole donner acts as one.",
   "message.realistic_survival.nuit_au_chaud": "You slept well, in the warmth.",
   "message.realistic_survival.nuit_chambre_froide": "The bedroom is cold: %s °C on waking.",
@@ -1602,7 +1602,7 @@
   "message.realistic_survival.hiver_convoi_charge": "The convoy is loaded: go home with your pack animal.",
   "message.realistic_survival.hiver_bete_de_loin": "Animal taken %s blocks from home: bring it back alive.",
   "message.realistic_survival.hiver_gel_recule": "The great cold recedes: the air will soften within two days.",
-  "message.realistic_survival.hiver_bucher_petit": "A bonfire needs more wood: %s logs touching each other, of %s.",
+  "message.realistic_survival.hiver_bucher_petit": "A bonfire needs more wood: %s logs placed by you and touching each other, of %s.",
   "message.realistic_survival.hiver_bucher_dresse": "The bonfire is built (%s logs). Keep it lit from dusk to dawn.",
   "message.realistic_survival.hiver_bucher_nuit": "Night falls: keep the bonfire lit until dawn. You may sleep beside it.",
   "message.realistic_survival.hiver_bucher_faiblit": "The bonfire has gone out: relight it quickly.",
@@ -1775,5 +1775,8 @@
   "message.realistic_survival.printemps_gourde_pas_vide": "Empty your canteen first: the spring water would get mixed.",
   "message.realistic_survival.cartes_defi_rang": "At this rank the quest asks for more: trust the bars.",
   "message.realistic_survival.cartes_faveur_seule": "No trials this season: the boon stays as it is.",
-  "message.realistic_survival.cartes_finies": "Leaving with the season: %s."
+  "message.realistic_survival.cartes_finies": "Leaving with the season: %s.",
+  "message.realistic_survival.retour_boussole_a_refaire": "Your compass was already replaced this season: find it, or craft one and bind it to your lodestone. The next omen will give back what you lack.",
+  "message.realistic_survival.retour_magnetite_a_refaire": "Your lodestone is neither placed at home nor in your bag: find it, or craft one. The next omen will give back what you lack.",
+  "message.realistic_survival.automne_pillards_coffre_voisin": "The pillagers forced a chest of the house: %s food items gone."
 }

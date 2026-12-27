@@ -11,7 +11,7 @@ use mod_api::{
     ServerHost, StructureSearch, SupportType, Tag, Text,
 };
 
-use crate::domaine::cartes::{CarteEnJeu, Defi, Voie, objets};
+use crate::domaine::cartes::{CarteEnJeu, Defi, Genre, Voie, objets};
 use crate::domaine::lieux::{self, But, Lieu};
 use crate::jeu::{cartes, eau, etat, serveur};
 
@@ -215,7 +215,22 @@ const RAYON_DU_COFFRE: i32 = 6;
 
 /// Une relique sortie d'un coffre, à noter dans l'état du monde au prochain tic (le hook de butin ne
 /// sait que lire).
-static SORTIES: Mutex<Vec<(String, i64, Voie)>> = Mutex::new(Vec::new());
+static SORTIES: Mutex<Vec<Sortie>> = Mutex::new(Vec::new());
+
+/// La relique d'une voie est sortie : pour ce joueur (épreuve du corps), ou pour tout le monde (`None`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sortie {
+    pub carte: String,
+    pub saison: i64,
+    pub voie: Voie,
+    pub joueur: Option<u128>,
+}
+
+impl Sortie {
+    fn de(c: &CarteEnJeu, voie: Voie, joueur: u128) -> Sortie {
+        Sortie { carte: c.id.clone(), saison: c.saison, voie, joueur: (c.genre() == Some(Genre::Corps)).then_some(joueur) }
+    }
+}
 
 /// Les reliques demandées par un autre module à la place de celles de la table (`relique`).
 static VOULUES: Mutex<Vec<(String, Voie, String)>> = Mutex::new(Vec::new());
@@ -234,20 +249,24 @@ fn relique_de(defi: &Defi, carte: &str, voie: Voie) -> Option<String> {
     voulue.or_else(|| defi.relique.map(str::to_string))
 }
 
-/// La relique qui manque encore au lieu de cette voie, et ce lieu.
-fn a_trouver(c: &CarteEnJeu, voie: Voie) -> Option<(String, Lieu)> {
+/// La relique qui manque encore à ce joueur au lieu de cette voie, et ce lieu. Une épreuve du corps qu'il a déjà
+/// conjurée ne lui donne plus rien.
+fn a_trouver(c: &CarteEnJeu, voie: Voie, joueur: u128) -> Option<(String, Lieu)> {
     let defi = c.carte()?.defi(voie)?;
-    if !c.ouverte() || c.reliques[voie.index()] {
+    let connu = cartes::joueur_connu(joueur);
+    let suivi = connu.as_ref().and_then(|j| j.suivi(&c.id));
+    if !c.ouverte() || c.relique_sortie(voie, suivi) || (c.genre() == Some(Genre::Corps) && suivi.is_none_or(|s| s.conjuree)) {
         return None;
     }
     let lieu = c.lieu(voie, false).filter(|l| l.construction)?.clone();
-    if etat::verrou(&SORTIES).iter().any(|(id, s, v)| *id == c.id && *s == c.saison && *v == voie) {
+    if etat::verrou(&SORTIES).contains(&Sortie::de(c, voie, joueur)) {
         return None;
     }
     Some((relique_de(defi, &c.id, voie)?, lieu))
 }
 
-/// Hook `container_loot_filled` : le premier coffre rempli près du lieu garde la relique.
+/// Hook `container_loot_filled` : le premier coffre rempli près du lieu garde la relique ; celle d'une épreuve du corps,
+/// le premier que chaque joueur ouvre.
 pub fn butin(contexte: &ContainerLootFilled<'_>, chute: &mut Vec<ItemStack>) {
     if contexte.dimension != SURFACE || !cartes::actif() {
         return;
@@ -256,21 +275,23 @@ pub fn butin(contexte: &ContainerLootFilled<'_>, chute: &mut Vec<ItemStack>) {
     let ici = contexte.origin.map(|v| v.floor() as i32);
     for c in &monde.en_jeu {
         for voie in Voie::TOUTES {
-            let Some((objet, lieu)) = a_trouver(c, voie) else { continue };
+            // Rempli sans joueur (entonnoir, coffre cassé) : zéro, que nul ne porte ; rien n'en sort pour une épreuve du corps.
+            let joueur = contexte.opener.unwrap_or(0);
+            let Some((objet, lieu)) = a_trouver(c, voie, joueur) else { continue };
             if lieux::distance(lieu.pos, ici) > RAYON_DU_BUTIN {
                 continue;
             }
             if let Some(p) = pile_relique(&objet, c.saison) {
                 // En tête : un coffre trop plein perd ses dernières piles.
                 chute.insert(0, p);
-                etat::verrou(&SORTIES).push((c.id.clone(), c.saison, voie));
+                etat::verrou(&SORTIES).push(Sortie::de(c, voie, joueur));
             }
         }
     }
 }
 
 /// Les reliques sorties depuis le dernier tic.
-pub fn sorties() -> Vec<(String, i64, Voie)> {
+pub fn sorties() -> Vec<Sortie> {
     std::mem::take(&mut *etat::verrou(&SORTIES))
 }
 
@@ -336,7 +357,7 @@ fn place_du_coffre(h: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<([i32
 /// Le joueur approche d'un lieu dont la relique n'est pas sortie : s'il ne reste aucun coffre à ouvrir,
 /// un coffre marqué se pose près de lui, une fois qu'il est dans la construction.
 pub fn approche(h: &mut dyn ServerHost, joueur: PlayerRef, c: &CarteEnJeu, voie: Voie) {
-    let Some((objet, lieu)) = a_trouver(c, voie) else { return };
+    let Some((objet, lieu)) = a_trouver(c, voie, joueur.uuid()) else { return };
     let (Some(level), Some(pos)) = (joueur.level(h), joueur.entity().block_position(h)) else { return };
     let Some(defi) = c.carte().and_then(|x| x.defi(voie)) else { return };
     let dedans = dans_la_construction(h, level, pos, defi.but)
@@ -347,7 +368,7 @@ pub fn approche(h: &mut dyn ServerHost, joueur: PlayerRef, c: &CarteEnJeu, voie:
     let Some((place, eau_ici)) = place_du_coffre(h, level, pos) else { return };
     let Some(pile) = pile_relique(&objet, c.saison) else { return };
     if poser_le_coffre(h, level, place, eau_ici, pile) {
-        etat::verrou(&SORTIES).push((c.id.clone(), c.saison, voie));
+        etat::verrou(&SORTIES).push(Sortie::de(c, voie, joueur.uuid()));
         eau::ecrire(h, joueur, "cartes_coffre_marque", vec![cartes::nom(&c.id)]);
         let centre = place.map(|v| f64::from(v) + 0.5);
         let _ = level.play_sound(h, "minecraft:block.bell.resonate", centre, mod_api::SoundSource::Blocks, 1.0, 1.4);

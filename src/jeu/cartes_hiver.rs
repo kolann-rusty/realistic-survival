@@ -31,7 +31,7 @@ use crate::domaine::voyage::RAYON_SANS_FEU;
 use crate::jeu::etat::{self, Garde, HIVER_BETE, HIVER_JOUEUR, HIVER_MONDE, HIVER_VOILE, JOUEUR};
 use crate::jeu::cartes::progres;
 use crate::jeu::lecture::bloc_a;
-use crate::jeu::{betes, cartes, eau, foyer, gourde, lieux, nuit, serveur, thermique};
+use crate::jeu::{betes, cartes, cartes_automne, eau, foyer, gourde, lieux, nuit, serveur, thermique};
 
 // ---------------------------------------------------------------- objets
 
@@ -117,7 +117,7 @@ fn charger(h: &mut dyn ServerHost, uuid: u128) -> Option<Suivi> {
     if let Some(s) = suivi(uuid) {
         return Some(s);
     }
-    let corps = serveur::lire(h, &HIVER_JOUEUR, Holder::Player(uuid))?;
+    let corps = serveur::lire_garde(h, &HIVER_JOUEUR, Holder::Player(uuid))?;
     let s = Suivi { corps, reveil: nuit::dernier_reveil(uuid).map_or(0, |r| r.tic), ..Suivi::default() };
     etat::verrou(&JOUEURS).insert(uuid, s);
     Some(s)
@@ -130,7 +130,7 @@ fn modifier_corps<T>(h: &mut dyn ServerHost, uuid: u128, f: impl FnOnce(&mut Cor
     let r = f(&mut apres);
     if apres != avant {
         modifier_suivi(uuid, |s| s.corps = apres);
-        serveur::ecrire(h, &HIVER_JOUEUR, Holder::Player(uuid), apres);
+        serveur::ecrire_garde(h, &HIVER_JOUEUR, Holder::Player(uuid), apres);
     }
     Some(r)
 }
@@ -360,6 +360,7 @@ pub fn oublier_le_monde() {
     *etat::verrou(&MONDE) = None;
     *etat::verrou(&ECRIT) = None;
     *etat::verrou(&MEUTE) = None;
+    etat::verrou(&LOUVES).clear();
     *etat::verrou(&MARCHAND) = None;
     AIR.store(0, Ordering::Relaxed);
 }
@@ -917,12 +918,12 @@ fn saison_de_la_toux() -> Option<i64> {
 }
 
 fn tousse(h: &mut dyn ServerHost, id: u32) -> bool {
-    let Ok(Some(b)) = HIVER_BETE.get_existing(h.attachments(), Holder::Entity(id)) else { return false };
+    let b = etat_de_la_bete(h, id);
     b.toux.is_some() && b.toux == saison_de_la_toux()
 }
 
 fn etat_de_la_bete(h: &mut dyn ServerHost, id: u32) -> BeteHiver {
-    HIVER_BETE.get_existing(h.attachments(), Holder::Entity(id)).ok().flatten().unwrap_or_default()
+    HIVER_BETE.get_existing(h.attachments(), Holder::Entity(id)).ok().flatten().unwrap_or_default().val
 }
 
 /// Bêtes regardées au plus dans la zone d'un joueur.
@@ -971,7 +972,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
                 continue;
             }
             b.contagion = t + repos;
-            serveur::ecrire(h, &HIVER_BETE, Holder::Entity(m.id()), b);
+            serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(m.id()), b);
             if let Some(e) = saines.next() {
                 tomber_malade(h, e, saison, t + repos);
                 let nom = betes::nom(h, e);
@@ -983,7 +984,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
 
 fn tomber_malade(h: &mut dyn ServerHost, e: EntityRef, saison: i64, contagion: i64) {
     let b = BeteHiver { toux: Some(saison), contagion, ..etat_de_la_bete(h, e.id()) };
-    serveur::ecrire(h, &HIVER_BETE, Holder::Entity(e.id()), b);
+    serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(e.id()), b);
 }
 
 // ---------------------------------------------------------------- les loups affamés
@@ -1218,6 +1219,25 @@ pub fn butin(h: &dyn Host, entite: u32, source: &HurtSource<'_>, chute: &mut Vec
     }
 }
 
+/// La louve de chaque joueur : numéro d'entité. Une seule à la fois, sans quoi courir dans une vieille taïga en
+/// sèmerait une toutes les cinq secondes. Gardée à la déconnexion, pour la même raison.
+static LOUVES: Mutex<Vec<(u128, u32)>> = Mutex::new(Vec::new());
+
+/// L'ancienne louve d'un joueur s'en va quand une autre l'attend ailleurs, sauf apprivoisée ou devant un autre joueur.
+fn congedier_l_ancienne(h: &mut dyn ServerHost, level: LevelRef, uuid: u128) {
+    let anciennes: Vec<u32> = etat::verrou(&LOUVES).extract_if(.., |(u, _)| *u == uuid).map(|(_, id)| id).collect();
+    for id in anciennes {
+        let Some(e) = h.entity(id).filter(|e| a_l_etiquette(h, *e, LOUVE)) else { continue };
+        let Some(p) = e.block_position(h) else { continue };
+        let vue = level.online_players(h).unwrap_or_default().into_iter().any(|j| {
+            j.uuid() != uuid && j.entity().block_position(h).is_some_and(|q| geo::distance(p, q) <= 64.0)
+        });
+        if !vue && !LivingRef::new(e).is_tamed(h).unwrap_or(false) {
+            let _ = e.discard(h);
+        }
+    }
+}
+
 /// La louve grise : elle attend dans une vieille taïga, tant que le défi est ouvert.
 fn louve(h: &mut dyn ServerHost, joueur: PlayerRef) {
     if !au_lieu(h, joueur, "loups", Voie::A) {
@@ -1238,7 +1258,9 @@ fn louve(h: &mut dyn ServerHost, joueur: PlayerRef) {
         return;
     }
     let Some(p) = place_autour(h, level, ici, 24.0, 40.0, 11) else { return };
+    congedier_l_ancienne(h, level, joueur.uuid());
     let Some(e) = level.spawn_mob(h, LOUP, centre_de(p), SpawnReason::Event) else { return };
+    etat::verrou(&LOUVES).push((joueur.uuid(), e.id()));
     // Une robe cendrée, puis ce qui en fait la louve ; elle n'est gardée qu'apprivoisée.
     let mut robe = Compound::new();
     robe.insert("variant".into(), Tag::String("minecraft:ashen".into()));
@@ -1474,14 +1496,14 @@ fn betes_de_loin(h: &mut dyn ServerHost, joueur: PlayerRef) {
         let b = etat_de_la_bete(h, e.id());
         match b.origine {
             None if mene => {
-                serveur::ecrire(h, &HIVER_BETE, Holder::Entity(e.id()), BeteHiver { origine: Some(ici), ..b });
+                serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(e.id()), BeteHiver { origine: Some(ici), ..b });
                 let d = geo::distance(ici, chez);
                 if d >= regles::BETE_DE_LOIN {
                     eau::dire(h, joueur, "hiver_bete_de_loin", vec![nombre(d.round() as i32)]);
                 }
             }
             Some(o) if rentre && geo::distance(o, chez) >= regles::BETE_DE_LOIN => {
-                serveur::ecrire(h, &HIVER_BETE, Holder::Entity(e.id()), BeteHiver { origine: Some(chez), ..b });
+                serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(e.id()), BeteHiver { origine: Some(chez), ..b });
                 cartes::avancer(h, joueur, "disette", Voie::B, 1);
             }
             _ => {}
@@ -1564,12 +1586,16 @@ pub fn place(h: &dyn Host, e: &mut MobSpawnPositionCheckEvent<'_>) {
 
 // ---------------------------------------------------------------- le grand hiver
 
-/// Les bûches d'un seul tas, de proche en proche depuis `depart`, `BUCHER_LU` au plus.
-fn tas(h: &dyn Host, level: LevelRef, depart: [i32; 3]) -> HashSet<[i32; 3]> {
+/// Les bûches d'un seul tas posées par `qui`, de proche en proche depuis `depart`, `BUCHER_LU` au plus. Celles d'un
+/// autre joueur, ou d'un arbre, n'en sont pas : à l'aube, le tas disparaît.
+fn tas(h: &mut dyn ServerHost, level: LevelRef, depart: [i32; 3], qui: u128) -> HashSet<[i32; 3]> {
     let mut vues = HashSet::new();
+    let mut posees: HashMap<[i32; 2], HashSet<[i32; 3]>> = HashMap::new();
     let mut file = vec![depart];
     while let Some(p) = file.pop() {
-        if vues.len() >= regles::BUCHER_LU || vues.contains(&p) || !bloc_a(h, level, p).is_some_and(|b| chauffage::est_une_buche(&b.nom)) {
+        let chunk = [p[0] >> 4, p[2] >> 4];
+        let a_lui = posees.entry(chunk).or_insert_with(|| cartes_automne::poses_de(h, chunk, qui)).contains(&p);
+        if vues.len() >= regles::BUCHER_LU || !a_lui || vues.contains(&p) || !bloc_a(h, level, p).is_some_and(|b| chauffage::est_une_buche(&b.nom)) {
             continue;
         }
         vues.insert(p);
@@ -1589,24 +1615,21 @@ fn dresser_le_bucher(h: &mut dyn ServerHost, joueur: PlayerRef, level: LevelRef,
     if !chauffage::est_une_buche(bloc) || !ouverte("gel") || !au_lieu(h, joueur, "gel", Voie::A) {
         return;
     }
-    let buches = tas(h, level, pos);
+    // Le même tas, rallumé par n'importe qui : la nuit déjà brûlée reste.
+    if let Some(b) = monde().and_then(|m| m.bucher)
+        && tas(h, level, b.pos, b.qui).contains(&pos)
+    {
+        modifier_monde(|m| m.bucher.as_mut().map(|b| b.feu = etat::game_time()));
+        return;
+    }
+    let qui = joueur.uuid();
+    let buches = tas(h, level, pos, qui);
     if buches.len() < regles::BUCHER {
         eau::ecrire(h, joueur, "hiver_bucher_petit", vec![nombre(buches.len()), nombre(regles::BUCHER)]);
         return;
     }
     let (heure, tic) = (etat::monde().day_time, etat::game_time());
-    let rallume = modifier_monde(|m| match &mut m.bucher {
-        // Le même tas, rallumé : la nuit déjà brûlée reste.
-        Some(b) if buches.contains(&b.pos) => {
-            b.feu = tic;
-            true
-        }
-        b => {
-            *b = Some(Bucher::nouveau(pos, heure, tic));
-            false
-        }
-    });
-    if rallume == Some(false) {
+    if modifier_monde(|m| m.bucher = Some(Bucher::nouveau(pos, qui, heure, tic))).is_some() {
         serveur::journal(&format!("hiver : bûcher de {} bûches en {pos:?}", buches.len()));
         eau::ecrire(h, joueur, "hiver_bucher_dresse", vec![nombre(buches.len())]);
     }
@@ -1628,7 +1651,7 @@ fn bucher(h: &mut dyn ServerHost, level: LevelRef) {
         j.entity().block_position(h).is_some_and(|p| geo::distance(p, b.pos) <= 128.0)
     });
     let Some(temoin) = temoin else { return };
-    let buches = tas(h, level, b.pos);
+    let buches = tas(h, level, b.pos, b.qui);
     if buches.len() < regles::BUCHER {
         eau::ecrire(h, temoin, "hiver_bucher_defait", vec![nombre(buches.len()), nombre(regles::BUCHER)]);
         modifier_monde(|m| m.bucher = None);
@@ -1854,7 +1877,7 @@ pub fn tic_client(h: &mut dyn ClientHost) {
         return;
     }
     let Some(j) = h.local_player() else { return };
-    let v = HIVER_VOILE.get_existing(h.attachments(), Holder::Player(j.uuid())).ok().flatten().unwrap_or(0);
+    let v = HIVER_VOILE.key().get_existing(h.attachments(), Holder::Player(j.uuid())).ok().flatten().unwrap_or(0);
     VOILE.store(v, Ordering::Relaxed);
 }
 

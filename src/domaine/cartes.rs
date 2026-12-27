@@ -879,11 +879,20 @@ pub struct CarteEnJeu {
     /// Le présage est tombé : la carte se montre, ses défis sont ouverts.
     pub exposee: bool,
     pub commencee: bool,
-    /// La relique de chaque voie est déjà sortie d'un coffre.
+    /// La relique de chaque voie est déjà sortie d'un coffre ; pour une épreuve du corps, voir `SuiviJoueur::reliques`.
     pub reliques: [bool; 2],
 }
 
 impl CarteEnJeu {
+    /// La relique de cette voie est-elle déjà sortie d'un coffre ? Une épreuve du corps est à chacun : elle sort une
+    /// fois par joueur. Les autres cartes sont à tous : une fois pour le monde.
+    pub fn relique_sortie(&self, voie: Voie, suivi: Option<&SuiviJoueur>) -> bool {
+        if self.genre() != Some(Genre::Corps) {
+            return self.reliques[voie.index()];
+        }
+        suivi.is_some_and(|s| s.id == self.id && s.saison == self.saison && s.reliques[voie.index()])
+    }
+
     pub fn nouvelle(c: &Carte, saison: i64, jps: u32, conjurations: u32, lieux: [Option<Lieu>; 4]) -> CarteEnJeu {
         let (debut, fin) = c.jours(saison, jps);
         CarteEnJeu {
@@ -1195,6 +1204,8 @@ pub struct SuiviJoueur {
     pub progres: Progres,
     /// Il est passé au lieu de chaque voie.
     pub visite: [bool; 2],
+    /// Pour une épreuve du corps : la relique de chaque voie est déjà sortie d'un coffre pour lui.
+    pub reliques: [bool; 2],
     /// L'épreuve du corps ne le touche plus.
     pub conjuree: bool,
     /// Il l'a vue agir.
@@ -1334,6 +1345,7 @@ impl CartesJoueur {
                 saison: c.saison,
                 progres: Progres::default(),
                 visite: [false; 2],
+                reliques: [false; 2],
                 conjuree: false,
                 subie: c.en_cours(),
             });
@@ -1390,6 +1402,23 @@ mod tests {
         assert_eq!((n(Fleau), n(Corps) + n(Domaine), n(Genre::Faveur)), (9, 25, 16));
         // Seuls les fléaux laissent une relique, et tous.
         assert!(CARTES.iter().all(|c| c.souvenir.is_some() == (c.genre == Fleau)));
+    }
+
+    #[test]
+    fn la_relique_d_une_epreuve_du_corps_sort_pour_chacun() {
+        let en_jeu = |id: &str| CarteEnJeu { exposee: true, ..CarteEnJeu::nouvelle(carte(id).unwrap(), 3, 28, 0, [const { None }; 4]) };
+        let mut m = CartesMonde { en_jeu: vec![en_jeu("tiques"), en_jeu("bois")], ..CartesMonde::default() };
+        let (mut a, mut b) = (CartesJoueur::default(), CartesJoueur::default());
+        a.caler(&m, 0);
+        b.caler(&m, 0);
+        a.suivi_mut("tiques").unwrap().reliques[0] = true;
+        let tiques = &m.en_jeu[0];
+        assert!(tiques.relique_sortie(Voie::A, a.suivi("tiques")));
+        assert!(!tiques.relique_sortie(Voie::A, b.suivi("tiques")), "l'autre joueur trouve la sienne");
+        assert!(!tiques.relique_sortie(Voie::B, a.suivi("tiques")));
+        // Le domaine est à tous : une seule relique.
+        m.en_jeu[1].reliques[0] = true;
+        assert!(m.en_jeu[1].relique_sortie(Voie::A, b.suivi("bois")));
     }
 
     #[test]

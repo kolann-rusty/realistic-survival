@@ -103,6 +103,12 @@ pub const DEMI_TOUR_MIN: f32 = 150.0;
 /// Une magnétite plus loin que cela du lit n'est pas « chez soi ».
 pub const RAYON_MAISON: f32 = 64.0;
 
+/// Cette magnétite est-elle vraiment la maison du joueur ? N'importe qui peut relier sa boussole à celle d'un autre :
+/// ce qui prend des biens (pillards, rats) ne vise que la maison d'un joueur qui dort près d'elle.
+pub fn y_habite(lit: Option<[i32; 3]>, magnetite: [i32; 3]) -> bool {
+    lit.is_some_and(|l| distance(l, magnetite) <= RAYON_MAISON)
+}
+
 /// Ce qu'on sait du joueur au moment de vérifier son retour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Constat {
@@ -141,9 +147,53 @@ pub fn besoin(c: Constat) -> Besoin {
     }
 }
 
+/// Ce que le mod fait d'une boussole perdue entre deux présages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Perte {
+    /// Rien n'est perdu.
+    Rien,
+    /// Il la remplace.
+    Remplacer,
+    /// Il l'a déjà fait cette saison, ou seule la magnétite manque : au joueur de la retrouver ou d'en fabriquer
+    /// une autre. Le présage suivant redonne ce qui manque.
+    Expliquer,
+}
+
+/// Un présage donne un seul jeu ; ensuite, un remplacement au plus par saison, et seulement si la boussole n'est
+/// ni dans le sac ni dans le coffre de l'Ender (sans quoi un coffre vidé et rempli en ferait une source sans fin).
+/// `remplace` : la saison du dernier remplacement.
+pub fn perte(besoin: Besoin, remplace: Option<i64>, saison: i64) -> Perte {
+    match besoin {
+        Besoin::Rien | Besoin::Relier => Perte::Rien,
+        Besoin::Donner { boussole: false, .. } => Perte::Expliquer,
+        Besoin::BoussoleReliee | Besoin::Donner { .. } if remplace == Some(saison) => Perte::Expliquer,
+        Besoin::BoussoleReliee | Besoin::Donner { .. } => Perte::Remplacer,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn on_n_habite_qu_une_maison_ou_l_on_dort() {
+        assert!(y_habite(Some([60, 64, 0]), [0, 70, 0]));
+        assert!(!y_habite(Some([65, 64, 0]), [0, 70, 0]), "la magnétite d'un autre");
+        assert!(!y_habite(None, [0, 70, 0]), "sans lit, rien ne dit que c'est chez lui");
+    }
+
+    #[test]
+    fn une_boussole_perdue_ne_se_remplace_qu_une_fois_par_saison() {
+        let tout = Besoin::Donner { magnetite: true, boussole: true };
+        for besoin in [tout, Besoin::BoussoleReliee] {
+            assert_eq!(perte(besoin, None, 4), Perte::Remplacer);
+            assert_eq!(perte(besoin, Some(4), 4), Perte::Expliquer, "déjà remplacée cette saison");
+            assert_eq!(perte(besoin, Some(3), 4), Perte::Remplacer, "une nouvelle saison");
+        }
+        // La boussole est là : la magnétite rangée ailleurs ne se redonne pas.
+        assert_eq!(perte(Besoin::Donner { magnetite: true, boussole: false }, None, 4), Perte::Expliquer);
+        assert_eq!([Besoin::Rien, Besoin::Relier].map(|b| perte(b, None, 4)), [Perte::Rien; 2]);
+    }
 
     #[test]
     fn les_huit_caps() {

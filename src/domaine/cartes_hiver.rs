@@ -564,6 +564,8 @@ pub enum SuiteDuBucher {
 pub struct Bucher {
     /// La bûche allumée, d'où le tas se compte.
     pub pos: [i32; 3],
+    /// Celui qui l'a dressé : seules les bûches qu'il a posées en sont, jamais les murs d'un voisin.
+    pub qui: u128,
     /// Tics de nuit brûlés.
     pub brule: i64,
     /// Heure de l'horloge et tic de jeu du dernier regard.
@@ -574,8 +576,8 @@ pub struct Bucher {
 }
 
 impl Bucher {
-    pub fn nouveau(pos: [i32; 3], heure: i64, tic: i64) -> Bucher {
-        Bucher { pos, brule: 0, heure, tic, feu: tic }
+    pub fn nouveau(pos: [i32; 3], qui: u128, heure: i64, tic: i64) -> Bucher {
+        Bucher { pos, qui, brule: 0, heure, tic, feu: tic }
     }
 
     /// Un regard au bûcher, chunk chargé. Une nuit dormie à côté compte : l'horloge saute, pas le tic.
@@ -900,7 +902,7 @@ mod tests {
     #[test]
     fn le_bucher_brule_une_nuit_entiere_dormie_ou_veillee() {
         // Veillé : un regard toutes les cinq secondes.
-        let mut b = Bucher::nouveau([0; 3], 12_500, 0);
+        let mut b = Bucher::nouveau([0; 3], 1, 12_500, 0);
         let mut suites = Vec::new();
         for i in 1..=120 {
             let s = b.regarder(12_500 + i * 100, i * 100, true);
@@ -913,15 +915,15 @@ mod tests {
         }
         assert_eq!(suites, [(6, SuiteDuBucher::NuitCommencee), (95, SuiteDuBucher::Brule)]);
         // Dormi à côté : l'horloge saute d'un coup.
-        let mut b = Bucher::nouveau([0; 3], 12_600, 0);
+        let mut b = Bucher::nouveau([0; 3], 1, 12_600, 0);
         assert_eq!(b.regarder(24_000, 100, true), SuiteDuBucher::Brule);
         // Allumé trop tard dans la nuit, ou laissé sans témoin : il faut une autre nuit.
-        let mut b = Bucher::nouveau([0; 3], 16_000, 0);
+        let mut b = Bucher::nouveau([0; 3], 1, 16_000, 0);
         assert_eq!(b.regarder(24_000, 100, true), SuiteDuBucher::NuitCommencee);
-        let mut b = Bucher::nouveau([0; 3], 12_600, 0);
+        let mut b = Bucher::nouveau([0; 3], 1, 12_600, 0);
         assert_eq!(b.regarder(24_000, 11_400, true), SuiteDuBucher::Attend);
         // Éteint une minute : la nuit est perdue.
-        let mut b = Bucher::nouveau([0; 3], 13_000, 0);
+        let mut b = Bucher::nouveau([0; 3], 1, 13_000, 0);
         b.regarder(13_100, 100, true);
         assert_eq!(b.regarder(13_900, 900, false), SuiteDuBucher::Attend);
         assert_eq!(b.regarder(14_300, 1_300, false), SuiteDuBucher::Eteint);

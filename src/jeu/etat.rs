@@ -2,10 +2,11 @@
 //! Seul ce fichier déclare des `AttachmentType` (règle 3 de l'architecture).
 
 use std::collections::HashMap;
+use std::any::Any;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Tag};
+use mod_api::{AttachmentCodec, AttachmentError, AttachmentStore, AttachmentType, Compound, Holder, OwnerAttachmentType, Tag};
 
 use crate::domaine::hydratation::Soif;
 use crate::domaine::maladie::Maladie;
@@ -18,6 +19,8 @@ pub const MOD_ID: &str = "realistic_survival";
 
 /// Borne des jours lus d'une sauvegarde (environ 2,7 millions d'années de jeu) : pas de débordement.
 pub const MAX_JOURS: i64 = 1_000_000_000;
+/// Et tant de tics : un écart entre deux dates d'une sauvegarde abîmée ne déborde jamais.
+const MAX_TICS: i64 = MAX_JOURS * 24_000;
 
 // ---------------------------------------------------------------- lecture et écriture des compounds
 
@@ -452,17 +455,125 @@ fn lire_maladie(c: &Compound) -> Maladie {
     }
 }
 
-pub static JOUEUR: AttachmentType<EtatJoueur> = AttachmentType {
-    namespace: MOD_ID,
-    name: "joueur",
-    default: EtatJoueur::default,
-    codec: Some(AttachmentCodec {
+/// Une pièce jointe telle que `serveur::lire` et `serveur::ecrire` la prennent. Un `AttachmentType` synchronisé
+/// part à tous les clients qui voient le porteur ; un `OwnerAttachmentType` ne part qu'au client du joueur qui la
+/// porte. Toute pièce d'un joueur qui va au client est de la seconde sorte : son corps, sa maison, ses haltes et ses
+/// cartes ne regardent que lui.
+pub trait Piece<T: 'static> {
+    /// La pièce ordinaire de même identifiant : pour son nom, son codec, et la lecture côté client.
+    fn cle(&self) -> &AttachmentType<T>;
+    /// La valeur, posée à son défaut si elle manque.
+    fn prendre(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError>;
+    /// La valeur, si elle est là.
+    fn presente(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError>;
+    fn mettre(&'static self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError>;
+}
+
+impl<T: Clone + Send + Sync + 'static> Piece<T> for AttachmentType<T> {
+    fn cle(&self) -> &AttachmentType<T> {
+        self
+    }
+    fn prendre(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError> {
+        self.get(store, holder)
+    }
+    fn presente(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError> {
+        self.get_existing(store, holder)
+    }
+    fn mettre(&'static self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError> {
+        self.set(store, holder, v)
+    }
+}
+
+fn joueur_de(holder: Holder) -> Result<u128, AttachmentError> {
+    match holder {
+        Holder::Player(uuid) => Ok(uuid),
+        _ => Err(AttachmentError::MissingHolder),
+    }
+}
+
+impl<T: Clone + Send + Sync + 'static> Piece<T> for OwnerAttachmentType<T> {
+    fn cle(&self) -> &AttachmentType<T> {
+        self.key()
+    }
+    fn prendre(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError> {
+        let uuid = joueur_de(holder)?;
+        if envois_retenus(uuid) {
+            return Ok(self.presente(store, holder)?.unwrap_or_else(self.key().default));
+        }
+        self.get(store, uuid)
+    }
+    fn presente(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError> {
+        let uuid = joueur_de(holder)?;
+        if !envois_retenus(uuid) {
+            return self.get_existing(store, uuid);
+        }
+        // Ce qui attend, sinon ce qui est gardé ; lu par la pièce ordinaire, qui n'envoie rien.
+        let attend = verrou(&RETENUES).get(&uuid).and_then(|p| p.get(self.key().name)?.valeur.downcast_ref::<T>().cloned());
+        if attend.is_some() { Ok(attend) } else { self.key().get_existing(store, holder) }
+    }
+    fn mettre(&'static self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError> {
+        let uuid = joueur_de(holder)?;
+        if let Some(p) = verrou(&RETENUES).get_mut(&uuid) {
+            let ecrire = move |store: &mut dyn AttachmentStore, v: Box<dyn Any>| match v.downcast::<T>() {
+                Ok(v) => self.set(store, uuid, *v),
+                Err(_) => Err(AttachmentError::TypeMismatch),
+            };
+            p.insert(self.key().name, Retenue { valeur: Box::new(v), ecrire: Box::new(ecrire) });
+            return Ok(());
+        }
+        self.set(store, uuid, v)
+    }
+}
+
+type Ecriture = Box<dyn FnOnce(&mut dyn AttachmentStore, Box<dyn Any>) -> Result<(), AttachmentError> + Send>;
+
+/// Une valeur qui attend que le client puisse la recevoir.
+struct Retenue {
+    valeur: Box<dyn Any + Send>,
+    ecrire: Ecriture,
+}
+
+/// Les joueurs dont le client charge encore le monde, et ce que le serveur a écrit pour eux entre-temps, par nom de
+/// pièce : le corps vit, rien ne part. Une sauvegarde faite pendant cette minute au plus garde l'état d'avant.
+static RETENUES: LazyLock<Mutex<HashMap<u128, HashMap<&'static str, Retenue>>>> = LazyLock::new(Mutex::default);
+
+/// Retient ce que le serveur écrit pour ce joueur.
+pub fn retenir_les_envois(uuid: u128) {
+    verrou(&RETENUES).entry(uuid).or_default();
+}
+
+pub fn envois_retenus(uuid: u128) -> bool {
+    verrou(&RETENUES).contains_key(&uuid)
+}
+
+/// Écrit, donc envoie, ce qui attendait pour ce joueur ; rend les erreurs.
+pub fn liberer_les_envois(store: &mut dyn AttachmentStore, uuid: u128) -> Vec<(&'static str, AttachmentError)> {
+    let Some(p) = verrou(&RETENUES).remove(&uuid) else { return Vec::new() };
+    p.into_iter().filter_map(|(nom, r)| (r.ecrire)(store, r.valeur).err().map(|e| (nom, e))).collect()
+}
+
+/// Les joueurs dont quelque chose attend peut-être.
+pub fn joueurs_retenus() -> Vec<u128> {
+    verrou(&RETENUES).keys().copied().collect()
+}
+
+/// Le joueur est parti : ce qui restait à écrire l'a été à son départ (`liberer_les_envois`).
+pub fn oublier_les_envois(uuid: u128) {
+    verrou(&RETENUES).remove(&uuid);
+}
+
+
+/// L'état du corps et du calendrier d'un joueur, que son client affiche.
+pub static JOUEUR: OwnerAttachmentType<EtatJoueur> = OwnerAttachmentType::new(
+    MOD_ID,
+    "joueur",
+    EtatJoueur::default,
+    AttachmentCodec {
         encode: encoder_joueur,
         decode: decoder_joueur,
-    }),
-    copy_on_death: true,
-    sync: true,
-};
+    },
+)
+.copy_on_death();
 
 // ---------------------------------------------------------------- calendrier (niveau principal)
 
@@ -1440,6 +1551,10 @@ pub struct EtatRetour {
     pub demi_tour_dit: i64,
     /// Tic de jeu du dernier paquet donné, à redonner s'il a disparu au sol ; `None` : rien n'attend.
     pub donne_le: Option<i64>,
+    /// La saison du dernier remplacement d'une boussole perdue : un seul par saison (`retour::perte`).
+    pub remplace: Option<i64>,
+    /// La saison où le mod a dit qu'il ne la remplacerait pas : une fois suffit.
+    pub refus_dit: Option<i64>,
 }
 
 impl Default for EtatRetour {
@@ -1454,6 +1569,8 @@ impl Default for EtatRetour {
             jour_vu: i64::MIN,
             demi_tour_dit: i64::MIN,
             donne_le: None,
+            remplace: None,
+            refus_dit: None,
         }
     }
 }
@@ -1471,12 +1588,16 @@ fn lire_position(c: &Compound, cle: &str) -> Option<[i32; 3]> {
     }
 }
 
-pub static RETOUR: AttachmentType<EtatRetour> = AttachmentType {
+pub static RETOUR: AttachmentType<Garde<EtatRetour>> = AttachmentType {
     namespace: MOD_ID,
     name: "retour",
-    default: EtatRetour::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |e| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let e = &g.val;
             let mut c = Compound::new();
             ecrire_i64(&mut c, "v", 1);
             ecrire_i64(&mut c, "suivi", e.suivi as i64);
@@ -1492,14 +1613,16 @@ pub static RETOUR: AttachmentType<EtatRetour> = AttachmentType {
             if let Some(t) = e.donne_le {
                 ecrire_i64(&mut c, "donne_le", t);
             }
+            ecrire_date(&mut c, "remplace", e.remplace);
+            ecrire_date(&mut c, "refus_dit", e.refus_dit);
             Ok(c)
         },
         decode: |c| {
-            if lire_i64(c, "v", 0) > 1 {
-                return Ok(EtatRetour::default());
+            if let Some(g) = trop_recent(c, 1) {
+                return Ok(g);
             }
             let lot = |cle: &str| lire_i64(c, cle, 0).clamp(0, i32::MAX as i64) as i32;
-            Ok(EtatRetour {
+            Ok(Garde::de(EtatRetour {
                 suivi: lire_i64(c, "suivi", 0) == 1,
                 maison: lire_position(c, "maison"),
                 lot_magnetite: lot("lot_magnetite"),
@@ -1509,10 +1632,12 @@ pub static RETOUR: AttachmentType<EtatRetour> = AttachmentType {
                     _ => None,
                 },
                 portail: lire_position(c, "portail"),
-                jour_vu: lire_i64(c, "jour_vu", i64::MIN),
-                demi_tour_dit: lire_i64(c, "demi_tour_dit", i64::MIN),
-                donne_le: Some(lire_i64(c, "donne_le", i64::MIN)).filter(|t| *t != i64::MIN),
-            })
+                jour_vu: lire_jour_ou_jamais(c, "jour_vu"),
+                demi_tour_dit: lire_jour_ou_jamais(c, "demi_tour_dit"),
+                donne_le: lire_date(c, "donne_le"),
+                remplace: lire_jour(c, "remplace"),
+                refus_dit: lire_jour(c, "refus_dit"),
+            }))
         },
     }),
     copy_on_death: true,
@@ -1579,11 +1704,11 @@ pub static MAGNETITES: AttachmentType<MagnetitesPosees> = AttachmentType {
 /// Le vent chez le joueur (lot « vent ») : calculé chaque seconde par le serveur (`jeu::vent`),
 /// copié au client, qui pousse le joueur. Une pièce à part de `JOUEUR` : le vent se coupe et se
 /// relit sans toucher à l'état du corps.
-pub static VENT: AttachmentType<crate::domaine::vent::VentJoueur> = AttachmentType {
-    namespace: MOD_ID,
-    name: "vent",
-    default: crate::domaine::vent::VentJoueur::default,
-    codec: Some(AttachmentCodec {
+pub static VENT: OwnerAttachmentType<crate::domaine::vent::VentJoueur> = OwnerAttachmentType::new(
+    MOD_ID,
+    "vent",
+    crate::domaine::vent::VentJoueur::default,
+    AttachmentCodec {
         encode: |v| {
             let mut c = Compound::new();
             ecrire_i64(&mut c, "v", 1);
@@ -1611,21 +1736,19 @@ pub static VENT: AttachmentType<crate::domaine::vent::VentJoueur> = AttachmentTy
                 filet: lire_borne(c, "filet", 0.0, 0.0, 1.0),
             })
         },
-    }),
-    copy_on_death: false,
-    sync: true,
-};
+    },
+);
 
 // ---------------------------------------------------------------- température du conteneur ouvert
 
 /// La température du conteneur que le joueur vient d'ouvrir (règles du froid, 17/12/2026) : posée
 /// par le serveur à l'ouverture, ôtée à la fermeture, copiée au client qui l'écrit dans le titre
 /// (`fraicheur::titre_du_conteneur`). Une valeur illisible ou d'un format plus récent : rien.
-pub static CONTENEUR: AttachmentType<Option<f32>> = AttachmentType {
-    namespace: MOD_ID,
-    name: "conteneur",
-    default: || None,
-    codec: Some(AttachmentCodec {
+pub static CONTENEUR: OwnerAttachmentType<Option<f32>> = OwnerAttachmentType::new(
+    MOD_ID,
+    "conteneur",
+    || None,
+    AttachmentCodec {
         encode: |t| {
             let mut c = Compound::new();
             ecrire_i64(&mut c, "v", 1);
@@ -1641,10 +1764,8 @@ pub static CONTENEUR: AttachmentType<Option<f32>> = AttachmentType {
             let t = lire_f32(c, "t", f32::NAN);
             Ok(t.is_finite().then_some(t.clamp(-100.0, 100.0)))
         },
-    }),
-    copy_on_death: false,
-    sync: true,
-};
+    },
+);
 
 // ---------------------------------------------------------------- musique d'ambiance (par joueur)
 
@@ -1671,11 +1792,11 @@ pub struct ActiviteMusique {
     pub drapeaux: u8,
 }
 
-pub static MUSIQUE: AttachmentType<ActiviteMusique> = AttachmentType {
-    namespace: MOD_ID,
-    name: "musique",
-    default: ActiviteMusique::default,
-    codec: Some(AttachmentCodec {
+pub static MUSIQUE: OwnerAttachmentType<ActiviteMusique> = OwnerAttachmentType::new(
+    MOD_ID,
+    "musique",
+    ActiviteMusique::default,
+    AttachmentCodec {
         encode: |m| {
             let mut c = Compound::new();
             ecrire_i64(&mut c, "v", 1);
@@ -1702,10 +1823,8 @@ pub static MUSIQUE: AttachmentType<ActiviteMusique> = AttachmentType {
                 drapeaux,
             })
         },
-    }),
-    copy_on_death: false,
-    sync: true,
-};
+    },
+);
 
 // ---------------------------------------------------------------- cartes des saisons
 
@@ -1715,6 +1834,23 @@ pub static MUSIQUE: AttachmentType<ActiviteMusique> = AttachmentType {
 pub struct Garde<T> {
     pub val: T,
     pub inconnu: Option<Compound>,
+}
+
+impl<T> Garde<T> {
+    /// Un état de cette version du mod.
+    pub fn de(val: T) -> Garde<T> {
+        Garde { val, inconnu: None }
+    }
+
+    /// L'état, ou rien s'il vient d'une version plus récente.
+    pub fn connu(self) -> Option<T> {
+        self.inconnu.is_none().then_some(self.val)
+    }
+}
+
+/// Lit la version d'un état gardé : au-delà de `version`, il se garde tel quel.
+fn trop_recent<T: Default>(c: &Compound, version: i64) -> Option<Garde<T>> {
+    (lire_i64(c, "v", 0) > version).then(|| Garde { val: T::default(), inconnu: Some(c.clone()) })
 }
 
 const VERSION_CARTES: i64 = 1;
@@ -1963,6 +2099,7 @@ pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJou
                 ecrire_i64(&mut m, "saison", s.saison);
                 ecrire_progres(&mut m, &s.progres);
                 ecrire_i64(&mut m, "visite", bits(s.visite));
+                ecrire_i64(&mut m, "reliques", bits(s.reliques));
                 ecrire_i64(&mut m, "sort", bits([s.conjuree, s.subie]));
                 Tag::Compound(m)
             });
@@ -1986,6 +2123,7 @@ pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJou
                     saison: lire_jour(s, "saison")?,
                     progres: lire_progres(s),
                     visite: lire_bits(s, "visite"),
+                    reliques: lire_bits(s, "reliques"),
                     conjuree,
                     subie,
                 })
@@ -2007,11 +2145,11 @@ pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJou
 
 /// La main telle que le joueur la voit, recalculée par le serveur (`jeu::cartes`) et copiée au client :
 /// les lieux n'y sont que quand sa boussole montre la maison.
-pub static VUE_CARTES: AttachmentType<crate::domaine::cartes::VueCartes> = AttachmentType {
-    namespace: MOD_ID,
-    name: "cartes_vue",
-    default: crate::domaine::cartes::VueCartes::default,
-    codec: Some(AttachmentCodec {
+pub static VUE_CARTES: OwnerAttachmentType<crate::domaine::cartes::VueCartes> = OwnerAttachmentType::new(
+    MOD_ID,
+    "cartes_vue",
+    crate::domaine::cartes::VueCartes::default,
+    AttachmentCodec {
         encode: |v| {
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", VERSION_CARTES);
@@ -2082,18 +2220,17 @@ pub static VUE_CARTES: AttachmentType<crate::domaine::cartes::VueCartes> = Attac
             let [actif, boussole] = lire_bits(m, "actif");
             Ok(VueCartes { actif, boussole, cartes: compounds(m, "cartes").filter_map(carte).collect() })
         },
-    }),
-    copy_on_death: true,
-    sync: true,
-};
+    },
+)
+.copy_on_death();
 
 /// La collection du joueur, copiée au client pour la page de l'album : à part de `VUE_CARTES`, elle ne
 /// repart que quand une carte y entre.
-pub static COLLECTION: AttachmentType<crate::domaine::cartes::Collection> = AttachmentType {
-    namespace: MOD_ID,
-    name: "cartes_collection",
-    default: crate::domaine::cartes::Collection::new,
-    codec: Some(AttachmentCodec {
+pub static COLLECTION: OwnerAttachmentType<crate::domaine::cartes::Collection> = OwnerAttachmentType::new(
+    MOD_ID,
+    "cartes_collection",
+    crate::domaine::cartes::Collection::new,
+    AttachmentCodec {
         encode: |c| {
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", VERSION_CARTES);
@@ -2103,10 +2240,9 @@ pub static COLLECTION: AttachmentType<crate::domaine::cartes::Collection> = Atta
         decode: |m| {
             Ok(if lire_i64(m, "v", 0) > VERSION_CARTES { Default::default() } else { decoder_collection(m) })
         },
-    }),
-    copy_on_death: true,
-    sync: true,
-};
+    },
+)
+.copy_on_death();
 
 // ---------------------------------------------------------------- cartes de l'hiver
 
@@ -2116,17 +2252,39 @@ fn ecrire_date(c: &mut Compound, cle: &str, d: Option<i64>) {
     }
 }
 
+/// Un tic du jeu ou du calendrier ; zéro s'il manque.
+fn lire_tic(c: &Compound, cle: &str) -> i64 {
+    borner_le_tic(lire_i64(c, cle, 0))
+}
+
+fn borner_le_tic(t: i64) -> i64 {
+    t.clamp(-MAX_TICS, MAX_TICS)
+}
+
+/// Un jour, où `i64::MIN` veut dire « jamais ».
+fn lire_jour_ou_jamais(c: &Compound, cle: &str) -> i64 {
+    match lire_i64(c, cle, i64::MIN) {
+        i64::MIN => i64::MIN,
+        j => j.clamp(-MAX_JOURS, MAX_JOURS),
+    }
+}
+
+/// Une date, en tics ou en jours, si elle est là.
 fn lire_date(c: &Compound, cle: &str) -> Option<i64> {
-    c.contains_key(&cle.into()).then(|| lire_i64(c, cle, 0))
+    c.contains_key(&cle.into()).then(|| lire_tic(c, cle))
 }
 
 /// La grippe, les engelures et le scorbut d'un joueur ; gardés à la mort.
-pub static HIVER_JOUEUR: AttachmentType<crate::domaine::cartes_hiver::CorpsHiver> = AttachmentType {
+pub static HIVER_JOUEUR: AttachmentType<Garde<crate::domaine::cartes_hiver::CorpsHiver>> = AttachmentType {
     namespace: MOD_ID,
     name: "hiver_joueur",
-    default: crate::domaine::cartes_hiver::CorpsHiver::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |e| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let e = &g.val;
             let mut c = Compound::new();
             ecrire_i64(&mut c, "v", 1);
             let (g, s) = (&e.grippe, &e.scorbut);
@@ -2148,14 +2306,14 @@ pub static HIVER_JOUEUR: AttachmentType<crate::domaine::cartes_hiver::CorpsHiver
             Ok(c)
         },
         decode: |c| {
-            use crate::domaine::cartes_hiver::{CorpsHiver, ENGELURES_MAX, Engelures, Grippe, Scorbut};
-            if lire_i64(c, "v", 0) > 1 {
-                return Ok(CorpsHiver::default());
+            if let Some(g) = trop_recent(c, 1) {
+                return Ok(g);
             }
+            use crate::domaine::cartes_hiver::{CorpsHiver, ENGELURES_MAX, Engelures, Grippe, Scorbut};
             let ([tisane, lit_chaud], [malade, prevenu]) = (lire_bits(c, "g_soins"), lire_bits(c, "s_etat"));
-            Ok(CorpsHiver {
+            Ok(Garde::de(CorpsHiver {
                 grippe: Grippe {
-                    jour: lire_i64(c, "g_jour", 0),
+                    jour: lire_tic(c, "g_jour"),
                     froid: lire_borne(c, "g_froid", 0.0, 0.0, 3_600.0),
                     contact: lire_borne(c, "g_contact", 0.0, 0.0, 3_600.0),
                     prise: lire_date(c, "g_prise"),
@@ -2177,29 +2335,39 @@ pub static HIVER_JOUEUR: AttachmentType<crate::domaine::cartes_hiver::CorpsHiver
                     baies: lire_u32(c, "s_baies").min(1_000),
                     repas_de_baies: lire_date(c, "s_repas_baies"),
                 },
-            })
+            }))
         },
     }),
     copy_on_death: true,
     sync: false,
 };
 
+fn ecrire_uuid(c: &mut Compound, cle: &str, u: u128) {
+    c.insert(cle.into(), Tag::LongArray(vec![(u >> 64) as i64, u as i64]));
+}
+
+/// Zéro, qui n'est personne, si la clé manque.
+fn lire_uuid(c: &Compound, cle: &str) -> u128 {
+    match c.get(&cle.into()) {
+        Some(Tag::LongArray(v)) => v.chunks_exact(2).next().map_or(0, |v| (u128::from(v[0] as u64) << 64) | u128::from(v[1] as u64)),
+        _ => 0,
+    }
+}
+
 /// Le voile blanc de « La neige aveugle » sur l'écran du joueur, en dixièmes.
-pub static HIVER_VOILE: AttachmentType<u8> = AttachmentType {
-    namespace: MOD_ID,
-    name: "hiver_voile",
-    default: || 0,
-    codec: Some(AttachmentCodec {
+pub static HIVER_VOILE: OwnerAttachmentType<u8> = OwnerAttachmentType::new(
+    MOD_ID,
+    "hiver_voile",
+    || 0,
+    AttachmentCodec {
         encode: |v| {
             let mut c = Compound::new();
             ecrire_i64(&mut c, "voile", i64::from(*v));
             Ok(c)
         },
         decode: |c| Ok(lire_i64(c, "voile", 0).clamp(0, 10) as u8),
-    }),
-    copy_on_death: false,
-    sync: true,
-};
+    },
+);
 
 /// Le grand hiver, le bûcher, la meute, le convoi et le colporteur, gardés sur l'Overworld.
 pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::MondeHiver>> = AttachmentType {
@@ -2219,6 +2387,7 @@ pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::Monde
             ecrire_date(&mut c, "froid_vu", m.froid.vu);
             if let Some(b) = &m.bucher {
                 ecrire_position(&mut c, "bucher", Some(b.pos));
+                ecrire_uuid(&mut c, "bucher_qui", b.qui);
                 for (cle, v) in [("bucher_brule", b.brule), ("bucher_heure", b.heure), ("bucher_tic", b.tic), ("bucher_feu", b.feu)] {
                     ecrire_i64(&mut c, cle, v);
                 }
@@ -2243,10 +2412,11 @@ pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::Monde
                 },
                 bucher: lire_position(c, "bucher").map(|pos| Bucher {
                     pos,
+                    qui: lire_uuid(c, "bucher_qui"),
                     brule: lire_i64(c, "bucher_brule", 0).clamp(0, 24_000),
-                    heure: lire_i64(c, "bucher_heure", 0),
-                    tic: lire_i64(c, "bucher_tic", 0),
-                    feu: lire_i64(c, "bucher_feu", 0),
+                    heure: lire_tic(c, "bucher_heure"),
+                    tic: lire_tic(c, "bucher_tic"),
+                    feu: lire_tic(c, "bucher_feu"),
                 }),
                 meute: lire_date(c, "meute"),
                 offrandes: Offrandes { derniere: lire_date(c, "offrande"), suite: lire_u32(c, "offrandes").min(1_000) },
@@ -2261,24 +2431,32 @@ pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::Monde
 };
 
 /// La toux d'une bête et le lieu où un joueur l'a prise. Écrite seulement quand il y a de quoi.
-pub static HIVER_BETE: AttachmentType<crate::domaine::cartes_hiver::BeteHiver> = AttachmentType {
+pub static HIVER_BETE: AttachmentType<Garde<crate::domaine::cartes_hiver::BeteHiver>> = AttachmentType {
     namespace: MOD_ID,
     name: "hiver_bete",
-    default: crate::domaine::cartes_hiver::BeteHiver::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |b| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let b = &g.val;
             let mut c = Compound::new();
+            ecrire_i64(&mut c, "v", 1);
             ecrire_date(&mut c, "toux", b.toux);
             ecrire_i64(&mut c, "contagion", b.contagion);
             ecrire_position(&mut c, "origine", b.origine);
             Ok(c)
         },
         decode: |c| {
-            Ok(crate::domaine::cartes_hiver::BeteHiver {
+            if let Some(g) = trop_recent(c, 1) {
+                return Ok(g);
+            }
+            Ok(Garde::de(crate::domaine::cartes_hiver::BeteHiver {
                 toux: lire_date(c, "toux"),
-                contagion: lire_i64(c, "contagion", 0),
+                contagion: lire_tic(c, "contagion"),
                 origine: lire_position(c, "origine"),
-            })
+            }))
         },
     }),
     copy_on_death: false,
@@ -2313,12 +2491,16 @@ impl PrintempsJoueur {
     }
 }
 
-pub static PRINTEMPS_JOUEUR: AttachmentType<PrintempsJoueur> = AttachmentType {
+pub static PRINTEMPS_JOUEUR: AttachmentType<Garde<PrintempsJoueur>> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_printemps",
-    default: PrintempsJoueur::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |p| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let p = &g.val;
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", 1);
             ecrire_i64(&mut m, "saison", p.saison);
@@ -2331,11 +2513,14 @@ pub static PRINTEMPS_JOUEUR: AttachmentType<PrintempsJoueur> = AttachmentType {
             Ok(m)
         },
         decode: |m| {
+            if let Some(g) = trop_recent(m, 1) {
+                return Ok(g);
+            }
             let mut p = PrintempsJoueur {
-                saison: lire_i64(m, "saison", 0),
+                saison: lire_tic(m, "saison"),
                 miel: lire_u32(m, "miel").min(64),
                 epis: lire_u32(m, "epis").min(64),
-                piqure: m.contains_key(&"piqure".into()).then(|| lire_i64(m, "piqure", 0)),
+                piqure: lire_date(m, "piqure"),
                 pays_dormis: Vec::new(),
             };
             if let Some(Tag::List(l)) = m.get(&"pays".into()) {
@@ -2345,7 +2530,7 @@ pub static PRINTEMPS_JOUEUR: AttachmentType<PrintempsJoueur> = AttachmentType {
                     }
                 }
             }
-            Ok(p)
+            Ok(Garde::de(p))
         },
     }),
     copy_on_death: true,
@@ -2358,18 +2543,25 @@ pub struct PrintempsMonde {
     pub grain_ancien: Vec<[i32; 3]>,
 }
 
-pub static PRINTEMPS_MONDE: AttachmentType<PrintempsMonde> = AttachmentType {
+pub static PRINTEMPS_MONDE: AttachmentType<Garde<PrintempsMonde>> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_printemps_monde",
-    default: PrintempsMonde::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |p| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let p = &g.val;
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", 1);
             m.insert("grain".into(), Tag::List(p.grain_ancien.iter().map(|q| Tag::IntArray(q.to_vec())).collect()));
             Ok(m)
         },
         decode: |m| {
+            if let Some(g) = trop_recent(m, 1) {
+                return Ok(g);
+            }
             let grains: &[Tag] = match m.get(&"grain".into()) {
                 Some(Tag::List(l)) => l,
                 _ => &[],
@@ -2378,7 +2570,7 @@ pub static PRINTEMPS_MONDE: AttachmentType<PrintempsMonde> = AttachmentType {
                 Tag::IntArray(p) => <[i32; 3]>::try_from(p.as_slice()).ok(),
                 _ => None,
             };
-            Ok(PrintempsMonde { grain_ancien: grains.iter().take(256).filter_map(place).collect() })
+            Ok(Garde::de(PrintempsMonde { grain_ancien: grains.iter().take(256).filter_map(place).collect() }))
         },
     }),
     copy_on_death: false,
@@ -2403,18 +2595,17 @@ fn lire_paquets(c: &Compound, cle: &str, n: usize, max: usize) -> Vec<Vec<i64>> 
     }
 }
 
-fn date(c: &Compound, cle: &str) -> Option<i64> {
-    c.contains_key(&cle.into()).then(|| lire_i64(c, cle, 0))
-}
-
-/// Ce que les cartes de l'été gardent d'un joueur : soleil, fièvre, traversée, chambre. Une version plus
-/// récente du mod se lit comme un joueur sain.
-pub static ETE_JOUEUR: AttachmentType<crate::domaine::cartes_ete::EteJoueur> = AttachmentType {
+/// Ce que les cartes de l'été gardent d'un joueur : soleil, fièvre, traversée, chambre.
+pub static ETE_JOUEUR: AttachmentType<Garde<crate::domaine::cartes_ete::EteJoueur>> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_ete_joueur",
-    default: Default::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |e| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let e = &g.val;
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", VERSION_ETE);
             ecrire_f32(&mut m, "expose", e.soleil.expose);
@@ -2433,25 +2624,25 @@ pub static ETE_JOUEUR: AttachmentType<crate::domaine::cartes_ete::EteJoueur> = A
             Ok(m)
         },
         decode: |m| {
-            use crate::domaine::cartes_ete::{EteJoueur, Soleil, Traversee};
-            if lire_i64(m, "v", 0) > VERSION_ETE {
-                return Ok(EteJoueur::default());
+            if let Some(g) = trop_recent(m, VERSION_ETE) {
+                return Ok(g);
             }
+            use crate::domaine::cartes_ete::{EteJoueur, Soleil, Traversee};
             let [malade, bu] = lire_bits(m, "soleil");
-            let jour = lire_i64(m, "chambre_jour", 0);
-            Ok(EteJoueur {
+            let jour = lire_tic(m, "chambre_jour");
+            Ok(Garde::de(EteJoueur {
                 soleil: Soleil {
                     expose: lire_borne(m, "expose", 0.0, 0.0, 600.0),
                     ombre: lire_borne(m, "ombre", 0.0, 0.0, 3_600.0),
                     malade,
                     bu,
                 },
-                traversee: Traversee { jour: lire_i64(m, "traversee_jour", 0), blocs: lire_borne(m, "traversee", 0.0, 0.0, 1e6) },
-                fievre: date(m, "fievre"),
-                fievre_coupee: lire_i64(m, "fievre_coupee", 0),
+                traversee: Traversee { jour: lire_tic(m, "traversee_jour"), blocs: lire_borne(m, "traversee", 0.0, 0.0, 1e6) },
+                fievre: lire_date(m, "fievre"),
+                fievre_coupee: lire_tic(m, "fievre_coupee"),
                 chambre: lire_paquets(m, "chambre", 3, 1).first().map(|p| (position(p), jour)),
-                pierres: (lire_i64(m, "pierres_nuit", 0), lire_u32(m, "pierres")),
-            })
+                pierres: (lire_tic(m, "pierres_nuit"), lire_u32(m, "pierres")),
+            }))
         },
     }),
     copy_on_death: true,
@@ -2459,12 +2650,16 @@ pub static ETE_JOUEUR: AttachmentType<crate::domaine::cartes_ete::EteJoueur> = A
 };
 
 /// Ce que les cartes de l'été gardent du monde, sur le niveau principal.
-pub static ETE_MONDE: AttachmentType<crate::domaine::cartes_ete::EteMonde> = AttachmentType {
+pub static ETE_MONDE: AttachmentType<Garde<crate::domaine::cartes_ete::EteMonde>> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_ete_monde",
-    default: Default::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |e| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let e = &g.val;
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", VERSION_ETE);
             ecrire_date(&mut m, "chaleur_debut", e.chaleur.debut);
@@ -2489,37 +2684,37 @@ pub static ETE_MONDE: AttachmentType<crate::domaine::cartes_ete::EteMonde> = Att
             Ok(m)
         },
         decode: |m| {
-            use crate::domaine::cartes_ete::{self as ete, Chaleur, EteMonde, FeuDePierre, Feux, Fonte, Glaciere};
-            if lire_i64(m, "v", 0) > VERSION_ETE {
-                return Ok(EteMonde::default());
+            if let Some(g) = trop_recent(m, VERSION_ETE) {
+                return Ok(g);
             }
+            use crate::domaine::cartes_ete::{self as ete, Chaleur, EteMonde, FeuDePierre, Feux, Fonte, Glaciere};
             let positions = |cle: &str, max: usize| -> Vec<[i32; 3]> { lire_paquets(m, cle, 3, max).iter().map(|v| position(v)).collect() };
-            Ok(EteMonde {
+            Ok(Garde::de(EteMonde {
                 chaleur: Chaleur {
-                    debut: date(m, "chaleur_debut"),
-                    fin: date(m, "chaleur_fin"),
+                    debut: lire_date(m, "chaleur_debut"),
+                    fin: lire_date(m, "chaleur_fin"),
                     ecart: lire_borne(m, "chaleur", 0.0, 0.0, ete::CANICULE_MAX),
                 },
                 mares: positions("mares", ete::MARES_RETENUES),
-                feux_de_pierre: lire_paquets(m, "feux_de_pierre", 4, MAX_FEUX_LUS)
+                feux_de_pierre: lire_paquets(m, "feux_de_pierre", 4, ete::FEUX_SUIVIS)
                     .iter()
-                    .map(|v| FeuDePierre { centre: position(v), fin: v[3] })
+                    .map(|v| FeuDePierre { centre: position(v), fin: borner_le_tic(v[3]) })
                     .collect(),
                 eclats: lire_u32(m, "eclats"),
                 breeze: lire_i64(m, "breeze", 0) != 0,
-                feux: Feux { jour: lire_i64(m, "feux_jour", 0), collines: positions("feux", 8) },
+                feux: Feux { jour: lire_tic(m, "feux_jour"), collines: positions("feux", 8) },
                 fontes: lire_paquets(m, "fontes", 6, MAX_FEUX_LUS)
                     .iter()
-                    .map(|v| Fonte { pos: position(v), joueur: (u128::from(v[3] as u64) << 64) | u128::from(v[4] as u64), quand: v[5] })
+                    .map(|v| Fonte { pos: position(v), joueur: (u128::from(v[3] as u64) << 64) | u128::from(v[4] as u64), quand: borner_le_tic(v[5]) })
                     .collect(),
                 glaciere: Glaciere {
                     glaces: positions("glaces", ete::GLACES_DE_LA_GLACIERE),
-                    froid: lire_i64(m, "glaciere_froid", 0).max(0),
-                    vu: date(m, "glaciere_vu"),
+                    froid: lire_tic(m, "glaciere_froid").max(0),
+                    vu: lire_date(m, "glaciere_vu"),
                 },
-                derniere_malade: date(m, "derniere_malade"),
-                pluie: date(m, "pluie"),
-            })
+                derniere_malade: lire_date(m, "derniere_malade"),
+                pluie: lire_date(m, "pluie"),
+            }))
         },
     }),
     copy_on_death: false,
@@ -2527,12 +2722,16 @@ pub static ETE_MONDE: AttachmentType<crate::domaine::cartes_ete::EteMonde> = Att
 };
 
 /// « Le mal du troupeau » : la maladie d'une bête.
-pub static ETE_BETE: AttachmentType<crate::domaine::cartes_ete::MalDeBete> = AttachmentType {
+pub static ETE_BETE: AttachmentType<Garde<crate::domaine::cartes_ete::MalDeBete>> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_ete_bete",
-    default: Default::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |b| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let b = &g.val;
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", VERSION_ETE);
             ecrire_date(&mut m, "depuis", b.depuis);
@@ -2541,11 +2740,11 @@ pub static ETE_BETE: AttachmentType<crate::domaine::cartes_ete::MalDeBete> = Att
             Ok(m)
         },
         decode: |m| {
-            use crate::domaine::cartes_ete::MalDeBete;
-            if lire_i64(m, "v", 0) > VERSION_ETE {
-                return Ok(MalDeBete::default());
+            if let Some(g) = trop_recent(m, VERSION_ETE) {
+                return Ok(g);
             }
-            Ok(MalDeBete { depuis: date(m, "depuis"), soins: lire_u32(m, "soins"), soignee_jusqua: lire_i64(m, "soignee", 0) })
+            use crate::domaine::cartes_ete::MalDeBete;
+            Ok(Garde::de(MalDeBete { depuis: lire_date(m, "depuis"), soins: lire_u32(m, "soins"), soignee_jusqua: lire_tic(m, "soignee") }))
         },
     }),
     copy_on_death: false,
@@ -2838,12 +3037,12 @@ const VERSION_VOYAGE: i64 = 1;
 
 /// La page « Route » d'un joueur : haltes, relevé de la maison, repas, bilan. Gardée à la mort, copiée à son
 /// client, qui la montre au carnet.
-pub static ROUTE: AttachmentType<Garde<crate::domaine::voyage::Route>> = AttachmentType {
-    namespace: MOD_ID,
-    name: "route",
-    default: Garde::default,
-    codec: Some(AttachmentCodec {
-        encode: |g| {
+pub static ROUTE: OwnerAttachmentType<Garde<crate::domaine::voyage::Route>> = OwnerAttachmentType::new(
+    MOD_ID,
+    "route",
+    Garde::default,
+    AttachmentCodec {
+        encode: |g: &Garde<crate::domaine::voyage::Route>| {
             if let Some(brut) = &g.inconnu {
                 return Ok(brut.clone());
             }
@@ -2924,9 +3123,9 @@ pub static ROUTE: AttachmentType<Garde<crate::domaine::voyage::Route>> = Attachm
                     haltes: compounds(m, "haltes").filter_map(halte).take(HALTES_MAX).collect(),
                     releve,
                     repas: Repas {
-                        chaud_jusqua: lire_i64(m, "chaud", 0),
-                        minage_jusqua: lire_i64(m, "minage", 0),
-                        jour: lire_i64(m, "jour_repas", 0),
+                        chaud_jusqua: lire_tic(m, "chaud"),
+                        minage_jusqua: lire_tic(m, "minage"),
+                        jour: lire_tic(m, "jour_repas"),
                         groupes: (lire_i64(m, "groupes", 0) & 0b1111) as u8,
                     },
                     bilan,
@@ -2935,10 +3134,9 @@ pub static ROUTE: AttachmentType<Garde<crate::domaine::voyage::Route>> = Attachm
                 inconnu: None,
             })
         },
-    }),
-    copy_on_death: true,
-    sync: true,
-};
+    },
+)
+.copy_on_death();
 
 /// Au plus tant de réchauds garnis par niveau.
 pub const MAX_RECHAUDS: usize = 256;
@@ -3060,47 +3258,94 @@ pub static AUTOMNE: AttachmentType<Garde<EtatAutomne>> = AttachmentType {
     sync: false,
 };
 
+/// Une bûche ou un champignon posé, et par qui (0 : on ne sait pas).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pose {
+    pub pos: [i32; 3],
+    pub qui: u128,
+}
+
 /// Les bûches et les champignons qu'un joueur a posés dans un chunk, du plus ancien au plus récent : une
-/// bûche posée reste saine, un champignon posé ne se multiplie pas.
-pub static POSES: AttachmentType<Vec<[i32; 3]>> = AttachmentType {
+/// bûche posée reste saine, un champignon posé ne se multiplie pas, et un bûcher ne prend que les bûches de celui
+/// qui l'allume. Chaque joueur n'est écrit qu'une fois : `qui` est son rang dans `joueurs`.
+pub static POSES: AttachmentType<Garde<Vec<Pose>>> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_poses",
-    default: Vec::new,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |l| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let l = &g.val;
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", 1);
-            m.insert("blocs".into(), Tag::IntArray(l.iter().flatten().copied().collect()));
+            m.insert("blocs".into(), Tag::IntArray(l.iter().flat_map(|p| p.pos).collect()));
+            let mut joueurs: Vec<u128> = Vec::new();
+            let rang = |p: &Pose| {
+                joueurs.iter().position(|u| *u == p.qui).unwrap_or_else(|| {
+                    joueurs.push(p.qui);
+                    joueurs.len() - 1
+                }) as i32
+            };
+            let rangs = l.iter().map(rang).collect();
+            m.insert("qui".into(), Tag::IntArray(rangs));
+            m.insert("joueurs".into(), Tag::LongArray(joueurs.iter().flat_map(|u| [(*u >> 64) as i64, *u as i64]).collect()));
             Ok(m)
         },
-        decode: |m| Ok(positions(m, "blocs", MAX_POSES_PAR_CHUNK)),
+        decode: |m| {
+            if let Some(g) = trop_recent(m, 1) {
+                return Ok(g);
+            }
+            let joueurs: Vec<u128> = lire_paquets(m, "joueurs", 2, MAX_POSES_PAR_CHUNK)
+                .iter()
+                .map(|v| (u128::from(v[0] as u64) << 64) | u128::from(v[1] as u64))
+                .collect();
+            let rangs: &[i32] = match m.get(&"qui".into()) {
+                Some(Tag::IntArray(v)) => v,
+                _ => &[],
+            };
+            let qui = |k: usize| rangs.get(k).and_then(|r| joueurs.get(usize::try_from(*r).ok()?)).copied().unwrap_or(0);
+            Ok(Garde::de(positions(m, "blocs", MAX_POSES_PAR_CHUNK).into_iter().enumerate().map(|(k, pos)| Pose { pos, qui: qui(k) }).collect()))
+        },
     }),
     copy_on_death: false,
     sync: false,
 };
 
-/// La lumière du jour reçue par un joueur (« Le mal du noir »).
-pub static NOIR: AttachmentType<crate::domaine::cartes_automne::Noir> = AttachmentType {
+/// La lumière du jour reçue par un joueur (« Le mal du noir »), sa dernière aube et son dernier mât.
+pub static NOIR: AttachmentType<Garde<crate::domaine::cartes_automne::Noir>> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_noir",
-    default: crate::domaine::cartes_automne::Noir::default,
+    default: Garde::default,
     codec: Some(AttachmentCodec {
-        encode: |n| {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let n = &g.val;
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", 1);
             ecrire_i64(&mut m, "jour", n.jour);
             for (cle, v) in [("lumiere", n.lumiere), ("presence", n.presence), ("sombres", n.sombres)] {
                 ecrire_i64(&mut m, cle, i64::from(v));
             }
+            ecrire_date(&mut m, "aube", n.aube);
+            ecrire_date(&mut m, "mat", n.mat);
             Ok(m)
         },
         decode: |m| {
-            Ok(crate::domaine::cartes_automne::Noir {
+            if let Some(g) = trop_recent(m, 1) {
+                return Ok(g);
+            }
+            Ok(Garde::de(crate::domaine::cartes_automne::Noir {
                 jour: lire_jour(m, "jour").unwrap_or(0),
                 lumiere: lire_u32(m, "lumiere"),
                 presence: lire_u32(m, "presence"),
                 sombres: lire_u32(m, "sombres"),
-            })
+                aube: lire_jour(m, "aube"),
+                mat: lire_jour(m, "mat"),
+            }))
         },
     }),
     copy_on_death: true,
@@ -3110,6 +3355,69 @@ pub static NOIR: AttachmentType<crate::domaine::cartes_automne::Noir> = Attachme
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Pendant que le client charge, le corps change sans rien envoyer ; puis le dernier état part, une fois.
+    #[test]
+    fn les_envois_attendent_le_chargement_du_client() {
+        use mod_api::Attachments;
+        let (uuid, moi) = (0x6E_u128, Holder::Player(0x6E));
+        let mut m = Attachments::default();
+        JOUEUR.mettre(&mut m, moi, EtatJoueur { air: 90, ..EtatJoueur::default() }).unwrap();
+        m.take_owner_sync_changes();
+        retenir_les_envois(uuid);
+        assert_eq!(JOUEUR.prendre(&mut m, moi).unwrap().air, 90, "ce qui était gardé se lit");
+        for air in [80, 70] {
+            JOUEUR.mettre(&mut m, moi, EtatJoueur { air, ..EtatJoueur::default() }).unwrap();
+            assert_eq!(JOUEUR.prendre(&mut m, moi).unwrap().air, air);
+        }
+        assert_eq!(HIVER_VOILE.prendre(&mut m, moi), Ok(0), "une pièce absente se lit à son défaut");
+        assert_eq!(HIVER_VOILE.presente(&mut m, moi), Ok(None), "sans être posée");
+        assert!(m.take_owner_sync_changes().is_empty() && m.take_sync_changes().is_empty());
+        assert!(joueurs_retenus().contains(&uuid));
+        assert!(liberer_les_envois(&mut m, uuid).is_empty());
+        assert!(!envois_retenus(uuid));
+        assert_eq!(m.take_owner_sync_changes().len(), 1);
+        assert_eq!(JOUEUR.presente(&mut m, moi).unwrap().unwrap().air, 70);
+    }
+
+    /// L'état d'un joueur ne part qu'à lui, y compris celui qu'un monde de l'alpha.4 gardait pour tous les témoins.
+    #[test]
+    fn l_etat_d_un_joueur_ne_part_qu_a_lui() {
+        use mod_api::Attachments;
+        static AVANT: AttachmentType<EtatJoueur> = AttachmentType {
+            namespace: MOD_ID,
+            name: "joueur",
+            default: EtatJoueur::default,
+            codec: Some(AttachmentCodec { encode: encoder_joueur, decode: decoder_joueur }),
+            copy_on_death: true,
+            sync: true,
+        };
+        let moi = Holder::Player(1);
+        let mut alpha4 = Attachments::default();
+        AVANT.set(&mut alpha4, moi, EtatJoueur { air: 42, ..EtatJoueur::default() }).unwrap();
+        let mut m = Attachments::from_nbt(alpha4.to_nbt());
+        assert_eq!(m.synced().len(), 1, "l'ancien partait à tous");
+        assert_eq!(JOUEUR.presente(&mut m, moi).unwrap().unwrap().air, 42, "rien ne se perd");
+        assert!(m.synced().is_empty());
+        assert_eq!(m.owner_synced().len(), 1);
+
+        let lieu = crate::domaine::voyage::Route { maison: Some([10, 64, -20]), ..Default::default() };
+        ROUTE.mettre(&mut m, moi, Garde { val: lieu.clone(), inconnu: None }).unwrap();
+        VUE_CARTES.mettre(&mut m, moi, Default::default()).unwrap();
+        COLLECTION.mettre(&mut m, moi, Default::default()).unwrap();
+        HIVER_VOILE.mettre(&mut m, moi, 3).unwrap();
+        MUSIQUE.mettre(&mut m, moi, Default::default()).unwrap();
+        CONTENEUR.mettre(&mut m, moi, None).unwrap();
+        VENT.mettre(&mut m, moi, Default::default()).unwrap();
+        assert!(m.synced().is_empty(), "aucun témoin ne reçoit la maison ni les cartes");
+        let envoyes = m.owner_synced();
+        assert_eq!(envoyes.len(), 8);
+        // Le client lit sa copie sous le même identifiant.
+        let recu = envoyes.iter().find(|s| s.name == "route".into()).unwrap();
+        let codec = ROUTE.key().codec.as_ref().unwrap();
+        assert_eq!((codec.decode)(recu.value.as_ref().unwrap()).unwrap().val, lieu);
+        assert_eq!(ROUTE.presente(&mut m, Holder::Level), Err(AttachmentError::MissingHolder));
+    }
 
     #[test]
     fn les_etats_de_l_hiver_font_l_aller_retour() {
@@ -3124,10 +3432,11 @@ mod tests {
         e.scorbut = Scorbut {
             vegetal: Some(7), malade: true, prevenu: true, repas: 2, dernier_repas: Some(8), cueillies: 5, baies: 3, repas_de_baies: None,
         };
+        let e = Garde::de(e);
         assert_eq!(tour(&HIVER_JOUEUR, &e), e);
         let m = MondeHiver {
             froid: Froid { part: 0.5, force: 1.5, vu: Some(3) },
-            bucher: Some(Bucher { pos: [1, 70, -3], brule: 500, heure: 13_000, tic: 9, feu: 8 }),
+            bucher: Some(Bucher { pos: [1, 70, -3], qui: u128::MAX - 7, brule: 500, heure: 13_000, tic: 9, feu: 8 }),
             meute: Some(92),
             offrandes: Offrandes { derniere: Some(91), suite: 2 },
             convoi: true,
@@ -3136,11 +3445,12 @@ mod tests {
         let g = Garde { val: m, inconnu: None };
         assert_eq!(tour(&HIVER_MONDE, &g), g);
         let b = BeteHiver { toux: Some(3), contagion: 44, origine: Some([5, 6, 7]) };
+        let b = Garde::de(b);
         assert_eq!(tour(&HIVER_BETE, &b), b);
-        assert_eq!(tour(&HIVER_VOILE, &7), 7);
+        assert_eq!(tour(HIVER_VOILE.key(), &7), 7);
         // Un état vide (monde de l'alpha.4) se lit comme un hiver sans rien.
         let vide = Compound::new();
-        assert_eq!((HIVER_JOUEUR.codec.as_ref().unwrap().decode)(&vide).unwrap(), CorpsHiver::default());
+        assert_eq!((HIVER_JOUEUR.codec.as_ref().unwrap().decode)(&vide).unwrap(), Garde::default());
         assert_eq!((HIVER_MONDE.codec.as_ref().unwrap().decode)(&vide).unwrap().val.froid.ecart(), 0.0);
         // Une version plus récente est gardée telle quelle.
         let mut neuf = Compound::new();
@@ -3410,9 +3720,12 @@ mod tests {
             jour_vu: 40,
             demi_tour_dit: 39,
             donne_le: Some(1_234),
+            remplace: Some(12),
+            refus_dit: None,
         };
+        let e = Garde::de(e);
         assert_eq!((c.decode)(&(c.encode)(&e).unwrap()).unwrap(), e);
-        assert_eq!((c.decode)(&Compound::new()).unwrap(), EtatRetour::default(), "un monde d'avant le lot");
+        assert_eq!((c.decode)(&Compound::new()).unwrap(), Garde::default(), "un monde d'avant le lot");
 
         let c = MAGNETITES.codec.as_ref().unwrap();
         let v = MagnetitesPosees { blocs: vec![([-5, 70, 8], u128::MAX - 7, 3)], inconnu: None };
@@ -3666,7 +3979,7 @@ mod tests {
 
     #[test]
     fn la_temperature_du_conteneur_fait_l_aller_retour() {
-        let codec = CONTENEUR.codec.as_ref().expect("codec");
+        let codec = CONTENEUR.key().codec.as_ref().expect("codec");
         for t in [Some(3.0), Some(-6.5), None] {
             let c = (codec.encode)(&t).unwrap();
             assert_eq!((codec.decode)(&c).unwrap(), t);
@@ -3683,7 +3996,7 @@ mod tests {
 
     #[test]
     fn l_activite_musique_fait_l_aller_retour_et_reste_bornee() {
-        let codec = MUSIQUE.codec.as_ref().unwrap();
+        let codec = MUSIQUE.key().codec.as_ref().unwrap();
         let m = ActiviteMusique {
             generation: 77,
             combat_seq: 12,
@@ -3743,6 +4056,7 @@ mod tests {
             saison: 3,
             progres: Progres { fait: [0, 1], voies: [false, true] },
             visite: [false, true],
+            reliques: [true, false],
             conjuree: true,
             subie: true,
         });
@@ -3750,7 +4064,7 @@ mod tests {
         let g = Garde { val: j.clone(), inconnu: None };
         assert_eq!((codec.decode)(&(codec.encode)(&g).unwrap()).unwrap(), g);
         assert_eq!((codec.decode)(&Compound::new()).unwrap(), Garde::default());
-        let codec = COLLECTION.codec.as_ref().unwrap();
+        let codec = COLLECTION.key().codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&j.collection).unwrap()).unwrap(), j.collection);
 
         let vu = LieuVu { id: "minecraft:ice_caves".into(), construction: false, direction: 3, demi_journees: 5, blocs: 0, proche: true, nuit: Some(-30) };
@@ -3769,15 +4083,85 @@ mod tests {
                 lieux: [Some(vu), None],
             }],
         };
-        let codec = VUE_CARTES.codec.as_ref().unwrap();
+        let codec = VUE_CARTES.key().codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&v).unwrap()).unwrap(), v);
         assert_eq!((codec.decode)(&Compound::new()).unwrap(), VueCartes::default());
     }
 
     #[test]
+    fn une_date_abimee_ne_fait_pas_deborder_un_ecart() {
+        let abime = |cles: &[&str]| {
+            let mut c = Compound::new();
+            for (k, cle) in cles.iter().enumerate() {
+                ecrire_i64(&mut c, cle, if k % 2 == 0 { i64::MIN } else { i64::MAX });
+            }
+            c
+        };
+        let ecart = |a: i64, b: i64| a.checked_sub(b).is_some() && b.checked_sub(a).is_some();
+        let e = (RETOUR.codec.as_ref().unwrap().decode)(&abime(&["donne_le", "remplace", "jour_vu", "demi_tour_dit"])).unwrap().val;
+        assert!(ecart(1_000_000_000_000, e.donne_le.unwrap()) && ecart(0, e.remplace.unwrap()));
+        assert_eq!((e.jour_vu, e.demi_tour_dit), (i64::MIN, MAX_JOURS), "jamais vu reste jamais vu");
+        let p = (PRINTEMPS_JOUEUR.codec.as_ref().unwrap().decode)(&abime(&["piqure"])).unwrap().val;
+        assert!(ecart(1_000_000_000_000, p.piqure.unwrap()));
+        let h = (HIVER_JOUEUR.codec.as_ref().unwrap().decode)(&abime(&["g_prise", "s_vegetal"])).unwrap().val;
+        assert!(ecart(h.grippe.prise.unwrap(), h.scorbut.vegetal.unwrap()));
+        let mut m = Compound::new();
+        m.insert("feux_de_pierre".into(), Tag::LongArray(vec![1, 2, 3, i64::MIN]));
+        let m = (ETE_MONDE.codec.as_ref().unwrap().decode)(&m).unwrap().val;
+        assert!(ecart(1_000_000_000_000, m.feux_de_pierre[0].fin));
+    }
+
+    /// Un état d'une version plus récente traverse le mod sans y perdre une clé.
+    #[test]
+    fn un_etat_plus_recent_se_garde_tel_quel() {
+        fn traverse<T: Clone + Default + PartialEq + std::fmt::Debug + 'static>(t: &AttachmentType<Garde<T>>) {
+            let codec = t.codec.as_ref().unwrap();
+            let mut futur = Compound::new();
+            ecrire_i64(&mut futur, "v", 9);
+            ecrire_i64(&mut futur, "cle_du_futur", 3);
+            let lu = (codec.decode)(&futur).unwrap();
+            assert_eq!(lu.val, T::default(), "{}", t.name);
+            assert_eq!((codec.encode)(&lu).unwrap(), futur, "{}", t.name);
+            assert_eq!(lu.connu(), None, "{}", t.name);
+            // Celui de cette version se relit comme le sien.
+            let sien = (codec.encode)(&Garde::de(T::default())).unwrap();
+            assert!(sien.contains_key(&"v".into()), "{}", t.name);
+            assert!((codec.decode)(&sien).unwrap().inconnu.is_none(), "{}", t.name);
+        }
+        traverse(&RETOUR);
+        traverse(&HIVER_JOUEUR);
+        traverse(&HIVER_MONDE);
+        traverse(&HIVER_BETE);
+        traverse(&PRINTEMPS_JOUEUR);
+        traverse(&PRINTEMPS_MONDE);
+        traverse(&ETE_JOUEUR);
+        traverse(&ETE_MONDE);
+        traverse(&ETE_BETE);
+        traverse(&AUTOMNE);
+        traverse(&POSES);
+        traverse(&NOIR);
+        traverse(&CARTES_MONDE);
+        traverse(&CARTES_JOUEUR);
+    }
+
+    #[test]
+    fn les_poses_retiennent_leur_joueur() {
+        let codec = POSES.codec.as_ref().unwrap();
+        let l: Vec<Pose> = [(1, 7), (2, u128::MAX - 1), (3, 7), (4, 0)].map(|(x, qui)| Pose { pos: [x, 64, -x], qui }).to_vec();
+        let l = Garde::de(l);
+        let c = (codec.encode)(&l).unwrap();
+        assert_eq!((codec.decode)(&c).unwrap(), l);
+        // Un rang illisible ne désigne personne.
+        let mut abime = c.clone();
+        abime.insert("qui".into(), Tag::IntArray(vec![-1, 99]));
+        assert!((codec.decode)(&abime).unwrap().val.iter().all(|p| p.qui == 0));
+        assert_eq!((codec.decode)(&Compound::new()).unwrap(), Garde::default());
+    }
+
+    #[test]
     fn la_route_et_les_rechauds_font_l_aller_retour() {
         use crate::domaine::voyage::{BilanVu, Halte, Releve, Repas, Route};
-        let codec = ROUTE.codec.as_ref().unwrap();
+        let codec = ROUTE.key().codec.as_ref().unwrap();
         let r = Route {
             maison: Some([-5, 70, 12]),
             haltes: vec![Halte { pos: [900, 64, -3], biome: "minecraft:taiga".into(), vue: 61 }],
@@ -3811,14 +4195,15 @@ mod tests {
         p.noter_un_pays("minecraft:plains".into());
         p.noter_un_pays("minecraft:plains".into());
         assert_eq!(p.pays_dormis.len(), 1);
+        let p = Garde::de(p);
         assert_eq!((c.decode)(&(c.encode)(&p).unwrap()).unwrap(), p);
-        assert_eq!((c.decode)(&Compound::new()).unwrap(), PrintempsJoueur::default());
+        assert_eq!((c.decode)(&Compound::new()).unwrap(), Garde::default());
         let c = PRINTEMPS_MONDE.codec.as_ref().unwrap();
-        let g = PrintempsMonde { grain_ancien: vec![[1, 70, -4]] };
+        let g = Garde::de(PrintempsMonde { grain_ancien: vec![[1, 70, -4]] });
         assert_eq!((c.decode)(&(c.encode)(&g).unwrap()).unwrap(), g);
         let mut m = Compound::new();
         m.insert("grain".into(), Tag::List(vec![Tag::IntArray(vec![1])]));
-        assert_eq!((c.decode)(&m).unwrap(), PrintempsMonde::default());
+        assert_eq!((c.decode)(&m).unwrap(), Garde::default());
     }
 
     #[test]

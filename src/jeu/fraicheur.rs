@@ -47,7 +47,7 @@ use crate::domaine::conservation::{
     par_ages_voisins, plus_vieux, se_reunissent, temperature_du_passage, vieillir,
 };
 use crate::jeu::eau::{composant, donnees_changees};
-use crate::jeu::etat::{self, EtatJoueur, JOUEUR};
+use crate::jeu::etat::{self, EtatJoueur, JOUEUR, Piece};
 use crate::jeu::fours;
 use crate::jeu::serveur::{self, journal_une_fois, lire};
 
@@ -980,7 +980,7 @@ static OUVERTS: LazyLock<Mutex<HashMap<u128, [i32; 3]>>> = LazyLock::new(|| Mute
 /// Un menu s'ouvre (`pos` : son bloc, s'il en a un) : la température d'un conteneur à objets est
 /// envoyée au client du joueur (`etat::CONTENEUR`), qui l'écrit dans le titre
 /// (`titre_du_conteneur`) ; un autre menu efface celle d'avant. Module coupé, rien. Pendant
-/// l'attente d'arrivée, rien ne s'écrit dans l'état synchronisé (`serveur::ATTENTE_D_ARRIVEE`).
+/// l'attente d'arrivée, rien ne se montre (`serveur::en_arrivee`).
 pub fn montrer_temperature(host: &mut dyn ServerHost, player: PlayerRef, pos: Option<[i32; 3]>) {
     let uuid = player.uuid();
     if serveur::en_arrivee(uuid) {
@@ -1001,7 +1001,7 @@ pub fn montrer_temperature(host: &mut dyn ServerHost, player: PlayerRef, pos: Op
 /// joueur qui n'a jamais ouvert de conteneur ne reçoit rien.
 fn ecrire_la_temperature(host: &mut dyn ServerHost, uuid: u128, t: Option<f32>) {
     let holder = mod_api::Holder::Player(uuid);
-    if t.is_none() && !matches!(etat::CONTENEUR.get_existing(host.attachments(), holder), Ok(Some(Some(_)))) {
+    if t.is_none() && !matches!(etat::CONTENEUR.presente(host.attachments(), holder), Ok(Some(Some(_)))) {
         return;
     }
     serveur::ecrire_si_change(host, &etat::CONTENEUR, holder, t);
@@ -1144,7 +1144,7 @@ pub fn tic_client(host: &mut dyn mod_api::ClientHost, player: PlayerRef) {
     if host.local_player().map(|l| l.uuid()) != Some(player.uuid()) {
         return;
     }
-    let recu = match etat::CONTENEUR.get_existing(host.attachments(), mod_api::Holder::Player(player.uuid())) {
+    let recu = match etat::CONTENEUR.key().get_existing(host.attachments(), mod_api::Holder::Player(player.uuid())) {
         Ok(Some(t)) => t.filter(|t| t.is_finite()),
         _ => None,
     };

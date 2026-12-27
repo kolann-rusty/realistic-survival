@@ -551,7 +551,7 @@ pub fn tic_client(host: &mut dyn ClientHost, player: PlayerRef) {
     if local.uuid() != player.uuid() {
         return;
     }
-    let recu = match VENT.get_existing(host.attachments(), Holder::Player(player.uuid())) {
+    let recu = match VENT.key().get_existing(host.attachments(), Holder::Player(player.uuid())) {
         Ok(Some(v)) => v,
         _ => VentJoueur::default(),
     };
@@ -760,7 +760,7 @@ mod tests {
 
     #[test]
     fn le_vent_traverse_la_piece_jointe_sans_rien_inventer() {
-        let codec = VENT.codec.as_ref().expect("codec");
+        let codec = VENT.key().codec.as_ref().expect("codec");
         let v = VentJoueur { force: 1.25, kmh: 120.0, cap: 271.0, abri: true, graine: 0xDEAD_BEEF, en_selle: true, filet: 0.45 };
         let c = (codec.encode)(&v).expect("encodage");
         assert_eq!((codec.decode)(&c).expect("décodage"), v);

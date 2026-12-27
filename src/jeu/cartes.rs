@@ -20,7 +20,7 @@ use crate::domaine::cartes::{
     LieuVu, Ou, Progres, Sorte, VueCartes, Voie, objets,
 };
 use crate::domaine::lieux::{self as geo, But, Lieu};
-use crate::jeu::etat::{self, CARTES_JOUEUR, CARTES_MONDE, COLLECTION, Garde, VUE_CARTES};
+use crate::jeu::etat::{self, CARTES_JOUEUR, CARTES_MONDE, COLLECTION, Garde, Piece, VUE_CARTES};
 use crate::jeu::lieux::{self, Recherche};
 use crate::jeu::{eau, lecture, serveur};
 
@@ -230,10 +230,18 @@ pub fn tic(h: &mut dyn ServerHost, level: LevelRef) {
         return;
     }
     avancer_le_tirage(h, level);
-    for (id, saison, voie) in lieux::sorties() {
+    for s in lieux::sorties() {
+        if let Some(uuid) = s.joueur {
+            modifier_joueur(h, uuid, |j| {
+                if let Some(x) = j.suivi_mut(&s.carte).filter(|x| x.saison == s.saison) {
+                    x.reliques[s.voie.index()] = true;
+                }
+            });
+            continue;
+        }
         modifier_monde(|m| {
-            if let Some(c) = m.en_jeu.iter_mut().find(|c| c.id == id && c.saison == saison) {
-                c.reliques[voie.index()] = true;
+            if let Some(c) = m.en_jeu.iter_mut().find(|c| c.id == s.carte && c.saison == s.saison) {
+                c.reliques[s.voie.index()] = true;
             }
         });
     }
@@ -1001,7 +1009,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
     // « Le bon cap » donne la distance exacte.
     let exacte = m.faveur("boncap").is_some();
     let lieu_vu = |c: &CarteEnJeu, voie: Voie, suivi: &regles::SuiviJoueur| {
-        let suite = c.reliques[voie.index()] && suivi.visite[voie.index()] && c.lieu(voie, true).is_some();
+        let suite = c.relique_sortie(voie, Some(suivi)) && suivi.visite[voie.index()] && c.lieu(voie, true).is_some();
         let (l, chez) = (c.lieu(voie, suite)?, chez?);
         let d = geo::distance(chez, l.pos);
         Some(LieuVu {
@@ -1058,7 +1066,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
 /// Un joueur arrive : sur un serveur aux cartes coupées, la main gardée de sa dernière partie s'efface.
 pub fn arrivee(h: &mut dyn ServerHost, uuid: u128) {
     if !etat::reglages().modules.cartes_des_saisons()
-        && VUE_CARTES.get_existing(h.attachments(), Holder::Player(uuid)).is_ok_and(|v| v.is_some_and(|v| v.actif))
+        && VUE_CARTES.presente(h.attachments(), Holder::Player(uuid)).is_ok_and(|v| v.is_some_and(|v| v.actif))
     {
         serveur::ecrire(h, &VUE_CARTES, Holder::Player(uuid), VueCartes::default());
     }
@@ -1078,8 +1086,8 @@ pub fn tic_client(h: &mut dyn ClientHost) {
     let Some(j) = h.local_player() else { return };
     let holder = Holder::Player(j.uuid());
     let store = h.attachments();
-    let vue = VUE_CARTES.get_existing(store, holder).ok().flatten().unwrap_or_default();
-    let collection = COLLECTION.get_existing(store, holder).ok().flatten().unwrap_or_default();
+    let vue = VUE_CARTES.key().get_existing(store, holder).ok().flatten().unwrap_or_default();
+    let collection = COLLECTION.key().get_existing(store, holder).ok().flatten().unwrap_or_default();
     let avant = vue_client();
     if avant.0 != vue || avant.1 != collection {
         *CLIENT.write().unwrap_or_else(|e| e.into_inner()) = Arc::new((vue, collection));
