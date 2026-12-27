@@ -103,6 +103,8 @@ pub struct Reglages {
     /// Part de l'écart de la durée du jour à 12 h gardée, de 0 (toujours 12 h) à 1 (vrai jour à
     /// 46° de latitude). Lue par le serveur, envoyée au client (`[saisons] amplitude_jour`, en %).
     pub amplitude_jour: f32,
+    /// La date où commence un monde neuf (`[saisons] depart`) ; un monde commencé garde la sienne.
+    pub depart: Depart,
     // Corps
     pub confort_bas: f32,
     pub confort_haut: f32,
@@ -159,8 +161,42 @@ pub struct Reglages {
     pub vent_actif: bool,
     /// Multiplie la poussée, de `FORCE_VENT_MIN` à `FORCE_VENT_MAX`.
     pub force_vent: f32,
+    // Partir et revenir (sections `[nuit]` et `[retour]`, `domaine::nuit` et `domaine::retour`).
+    /// Dormir ne saute plus le froid : la nuit agit sur le corps.
+    pub nuit_compte: bool,
+    /// Le jeu donne la magnétite et la boussole qui manquent, garde la boussole reliée à la mort et la
+    /// remplace quand elle est perdue.
+    pub retour_garanti: bool,
+    /// Boussole en main, la direction et la distance de la maison (ou du portail dans le Nether).
+    pub retour_ligne: bool,
+    /// Prévenir quand il reste juste assez de jour pour rentrer.
+    pub retour_demi_tour: bool,
     // Musique d'ambiance (section `[musique]`, `domaine::musique`, côté client + seuils serveur).
     pub musique: ReglagesMusique,
+}
+
+/// La date où commence un monde neuf.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Depart {
+    /// Premier jour du printemps, comme avant le lot « partir et revenir ».
+    Printemps,
+    /// Une saison et quart avant l'hiver : l'automne entier pour se préparer.
+    FinEte,
+    /// La veille de l'hiver.
+    VeilleHiver,
+}
+
+impl Depart {
+    /// Le premier jour du calendrier (à partir de 0) : 49 en fin d'été, 83 la veille de l'hiver, avec
+    /// des saisons de 28 jours.
+    pub fn premier_jour(self, jours_par_saison: u32) -> i64 {
+        let jps = jours_par_saison.clamp(1, 10_000) as i64;
+        match self {
+            Depart::Printemps => 0,
+            Depart::FinEte => jps * 7 / 4,
+            Depart::VeilleHiver => jps * 3 - 1,
+        }
+    }
 }
 
 /// Bornes du réglage `[vent] force`.
@@ -189,6 +225,7 @@ impl Default for Reglages {
             difficulte: Difficulte::Moderee,
             jours_par_saison: 28,
             amplitude_jour: 1.0,
+            depart: Depart::FinEte,
             confort_bas: 15.0,
             confort_haut: 26.0,
             k_base: 0.004,
@@ -224,6 +261,10 @@ impl Default for Reglages {
             astres: Astres::Auto,
             vent_actif: true,
             force_vent: 1.0,
+            nuit_compte: true,
+            retour_garanti: true,
+            retour_ligne: true,
+            retour_demi_tour: true,
             musique: ReglagesMusique::default(),
         }
     }
@@ -471,7 +512,7 @@ impl Reglages {
 
     fn appliquer(&mut self, section: &str, cle: &str, v: Valeur) -> Result<(), String> {
         use Valeur::*;
-        const SECTIONS: [&str; 12] = [
+        const SECTIONS: [&str; 14] = [
             "general",
             "modules",
             "saisons",
@@ -483,6 +524,8 @@ impl Reglages {
             "nutrition",
             "ambiance",
             "vent",
+            "nuit",
+            "retour",
             "musique",
         ];
         if section.is_empty() {
@@ -558,6 +601,19 @@ impl Reglages {
                 self.jours_par_saison = n as u32
             }
             ("saisons", "amplitude_jour", Nombre(n)) => self.amplitude_jour = borne(n, 0.0, 100.0)? / 100.0,
+            ("saisons", "depart", Texte(t)) => {
+                self.depart = match sans_accents(&t).as_str() {
+                    "printemps" => Depart::Printemps,
+                    "fin_ete" | "fin d'ete" => Depart::FinEte,
+                    "veille_hiver" | "veille de l'hiver" => Depart::VeilleHiver,
+                    _ => {
+                        return Err(format!(
+                            "saisons.depart = \"{}\" inconnu (attendu : printemps, fin_ete ou veille_hiver)",
+                            court(&t, 30)
+                        ));
+                    }
+                }
+            }
             ("corps", "confort_bas", Nombre(n)) => self.confort_bas = temperature(n)?,
             ("corps", "confort_haut", Nombre(n)) => self.confort_haut = temperature(n)?,
             ("corps", "k_base", Nombre(n)) => self.k_base = borne(n, 0.0001, 0.5)?,
@@ -684,6 +740,10 @@ impl Reglages {
             }
             ("vent", "actif", Booleen(b)) => self.vent_actif = b,
             ("vent", "force", Nombre(n)) => self.force_vent = borne(n, FORCE_VENT_MIN, FORCE_VENT_MAX)?,
+            ("nuit", "compte", Booleen(b)) => self.nuit_compte = b,
+            ("retour", "garanti", Booleen(b)) => self.retour_garanti = b,
+            ("retour", "ligne", Booleen(b)) => self.retour_ligne = b,
+            ("retour", "demi_tour", Booleen(b)) => self.retour_demi_tour = b,
             ("musique", "actif", Booleen(b)) => self.musique.actif = b,
             ("musique", "volume", Nombre(n)) => self.musique.volume = borne(n, 0.0, 1.0)?,
             ("musique", "sous_terre", Booleen(b)) => self.musique.sous_terre = b,
@@ -769,6 +829,8 @@ jour_saisons = true   # vraie durée du jour (latitude 46°), soleil bas l'hiver
 jours_par_saison = 28         # jours par saison (1 à 10000) / days per season (1..10000), 4 seasons per year
 amplitude_jour = 100          # % (0..100) d'écart à 12 h : 100 = vrai jour (été 15h45, hiver 8h38) ; 0 = 12 h
                               # % (0..100) of seasonal day-length swing: 100 = real day (summer 15h45, winter 8h38), 0 = always 12h
+depart = "fin_ete"            # monde neuf seulement : "printemps", "fin_ete" (35 jours avant l'hiver) ou "veille_hiver"
+                              # new worlds only: "printemps" (spring), "fin_ete" (late summer) or "veille_hiver" (eve of winter)
 
 [corps]
 confort_bas = 15.0            # confort ressenti bas (°C) / lower felt-temperature comfort bound (°C)
@@ -830,6 +892,18 @@ astres_du_mod = "auto"
 # EN: during windstorms (90..200 km/h), pushes players in the open (and hurts above 150 km/h); see /survie meteo.
 actif = true                  # false : coupe la poussée du vent / false: disables wind push
 force = 1.0                   # multiplicateur de poussée (0..2) / push strength multiplier (0..2)
+
+[nuit]
+# FR : dormir ne saute plus le froid : le corps passe la nuit à la température de la chambre.
+# EN: sleeping no longer skips the cold: your body spends the night at the bedroom's temperature.
+compte = true                 # false : la nuit au lit ne change rien au corps / false: a night in bed leaves the body unchanged
+
+[retour]
+# FR : être sûr de rentrer : une magnétite chez soi et une boussole reliée à elle.
+# EN: being sure to get home: a lodestone at home and a compass bound to it.
+garanti = true                # donne ce qui manque, garde la boussole à la mort / gives what is missing, keeps the compass on death
+ligne = true                  # boussole en main : direction de la maison / compass in hand: the way home
+demi_tour = true              # prévient quand il faut rentrer avant la nuit / warns when it is time to head back before dark
 
 [musique]
 # FR : musique d'ambiance en partie (client ; suit aussi [modules] ambiance).
@@ -900,6 +974,33 @@ mod tests {
         assert_eq!(r.rayonnement_interieur, d.rayonnement_interieur);
         assert_eq!(r.k_base, d.k_base);
         assert_eq!(r.difficulte, Difficulte::Moderee);
+    }
+
+    #[test]
+    fn la_nuit_le_retour_et_le_depart_se_reglent() {
+        let (r, refus) = Reglages::depuis_texte(TEXTE_PAR_DEFAUT);
+        assert!(refus.is_empty(), "{refus:?}");
+        assert!(r.nuit_compte && r.retour_garanti && r.retour_ligne && r.retour_demi_tour);
+        assert_eq!(r.depart, Depart::FinEte);
+        let (r, refus) = Reglages::depuis_texte(
+            "[saisons]\ndepart = \"Printemps\"\n[nuit]\ncompte = false\n[retour]\ngaranti = false\nligne = false\ndemi_tour = false\n",
+        );
+        assert!(refus.is_empty(), "{refus:?}");
+        assert!(!r.nuit_compte && !r.retour_garanti && !r.retour_ligne && !r.retour_demi_tour);
+        assert_eq!(r.depart, Depart::Printemps);
+        let (r, refus) = Reglages::depuis_texte("[saisons]\ndepart = \"automne\"\n");
+        assert_eq!((r.depart, refus.len()), (Depart::FinEte, 1));
+    }
+
+    /// Jour 50 en fin d'été : 35 jours avant l'hiver, dont l'automne entier.
+    #[test]
+    fn le_depart_compte_ses_jours_avant_l_hiver() {
+        assert_eq!(Depart::Printemps.premier_jour(28), 0);
+        assert_eq!(Depart::FinEte.premier_jour(28) + 1, 50);
+        assert_eq!(84 - Depart::FinEte.premier_jour(28), 35);
+        assert_eq!(Depart::VeilleHiver.premier_jour(28), 83);
+        assert_eq!(Depart::FinEte.premier_jour(1), 1);
+        assert_eq!(Depart::VeilleHiver.premier_jour(0), 2);
     }
 
     #[test]
