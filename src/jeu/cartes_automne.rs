@@ -1234,6 +1234,11 @@ pub fn clic_objet(h: &mut dyn ServerHost, joueur: PlayerRef, stack: &ItemStack) 
 /// Éteint ou cassé, il rend la souche.
 fn tenir_le_feu(h: &mut dyn ServerHost, ici: LevelRef, m: &CartesMonde) {
     let Some(pos) = automne(|a| a.brasier).flatten() else { return };
+    // La souche est réduite en cendres : au rang III, la carte attend l'autre voie, plus les araignées.
+    if m.trouver("bois").is_none_or(|c| c.progres.voies[Voie::A.index()]) {
+        changer(|a| a.brasier = None);
+        return;
+    }
     if !ici.is_loaded(h, pos) {
         return;
     }
