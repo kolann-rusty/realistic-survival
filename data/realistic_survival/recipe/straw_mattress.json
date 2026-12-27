@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "PPP"
+  ],
+  "key": {
+    "S": "realistic_survival:straw",
+    "P": "#minecraft:planks"
+  },
+  "result": {
+    "id": "realistic_survival:straw_mattress",
+    "count": 1
+  }
+}

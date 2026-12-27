@@ -721,7 +721,7 @@ const RAYONS_MAX: usize = 24;
 
 /// Tampons gardés d'un appel à l'autre : le chemin chaud (`pas`, `equilibre`, `reclasser`,
 /// `recentrer`) n'alloue rien une fois la zone lue.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Tampons {
     ancien: Vec<f32>,
     g_piece: Vec<f32>,
@@ -739,6 +739,7 @@ struct Tampons {
 }
 
 /// Une zone de blocs et leurs températures.
+#[derive(Clone)]
 pub struct Zone {
     origine: [i32; 3],
     dims: [usize; 3],

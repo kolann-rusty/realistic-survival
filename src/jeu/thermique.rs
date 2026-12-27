@@ -390,6 +390,30 @@ pub fn nuit(uuid: u128, secondes: f32, restes: &[([i32; 3], f32)], tic: i64) {
     crate::jeu::glace::noter_gel(&dimension, gel);
 }
 
+/// La température de la pièce du dormeur à la fin de chaque étape de la nuit (`dts`, en secondes),
+/// d'après une copie de sa zone : la même marche que `nuit`, sans rien changer. `None` hors d'une
+/// pièce close (lot « partir et revenir »).
+pub fn nuit_prevue(uuid: u128, dimension: &str, dts: &[f32], restes: &[([i32; 3], f32)]) -> Option<Vec<f32>> {
+    let (mut zone, c, tete) = {
+        let e = etat();
+        let z = e.zones.get(&uuid).filter(|z| z.dimension == dimension)?;
+        let c = z.conditions?;
+        z.zone.air_a(z.tete).filter(|a| a.piece && a.t.is_finite())?;
+        (z.zone.clone(), c, z.tete)
+    };
+    let mut ecoule = 0.0;
+    dts.iter()
+        .map(|&dt| {
+            // Les foyers déjà éteints ne le sont pas deux fois.
+            let encore: Vec<([i32; 3], f32)> =
+                restes.iter().filter(|(_, s)| *s > ecoule).map(|(p, s)| (*p, *s - ecoule)).collect();
+            zone.nuit(&c, dt, Some(tete), false, &encore);
+            ecoule += dt;
+            zone.air_a(tete).map(|a| a.t.clamp(AIR_MIN, AIR_MAX)).filter(|t| t.is_finite())
+        })
+        .collect()
+}
+
 /// Les pièces closes de la zone (`cases` : pièce et case d'air) qu'un autre dormeur a déjà fait
 /// passer la nuit à ce tic, avec l'air qu'il leur a laissé : une fois chacune.
 fn pieces_deja_passees(cases: &[(u32, [i32; 3])], gardes: &HashMap<[i32; 3], AirGarde>, tic: i64) -> Vec<(u32, f32)> {

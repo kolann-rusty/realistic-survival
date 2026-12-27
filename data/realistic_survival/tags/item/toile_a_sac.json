@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:wool",
+    {
+      "id": "realistic_survival:linen_cloth",
+      "required": false
+    }
+  ]
+}

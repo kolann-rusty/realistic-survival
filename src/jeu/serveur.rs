@@ -489,6 +489,9 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
             },
         );
     } else if !m.pret || game_time % 100 == 0 {
+        if !m.pret {
+            commencer_le_calendrier(host, game_time, day_time);
+        }
         m.graine = level.seed(host).unwrap_or(0) as u64;
         m.decalage_jours = lire(host, &CALENDRIER, Holder::Level)
             .map(|c| c.decalage_jours)
@@ -539,6 +542,26 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
         let mut g = etat::verrou(&PARTAGE.monde);
         *g = m;
     }
+}
+
+/// Un monde neuf commence à la date réglée (`[saisons] depart`, fin d'été par défaut). Neuf : ses dix
+/// premières secondes de jeu, à son premier jour, et un calendrier jamais écrit. Un monde commencé
+/// garde sa date, quel que soit le réglage : son temps de jeu dit qu'il a vécu.
+fn commencer_le_calendrier(host: &mut dyn ServerHost, game_time: i64, day_time: i64) {
+    let r = etat::reglages();
+    let jamais_ecrit = matches!(CALENDRIER.get_existing(host.attachments(), Holder::Level), Ok(None));
+    if !r.modules.saisons || !monde_neuf(game_time, day_time, jamais_ecrit) {
+        return;
+    }
+    let premier = r.depart.premier_jour(r.jours_par_saison);
+    // Écrit même au printemps : la date de ce monde ne dépend plus du réglage.
+    ecrire(host, &CALENDRIER, Holder::Level, etat::Calendrier { decalage_jours: premier });
+    journal(&format!("monde neuf : le calendrier commence au jour {} ({})", premier + 1, date(premier, 0.0, r.jours_par_saison).libelle()));
+}
+
+/// Ce monde vient-il d'être créé ?
+fn monde_neuf(game_time: i64, day_time: i64, calendrier_jamais_ecrit: bool) -> bool {
+    calendrier_jamais_ecrit && (0..200).contains(&game_time) && (0..24_000).contains(&day_time)
 }
 
 /// Le jour où le stress des bêtes s'est allumé, relu sur le niveau principal ; la première fois, il
@@ -702,7 +725,7 @@ fn caler_calendrier(e: &mut etat::EtatJoueur, m: &ContexteMonde, meteo_jour: &me
 /// L'air du lieu : le climat de la colonne (retenu, ou relu si `relire` ou s'il n'est pas connu),
 /// l'environnement à la tête et l'air du mod. `None` si le climat ne se lit pas.
 #[allow(clippy::too_many_arguments)]
-fn air_du_lieu(
+pub(crate) fn air_du_lieu(
     host: &mut dyn ServerHost,
     level: LevelRef,
     dimension: &str,
@@ -782,7 +805,7 @@ fn prevenir_des_tropiques(host: &mut dyn ServerHost, player: PlayerRef, e: &mut 
 /// forêt dense coupe la tempête dans `vent::part_du_lieu`). Le second est aussi celui que le HUD
 /// montre (`EtatJoueur::vent`) ; le premier sert au modèle thermique et au séchage, que la tempête
 /// ne change pas (revue F3 : la demande ne portait que sur le ressenti).
-fn vents_du_lieu(
+pub(crate) fn vents_du_lieu(
     dimension: &str,
     m: &ContexteMonde,
     d: &crate::domaine::saisons::Date,
@@ -1624,7 +1647,11 @@ pub fn temps_saute(host: &mut dyn ServerHost, dimension: &str, from: i64, to: i6
         journal(&format!("nuit au lit : l'horloge saute de {from} à {to} (cause « {cause} »)"));
     }
     let secondes = secondes_reelles(dimension, from, to);
+    // Le corps vit la nuit que ses pièces vont passer : il se calcule avant elles, s'applique après
+    // (lot « partir et revenir »).
+    let vecues = crate::jeu::nuit::vivre(host, dimension, from, to, &nuit.dormeurs);
     nuit_sautee(host, dimension, secondes, &nuit.dormeurs);
+    crate::jeu::nuit::reveiller(host, dimension, from, to, vecues);
     if dimension != lecture::OVERWORLD {
         return;
     }

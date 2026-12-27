@@ -1,0 +1,148 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "head": "realistic_survival:block/sleeping_bag_head",
+    "foot": "realistic_survival:block/sleeping_bag_foot",
+    "side": "realistic_survival:block/sleeping_bag_side",
+    "pillow": "realistic_survival:block/sleeping_bag_pillow",
+    "particle": "realistic_survival:block/sleeping_bag_side"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        3,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#head",
+          "uv": [
+            1,
+            1,
+            15,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            1,
+            1,
+            15,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#side",
+          "uv": [
+            1,
+            13,
+            15,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            1,
+            13,
+            15,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            1,
+            13,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            13,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        3,
+        2
+      ],
+      "to": [
+        13,
+        4,
+        7
+      ],
+      "faces": {
+        "up": {
+          "texture": "#pillow",
+          "uv": [
+            3,
+            2,
+            13,
+            7
+          ]
+        },
+        "down": {
+          "texture": "#pillow",
+          "uv": [
+            3,
+            2,
+            13,
+            7
+          ]
+        },
+        "north": {
+          "texture": "#pillow",
+          "uv": [
+            3,
+            12,
+            13,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#pillow",
+          "uv": [
+            3,
+            12,
+            13,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#pillow",
+          "uv": [
+            2,
+            12,
+            7,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#pillow",
+          "uv": [
+            2,
+            12,
+            7,
+            13
+          ]
+        }
+      }
+    }
+  ]
+}
