@@ -55,7 +55,7 @@ CARTES_EN = {
         "parade": "Trousers, mown paths.",
         "lien": "The swamp witch knows this illness.",
         "defi": "The Witch's Remedy",
-        "voie_a": "Find a witch hut and take the vial left in its cauldron.",
+        "voie_a": "Find a witch hut and take the vial from the marked chest.",
         "voie_b": "Bring back 4 resin clumps from a pale garden and rub them on (right-click, one at a time).",
     },
     "gelees": {
