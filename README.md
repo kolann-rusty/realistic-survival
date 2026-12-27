@@ -15,8 +15,8 @@ wear and what you store start to matter.
 
 - **Body temperature.** Biome, altitude, time of day, weather and wind set the air temperature. Clothes, wetness and
   shelter decide how you feel it. You acclimatize over time.
-- **Clothing.** Linen, straw and fur, each with its own warmth and its own breathability. Sew a wool or fur
-  lining into any piece, coat it against rain.
+- **Clothing.** Linen, straw and fur, each with its own warmth and its own breathability. Sew a wool, down or
+  fur lining into any piece, coat it against rain. Down is the warmest when dry, wool the best when soaked.
 - **Seasons.** Seasons last 28 days. Day length, the sun's path, light and foliage colors change smoothly through the
   year. Snow falls and stays in winter.
 - **Wind.** From 90 km/h, windstorms push you out in the open, warned beforehand by ground-tinted dust. Storms make cold bite harder, and desert winds carry burning heat.
@@ -26,6 +26,7 @@ wear and what you store start to matter.
 - **Husbandry.** Each animal has its own comfort range. Stressed animals stop breeding, give less milk, eggs and wool,
   then lose health; they do not spawn where the climate would kill them. A cow, goat or mooshroom gives one bucket a day, less in
   autumn and winter; hens lay less in the cold months, less so in a lit barn, and a sheep sheared in winter suffers from the cold.
+  Every animal has a role: cows for meat, sheep for wool, pigs for lard and leftovers, hens for eggs and down, horses for manure that keeps a field from freezing.
 - **Shelter and heat.** Heat spreads block by block. A fireplace or a stove warms a room; air goes bad deep underground and in closed rooms with a fire. Brown bubbles above the food bar and a wheeze
   say so: open a door or add a copper grate. Stale air makes you dizzy after a while, and sleeping in it is a bad night.
 - **Food storage.** Food spoils. Salt it, dry it, smoke it or put it in jars; keep it cool in a cellar or a blue ice fridge, where food freezes below 0 °C.
@@ -87,8 +88,8 @@ gardé en vie, chaque cave pleine se mérite.
 
 - **Température du corps** : le biome, l'altitude, l'heure, la météo et le vent font la température de l'air ; les
   vêtements, la mouillure et l'abri décident de ce que l'on ressent. Le corps s'acclimate.
-- **Vêtements** : lin, paille et fourrure ; une doublure de laine ou de fourrure se coud dans n'importe quelle pièce,
-  un enduit la protège de la pluie.
+- **Vêtements** : lin, paille et fourrure ; une doublure de laine, de duvet ou de fourrure se coud dans n'importe quelle pièce,
+  un enduit la protège de la pluie. Sec, le duvet est le plus chaud pour son poids ; trempée, la laine garde le mieux.
 - **Saisons** de 28 jours : la durée du jour, la course du soleil, la lumière et la couleur des feuilles changent tout
   au long de l'année. La neige tombe et tient l'hiver.
 - **Vent** : à partir de 90 km/h, les tempêtes poussent à découvert, annoncées par une poussière teintée du sol. Elles durcissent le froid et deviennent brûlantes dans le désert.
@@ -98,6 +99,7 @@ gardé en vie, chaque cave pleine se mérite.
 - **Élevage** : chaque animal a sa plage de confort ; stressé, il ne se reproduit plus, donne moins, puis perd de la vie ; il
   n'apparaît pas là où le climat le tuerait. Une vache, une chèvre ou un champimeuh donne un seau par jour, moins en
   automne et en hiver ; les poules pondent moins à la mauvaise saison, un peu plus dans une étable éclairée, et un mouton tondu l'hiver craint le froid.
+  Chaque bête a son rôle : la vache pour la viande, le mouton pour la laine, le cochon pour le saindoux et les restes, la poule pour les œufs et le duvet, le cheval pour le fumier qui garde un champ du gel.
 - **Abri et chaleur** : la chaleur passe de bloc en bloc ; cheminée et poêle chauffent une pièce ; l'air se vicie dans
   les profondeurs et dans les pièces closes où brûle un feu. Des bulles brunes au-dessus de la faim et une respiration
   sifflante le disent : ouvrez une porte ou posez une grille de cuivre. Un air vicié finit par donner le vertige, et y
