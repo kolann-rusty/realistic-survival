@@ -238,7 +238,7 @@ CARTES_EN = {
         "nom": "The Pillagers",
         "effet": "Every five days, a patrol heads straight for the house, steals an animal and breaks into a chest.",
         "declencheur": "From the eighth day; a horn sounds the day before.",
-        "parade": "A closed pen, golems, food in the cellar, a guard dog.",
+        "parade": "A closed pen, golems, food more than 8 blocks underground, a guard dog.",
         "lien": "They have a camp. Without a leader, they scatter.",
         "defi": "The Outpost",
         "voie_a": "Take the captain's banner in a pillager outpost.",

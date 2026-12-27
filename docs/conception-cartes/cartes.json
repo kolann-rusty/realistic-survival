@@ -337,7 +337,7 @@
   "icone": "pillards",
   "effet": "Tous les cinq jours, une patrouille vient droit sur la maison, vole une bête et force un coffre.",
   "declencheur": "À partir du huitième jour, un cor sonne la veille.",
-  "parade": "Enclos fermé, golems, vivres à la cave, chien de garde.",
+  "parade": "Enclos fermé, golems, vivres à plus de 8 blocs sous terre, chien de garde.",
   "lien": "Ils ont un camp. Sans chef, ils se dispersent.",
   "defi": "L'avant-poste",
   "voie_a": "Prendre la bannière du capitaine dans un avant-poste de pillards.",
