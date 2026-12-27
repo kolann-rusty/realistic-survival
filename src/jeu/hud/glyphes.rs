@@ -113,6 +113,9 @@ pub const BROUILLARD: Glyphe = &["ww.ww..", ".......", "..ww.ww", ".......", "ww
 pub const FLOCON: Glyphe = &["...g...", ".g.g.g.", "..ggg..", "ggggggg", "..ggg..", ".g.g.g.", "...g..."];
 pub const FLAMME: Glyphe = &["...b...", "..bb...", "..bbb.b", ".bbwbb.", ".bwwwb.", ".bwwwb.", "..bbb.."];
 
+/// Onglet Cartes : deux cartes l'une sur l'autre.
+pub const CARTES7: Glyphe = &["wwww...", "w..w...", "w.bbbbb", "w.b...b", "wwb.b.b", "..b...b", "..bbbbb"];
+
 pub const FLECHE_BAISSE: Glyphe = &[".g.", ".g.", ".g.", "ggg", ".g."];
 pub const FLECHE_HAUSSE: Glyphe = &[".b.", "bbb", ".b.", ".b.", ".b."];
 pub const EXCL: Glyphe = &["w", "w", "w", ".", "w"];

@@ -1,0 +1,599 @@
+//! L'onglet « Cartes » du carnet (lot « cartes ») : les cartes de la saison en vignettes, puis, pour
+//! celle qu'on choisit, son effet et sa parade, son défi et ses deux voies, ou l'album des 50 cartes.
+//! Tout vient de l'état envoyé par le serveur (`jeu::cartes::vue_client`) ; rien ne se décide ici.
+
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+
+use mod_api::{ClientHost, DrawContext, GuiDraw, Identifier};
+
+use super::carnet::{LIGNE_L, PAGE_L};
+use super::dessin::{self, creux, rect, texte};
+use super::glyphes as g;
+use super::places::{self, dans};
+use crate::domaine::cartes::{self as regles, CARTES, CarteVue, Collection, Genre, Rang, VueCartes, Voie};
+use crate::domaine::lieux::{But, DIRECTIONS};
+use crate::jeu::langue::{self, Langue};
+use crate::jeu::{cartes, etat, lieux};
+
+/// L'or d'une carte conjurée.
+const OR: u32 = 0xE8C35A;
+const GRIS: u32 = 0x9AA3AB;
+/// Les images des cartes (`outils/contenu.py`), en pixels.
+const IMAGE: [i32; 2] = [240, 160];
+
+/// Ce que montre le bas de la page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Vue {
+    Effet,
+    Defi,
+    Album,
+    /// L'image de la carte en grand : un second clic sur sa vignette.
+    Image,
+}
+
+impl Vue {
+    /// Les boutons de la page.
+    const BOUTONS: [Vue; 3] = [Vue::Effet, Vue::Defi, Vue::Album];
+
+    fn depuis(i: u8) -> Vue {
+        [Vue::Effet, Vue::Defi, Vue::Album, Vue::Image][usize::from(i.min(3))]
+    }
+
+    fn cle(self) -> &'static str {
+        match self {
+            Vue::Effet | Vue::Image => "cartes_vue_effet",
+            Vue::Defi => "cartes_vue_defi",
+            Vue::Album => "cartes_vue_album",
+        }
+    }
+}
+
+static CHOISIE: AtomicU8 = AtomicU8::new(0);
+static VUE: AtomicU8 = AtomicU8::new(0);
+/// Première ligne montrée d'un texte plus haut que la page.
+static DEFILE: AtomicU32 = AtomicU32::new(0);
+
+// ---------------------------------------------------------------- places (pures)
+
+/// Les vignettes des `n` cartes exposées, sous le titre : trois grandes, ou deux rangées de quatre.
+pub fn vignettes(n: usize, page: [f32; 4]) -> Vec<[f32; 4]> {
+    let (x, y) = (page[0] + 7.0, page[1] + 18.0);
+    if n <= 3 {
+        return (0..n).map(|k| [x + k as f32 * 45.5, y, 42.0, 28.0]).collect();
+    }
+    (0..n.min(8)).map(|k| [x + (k % 4) as f32 * 34.0, y + (k / 4) as f32 * 23.0, 31.0, 21.0]).collect()
+}
+
+/// L'ordonnée sous les vignettes ; l'album prend toute la page.
+fn sous_les_vignettes(n: usize, vue: Vue, page: [f32; 4]) -> f32 {
+    if vue == Vue::Album || n == 0 {
+        return page[1] + 18.0;
+    }
+    vignettes(n, page).iter().map(|v| v[1] + v[3]).fold(0.0, f32::max) + 3.0
+}
+
+/// Les trois boutons de vue, sous les vignettes.
+pub fn boutons(n: usize, vue: Vue, page: [f32; 4]) -> [[f32; 4]; 3] {
+    let y = sous_les_vignettes(n, vue, page);
+    [0.0, 1.0, 2.0].map(|k| [page[0] + 7.0 + k * 45.0, y, 43.0, 12.0])
+}
+
+/// Les 50 cases de l'album : sept par rangée, dans l'ordre de la table.
+pub fn cases_de_l_album(n: usize, page: [f32; 4]) -> Vec<[f32; 4]> {
+    let y = boutons(n, Vue::Album, page)[0][1] + 15.0;
+    (0..CARTES.len()).map(|k| [page[0] + 7.0 + (k % 7) as f32 * 19.2, y + (k / 7) as f32 * 13.0, 18.0, 12.0]).collect()
+}
+
+/// La zone du texte, sous les boutons.
+fn zone(n: usize, vue: Vue, page: [f32; 4]) -> [f32; 4] {
+    let y = boutons(n, vue, page)[0][1] + 15.0;
+    [page[0] + 8.0, y, LIGNE_L, page[1] + page[3] - 5.0 - y]
+}
+
+const LIGNE_H: f32 = 10.0;
+
+// ---------------------------------------------------------------- gestes
+
+fn page_a(ix: f32, iy: f32) -> [f32; 4] {
+    super::carnet::page(ix, iy)
+}
+
+fn vue() -> Vue {
+    Vue::depuis(VUE.load(Ordering::Relaxed))
+}
+
+fn montrer_vue(v: Vue) {
+    VUE.store(v as u8, Ordering::Relaxed);
+    DEFILE.store(0, Ordering::Relaxed);
+}
+
+fn choisie(n: usize) -> usize {
+    usize::from(CHOISIE.load(Ordering::Relaxed)).min(n.saturating_sub(1))
+}
+
+/// Un clic gauche sur la page, l'onglet ouvert.
+pub fn clic(ix: f32, iy: f32, souris: [f32; 2]) {
+    let page = page_a(ix, iy);
+    let c = cartes::vue_client();
+    let (n, v) = (c.0.cartes.len(), vue());
+    if let Some(k) = boutons(n, v, page).iter().position(|b| dans(*b, souris)) {
+        montrer_vue(Vue::BOUTONS[k]);
+        return;
+    }
+    if v == Vue::Album {
+        return;
+    }
+    if let Some(k) = vignettes(n, page).iter().position(|b| dans(*b, souris)) {
+        let deja = k == choisie(n);
+        CHOISIE.store(k as u8, Ordering::Relaxed);
+        montrer_vue(match (deja, v) {
+            (true, Vue::Image) => Vue::Effet,
+            (true, _) => Vue::Image,
+            (false, v) => v,
+        });
+    }
+}
+
+/// La molette fait défiler le texte de la page ; vrai si elle s'arrête là.
+pub fn molette(ix: f32, iy: f32, souris: [f32; 2], crans: f64) -> bool {
+    if !dans(page_a(ix, iy), souris) {
+        return false;
+    }
+    let l = DEFILE.load(Ordering::Relaxed);
+    // La borne basse se cale au dessin, qui connaît la hauteur du texte.
+    DEFILE.store(if crans > 0.0 { l.saturating_sub(1) } else { l.saturating_add(1) }, Ordering::Relaxed);
+    true
+}
+
+/// Le joueur quitte le monde.
+pub fn oublier() {
+    CHOISIE.store(0, Ordering::Relaxed);
+    VUE.store(0, Ordering::Relaxed);
+    DEFILE.store(0, Ordering::Relaxed);
+    *etat::verrou(&TEXTE) = None;
+}
+
+// ---------------------------------------------------------------- textes
+
+/// Une ligne de la page : son texte, sa couleur, grasse ou non.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ligne {
+    pub texte: String,
+    pub couleur: u32,
+    pub gras: bool,
+    /// Une barre de progrès sous la ligne, de 0 à 1.
+    pub barre: Option<f32>,
+}
+
+fn couleur_du_genre(genre: Genre) -> u32 {
+    match genre {
+        Genre::Fleau => g::BRAISE,
+        Genre::Corps => g::GIVRE,
+        Genre::Domaine => g::MOUSSE_CLAIR,
+        Genre::Faveur => g::PARCHEMIN,
+    }
+}
+
+/// Un texte d'une carte dans la langue du joueur ; rien si la carte n'en a pas.
+type Lire<'a> = &'a dyn Fn(&str) -> Option<String>;
+
+fn champ(lire: Lire, id: &str, nom: &str) -> Option<String> {
+    // Le jeu rend le modèle tel quel : ses « %% » se lisent « % ».
+    lire(&format!("carte.realistic_survival.{id}.{nom}")).filter(|t| !t.is_empty()).map(|t| langue::remplir(&t, &[]))
+}
+
+/// « un jour et demi », « 3 jours » : des demi-journées de marche.
+pub fn marche(l: &Langue, demi: u32) -> String {
+    match demi {
+        0 | 1 => l.texte("cartes_marche_demi"),
+        2 => l.texte("cartes_marche_un"),
+        3 => l.texte("cartes_marche_un_et_demi"),
+        n => l.remplir("cartes_marche_jours", &[&n.div_ceil(2).to_string()]),
+    }
+}
+
+/// Assemble les lignes d'une vue ; chaque paragraphe est coupé à la largeur de la page.
+struct Texte<'a> {
+    lignes: Vec<Ligne>,
+    mesure: &'a dyn Fn(&str, bool) -> f32,
+}
+
+impl Texte<'_> {
+    fn bloc(&mut self, t: &str, couleur: u32, gras: bool) {
+        for l in places::couper(t, LIGNE_L, |s| (self.mesure)(s, gras)) {
+            self.lignes.push(Ligne { texte: l, couleur, gras, barre: None });
+        }
+    }
+
+    /// Un intitulé en couleur, puis son texte.
+    fn partie(&mut self, titre: &str, corps: Option<String>) {
+        if let Some(c) = corps {
+            self.bloc(titre, GRIS, false);
+            self.bloc(&c, g::PARCHEMIN, false);
+        }
+    }
+}
+
+/// L'effet, ce qui le déclenche, la parade : « aucun effet caché ». `jour` : le jour du calendrier.
+pub fn lignes_effet(c: &CarteVue, jour: i64, l: &Langue, lire: Lire, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<Ligne> {
+    let mut t = Texte { lignes: Vec::new(), mesure };
+    let Some(carte) = regles::carte(&c.id) else { return t.lignes };
+    t.bloc(&champ(lire, &c.id, "nom").unwrap_or_default(), couleur_du_genre(carte.genre), true);
+    let genre = l.texte(&format!("cartes_genre_{}", carte.genre.cle()));
+    let rang = Rang::de(c.conjurations);
+    let entete = if carte.genre.mal() { l.remplir("cartes_rang", &[&genre, rang.chiffre()]) } else { genre };
+    t.bloc(&entete, GRIS, false);
+    let etat = if c.conjuree {
+        l.texte("cartes_etat_conjuree")
+    } else if !c.commencee {
+        let reste = (c.debut - jour).max(1);
+        if reste == 1 { l.texte("cartes_etat_demain") } else { l.remplir("cartes_etat_dans", &[&reste.to_string()]) }
+    } else {
+        l.remplir("cartes_etat_reste", &[&(c.fin - jour).max(1).to_string()])
+    };
+    t.bloc(&etat, if c.conjuree { OR } else { g::PARCHEMIN }, false);
+    t.partie(&l.texte("cartes_titre_effet"), champ(lire, &c.id, "effet"));
+    if carte.genre.mal() && rang > Rang::I {
+        t.bloc(&l.texte(if rang == Rang::II { "cartes_effet_rang2" } else { "cartes_effet_rang3" }), g::BRAISE_CLAIRE, false);
+    }
+    t.partie(&l.texte("cartes_titre_quand"), champ(lire, &c.id, "declencheur"));
+    t.partie(&l.texte("cartes_titre_parade"), champ(lire, &c.id, "parade"));
+    t.partie(&l.texte("cartes_titre_reste"), champ(lire, &c.id, "reste"));
+    let doublee = l.texte(if c.doublee { "cartes_titre_doublee_oui" } else { "cartes_titre_doublee" });
+    t.partie(&doublee, champ(lire, &c.id, "doublee"));
+    t.lignes
+}
+
+/// Le défi, ses deux voies, leur progrès et leur direction.
+pub fn lignes_defi(c: &CarteVue, boussole: bool, l: &Langue, lire: Lire, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<Ligne> {
+    let mut t = Texte { lignes: Vec::new(), mesure };
+    let Some(carte) = regles::carte(&c.id) else { return t.lignes };
+    if !carte.genre.mal() {
+        t.bloc(&l.texte("cartes_faveur_sans_defi"), g::PARCHEMIN, false);
+        return t.lignes;
+    }
+    t.bloc(&champ(lire, &c.id, "defi").unwrap_or_default(), couleur_du_genre(carte.genre), true);
+    let rang = Rang::de(c.conjurations);
+    if c.conjuree {
+        t.bloc(&l.texte("cartes_etat_conjuree"), OR, false);
+    } else {
+        t.bloc(&l.texte(if rang.deux_voies() { "cartes_deux_voies" } else { "cartes_une_des_voies" }), GRIS, false);
+    }
+    for (voie, nom) in Voie::TOUTES.into_iter().zip(["voie_a", "voie_b"]) {
+        let Some(defi) = carte.defi(voie) else { continue };
+        let Some(texte) = champ(lire, &c.id, nom) else { continue };
+        t.bloc(&texte, g::PARCHEMIN, false);
+        if c.conjuree {
+            continue;
+        }
+        let objectif = defi.objectif(rang);
+        let fait = c.progres.fait[voie.index()].min(objectif);
+        if c.progres.voies[voie.index()] {
+            t.bloc(&l.texte("cartes_voie_reussie"), OR, false);
+            continue;
+        }
+        if objectif > 1 || fait > 0 {
+            let unite = l.texte(&format!("cartes_unite_{}", defi.unite));
+            t.bloc(&l.remplir("cartes_progres", &[&unite, &fait.to_string(), &objectif.to_string()]), g::BRAISE_CLAIRE, false);
+            if let Some(d) = t.lignes.last_mut() {
+                d.barre = Some(fait as f32 / objectif as f32);
+            }
+        }
+        if !defi.but.a_chercher() {
+            if let But::Loin(n) = defi.but {
+                t.bloc(&l.remplir("cartes_lieu_loin", &[&n.to_string()]), g::GIVRE, false);
+            }
+        } else if !boussole {
+            t.bloc(&l.texte("cartes_boussole"), g::BRAISE_CLAIRE, false);
+        } else if let Some(v) = &c.lieux[voie.index()] {
+            let nom = lire(&lieux::cle_du_lieu(&v.id, v.construction)).unwrap_or_else(|| v.id.clone());
+            let dir = l.texte(&format!("cartes_dir_{}", DIRECTIONS[usize::from(v.direction.min(7))]));
+            let loin = if v.blocs > 0 { l.remplir("cartes_blocs", &[&v.blocs.to_string()]) } else { marche(l, v.demi_journees) };
+            t.bloc(&l.remplir("cartes_lieu", &[&nom, &dir, &loin]), g::GIVRE, false);
+            if v.proche {
+                t.bloc(&l.texte("cartes_proche"), OR, false);
+            }
+        } else {
+            t.bloc(&l.texte("cartes_sans_lieu"), GRIS, false);
+        }
+    }
+    t.partie(&l.texte("cartes_titre_lien"), champ(lire, &c.id, "lien"));
+    t.lignes
+}
+
+/// Les deux lignes sous l'album : la carte survolée, ou le compte des cartes maîtresses.
+pub fn legende_de_l_album(survol: Option<usize>, collection: &Collection, l: &Langue, lire: Lire) -> [String; 2] {
+    let Some(c) = survol.and_then(|k| CARTES.get(k)) else {
+        let maux = CARTES.iter().filter(|c| c.genre.mal()).count();
+        let vues = CARTES.iter().filter(|c| collection.contains_key(c.id)).count();
+        return [
+            l.remplir("cartes_album_vues", &[&vues.to_string(), &CARTES.len().to_string()]),
+            l.remplir("cartes_album_maitres", &[&regles::maitrises(collection).to_string(), &maux.to_string()]),
+        ];
+    };
+    let Some(s) = collection.get(c.id) else {
+        return [l.texte("cartes_album_inconnue"), l.texte(&langue::cle_saison("saison_", c.saison))];
+    };
+    let sort = if s.conjurees > 0 {
+        l.remplir("cartes_album_conjuree", &[&s.conjurees.to_string(), &s.annee.to_string()])
+    } else if s.traversees > 0 {
+        l.remplir("cartes_album_traversee", &[&s.traversees.to_string()])
+    } else {
+        l.texte("cartes_album_vue")
+    };
+    [champ(lire, c.id, "nom").unwrap_or_default(), sort]
+}
+
+/// Ce qui distingue un texte déjà mis en page : la vue, la carte, la langue, le jour.
+type Cle = (Vue, bool, i64, String, CarteVue);
+
+/// La dernière mise en page : couper le texte à chaque image coûterait pour rien.
+static TEXTE: Mutex<Option<(Cle, Arc<Vec<Ligne>>)>> = Mutex::new(None);
+
+fn mise_en_page(cle: Cle, faire: impl FnOnce() -> Vec<Ligne>) -> Arc<Vec<Ligne>> {
+    if let Some((c, t)) = etat::verrou(&TEXTE).as_ref()
+        && *c == cle
+    {
+        return t.clone();
+    }
+    let t = Arc::new(faire());
+    *etat::verrou(&TEXTE) = Some((cle, t.clone()));
+    t
+}
+
+// ---------------------------------------------------------------- dessin
+
+/// L'image d'une carte, étirée dans `b` et multipliée par `teinte`.
+fn image(draw: &mut dyn DrawContext, id: &str, b: [f32; 4], teinte: u32) {
+    let Ok(id) = Identifier::parse(&format!("realistic_survival:textures/gui/cartes/{id}.png")) else { return };
+    let _ = draw.gui_paint(&[GuiDraw::Texture {
+        id,
+        x: b[0].round() as i32,
+        y: b[1].round() as i32,
+        w: b[2].round() as i32,
+        h: b[3].round() as i32,
+        uv: [0.0, 0.0],
+        src: IMAGE,
+        tex: IMAGE,
+        color: teinte,
+    }]);
+}
+
+const PLEINE: u32 = 0xFFFF_FFFF;
+
+/// Une vignette et son cadre : doré si la carte est conjurée, à la couleur de son genre sinon.
+fn vignette(draw: &mut dyn DrawContext, c: &CarteVue, b: [f32; 4], choisie: bool) {
+    image(draw, &c.id, b, if c.commencee || c.conjuree { PLEINE } else { 0xFFB0_B0B0 });
+    let genre = regles::carte(&c.id).map_or(Genre::Faveur, |x| x.genre);
+    let couleur = if c.conjuree { OR } else { couleur_du_genre(genre) };
+    dessin::cadre(draw, b, couleur, 1.0, 1.0);
+    if choisie {
+        dessin::cadre(draw, [b[0] - 1.0, b[1] - 1.0, b[2] + 2.0, b[3] + 2.0], g::BLANC, 1.0, 1.0);
+    }
+}
+
+/// Dessine l'onglet, sous son titre. `souris` : pour la légende de l'album.
+pub fn dessiner(host: &dyn ClientHost, draw: &mut dyn DrawContext, ix: f32, iy: f32, souris: [f32; 2], jour: i64, l: &Langue) {
+    let page = page_a(ix, iy);
+    let recu = cartes::vue_client();
+    let (vue_recue, collection): (&VueCartes, &Collection) = (&recu.0, &recu.1);
+    let n = vue_recue.cartes.len();
+    let mut v = vue();
+    if n == 0 && v != Vue::Album {
+        v = Vue::Effet;
+    }
+    let k = choisie(n);
+    if v != Vue::Album {
+        for (i, (c, b)) in vue_recue.cartes.iter().zip(vignettes(n, page)).enumerate() {
+            vignette(draw, c, b, i == k);
+        }
+    }
+    for (b, x) in boutons(n, v, page).into_iter().zip(Vue::BOUTONS) {
+        let actif = x == v || (v == Vue::Image && x == Vue::Effet);
+        creux(draw, b[0], b[1], b[2], b[3]);
+        let t = l.texte(x.cle());
+        let w = dessin::largeur(draw, &t, false);
+        texte(draw, &t, b[0] + ((b[2] - w) / 2.0).floor(), b[1] + 2.0, if actif { OR } else { GRIS }, false, true);
+    }
+    let lire = |cle: &str| host.translate(cle);
+    let z = zone(n, v, page);
+    if v == Vue::Album {
+        album(draw, page, n, collection, souris, l, &lire);
+        return;
+    }
+    let Some(c) = vue_recue.cartes.get(k) else {
+        for (i, t) in places::couper(&l.texte("cartes_aucune"), LIGNE_L, |s| dessin::largeur(draw, s, false)).iter().enumerate() {
+            texte(draw, t, z[0], z[1] + i as f32 * LIGNE_H, g::PARCHEMIN, false, true);
+        }
+        return;
+    };
+    if v == Vue::Image {
+        // 3 pour 2, au plus large de ce qui reste.
+        let h = (z[3] - 12.0).min(LIGNE_L * 2.0 / 3.0).max(10.0);
+        let b = [z[0] + (LIGNE_L - h * 1.5) / 2.0, z[1], h * 1.5, h];
+        image(draw, &c.id, b, PLEINE);
+        dessin::cadre(draw, b, if c.conjuree { OR } else { g::PARCHEMIN }, 1.0, 1.0);
+        texte(draw, &champ(&lire, &c.id, "nom").unwrap_or_default(), z[0], z[1] + h + 3.0, g::PARCHEMIN, true, true);
+        return;
+    }
+    let cle: Cle = (v, vue_recue.boussole, jour, l.texte("cartes_titre_effet"), c.clone());
+    let lignes = {
+        let mesure = super::mesureur(draw);
+        mise_en_page(cle, || match v {
+            Vue::Defi => lignes_defi(c, vue_recue.boussole, l, &lire, &mesure),
+            _ => lignes_effet(c, jour, l, &lire, &mesure),
+        })
+    };
+    let visibles = (z[3] / LIGNE_H).floor() as usize;
+    let max = lignes.len().saturating_sub(visibles);
+    let debut = (DEFILE.load(Ordering::Relaxed) as usize).min(max);
+    DEFILE.store(debut as u32, Ordering::Relaxed);
+    for (i, t) in lignes.iter().skip(debut).take(visibles).enumerate() {
+        let y = z[1] + i as f32 * LIGNE_H;
+        texte(draw, &t.texte, z[0], y, t.couleur, t.gras, true);
+        if let Some(p) = t.barre {
+            rect(draw, z[0], y + 8.0, LIGNE_L - 6.0, 1.0, g::NOIR, 0.6);
+            rect(draw, z[0], y + 8.0, (LIGNE_L - 6.0) * p.clamp(0.0, 1.0), 1.0, OR, 1.0);
+        }
+    }
+    // L'ascenseur, à droite, quand tout ne tient pas.
+    if max > 0 {
+        let (h, total) = (visibles as f32 * LIGNE_H, lignes.len() as f32);
+        let x = page[0] + PAGE_L - 6.0;
+        rect(draw, x, z[1], 1.0, h, g::NOIR, 0.6);
+        rect(draw, x, z[1] + h * debut as f32 / total, 1.0, (h * visibles as f32 / total).max(4.0), g::PARCHEMIN, 1.0);
+    }
+}
+
+fn album(draw: &mut dyn DrawContext, page: [f32; 4], n: usize, collection: &Collection, souris: [f32; 2], l: &Langue, lire: Lire) {
+    let cases = cases_de_l_album(n, page);
+    for (c, b) in CARTES.iter().zip(&cases) {
+        let Some(s) = collection.get(c.id) else {
+            // Jamais vue : son dos.
+            creux(draw, b[0], b[1], b[2], b[3]);
+            let w = dessin::largeur(draw, "?", false);
+            texte(draw, "?", b[0] + ((b[2] - w) / 2.0).round(), b[1] + 2.0, g::LUMIERE_SOMBRE, false, false);
+            continue;
+        };
+        image(draw, c.id, *b, if s.traversees + s.conjurees > 0 { PLEINE } else { 0xFF80_8080 });
+        if s.conjurees > 0 {
+            dessin::cadre(draw, *b, OR, 1.0, 1.0);
+        }
+    }
+    let survol = cases.iter().position(|b| dans(*b, souris));
+    let y = cases.last().map_or(page[1], |b| b[1] + b[3]) + 3.0;
+    let [a, b] = legende_de_l_album(survol, collection, l, lire);
+    texte(draw, &a, page[0] + 8.0, y, g::PARCHEMIN, survol.is_some(), true);
+    texte(draw, &b, page[0] + 8.0, y + LIGNE_H, GRIS, false, true);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::carnet::PAGE_H;
+    use crate::domaine::cartes::{LieuVu, Progres, Souvenir};
+    use crate::jeu::langue::essais;
+
+    const PAGE: [f32; 4] = [333.0, 97.0, PAGE_L, PAGE_H];
+
+    fn mesure(t: &str, gras: bool) -> f32 {
+        t.chars().count() as f32 * if gras { 6.5 } else { 5.5 }
+    }
+
+    fn vue_de(id: &str) -> CarteVue {
+        CarteVue {
+            id: id.into(),
+            debut: 91,
+            fin: 112,
+            conjurations: 0,
+            commencee: false,
+            conjuree: false,
+            doublee: false,
+            progres: Progres::default(),
+            lieux: [None, None],
+        }
+    }
+
+    fn joint(l: &[Ligne]) -> String {
+        l.iter().map(|l| l.texte.as_str()).collect::<Vec<_>>().join(" ").replace('\u{a0}', " ")
+    }
+
+    #[test]
+    fn tout_tient_dans_la_page() {
+        for n in 0..=8 {
+            for b in vignettes(n, PAGE) {
+                assert!(b[0] >= PAGE[0] + 2.0 && b[0] + b[2] <= PAGE[0] + PAGE_L - 3.0, "{n} {b:?}");
+            }
+            for v in [Vue::Effet, Vue::Defi, Vue::Album] {
+                for b in boutons(n, v, PAGE) {
+                    assert!(b[0] + b[2] <= PAGE[0] + PAGE_L - 3.0);
+                }
+                assert!(zone(n, v, PAGE)[3] >= 5.0 * LIGNE_H, "{n} {v:?} : au moins cinq lignes");
+            }
+            let cases = cases_de_l_album(n, PAGE);
+            assert_eq!(cases.len(), 50);
+            let dernier = cases[49];
+            assert!(cases.iter().all(|c| c[0] + c[2] <= PAGE[0] + PAGE_L - 3.0));
+            assert!(dernier[1] + dernier[3] + 3.0 + 2.0 * LIGNE_H <= PAGE[1] + PAGE_H, "la légende tient sous l'album");
+        }
+    }
+
+    #[test]
+    fn l_effet_dit_tout_dans_les_deux_langues() {
+        for (nom, l) in [("fr_fr", essais::francais()), ("en_us", essais::anglais())] {
+            let t = essais::table(nom);
+            let lire = |cle: &str| t.get(cle).cloned();
+            for c in &CARTES {
+                let lignes = lignes_effet(&vue_de(c.id), 84, &l, &lire, &mesure);
+                assert!(lignes.len() >= 5, "{nom} {}", c.id);
+                assert!(lignes.iter().all(|x| mesure(&x.texte, x.gras) <= LIGNE_L + 0.1 || !x.texte.contains(' ')), "{nom} {}", c.id);
+                let defi = lignes_defi(&vue_de(c.id), true, &l, &lire, &mesure);
+                assert!(!defi.is_empty() && defi.iter().all(|x| !x.texte.contains("cartes ")), "{nom} {} {}", c.id, joint(&defi));
+            }
+        }
+        let l = essais::francais();
+        let t = essais::table("fr_fr");
+        let lire = |cle: &str| t.get(cle).cloned();
+        let mut c = vue_de("gel");
+        c.conjurations = 1;
+        let texte = joint(&lignes_effet(&c, 84, &l, &lire, &mesure));
+        assert!(texte.starts_with("Le grand hiver"), "{texte}");
+        assert!(texte.contains("rang II") && texte.contains("dans 7 jours"), "{texte}");
+    }
+
+    #[test]
+    fn le_defi_dit_le_progres_et_la_direction() {
+        let l = essais::francais();
+        let t = essais::table("fr_fr");
+        // Les noms des biomes viennent du jeu, pas des fichiers du mod.
+        let lire = |cle: &str| if cle == "biome.minecraft.sulfur_caves" { Some("Grottes de soufre".to_string()) } else { t.get(cle).cloned() };
+        let mut c = vue_de("toux");
+        c.progres.fait = [5, 0];
+        let lieu = LieuVu {
+            id: "minecraft:sulfur_caves".into(),
+            construction: false,
+            direction: 1,
+            demi_journees: 3,
+            blocs: 0,
+            proche: false,
+        };
+        c.lieux[0] = Some(lieu);
+        let lignes = lignes_defi(&c, true, &l, &lire, &mesure);
+        let texte = joint(&lignes);
+        assert!(texte.contains("soufre : 5 sur 8"), "{texte}");
+        assert!(texte.contains("Grottes de soufre, au nord-est de la maison, un jour et demi de marche"), "{texte}");
+        assert_eq!(lignes.iter().filter_map(|l| l.barre).next(), Some(0.625));
+        // Sans boussole reliée, le lieu reste caché.
+        let texte = joint(&lignes_defi(&c, false, &l, &lire, &mesure));
+        assert!(!texte.contains("nord-est") && texte.contains("boussole"), "{texte}");
+        // La distance exacte remplace les jours de marche.
+        c.lieux[0].as_mut().unwrap().blocs = 1234;
+        assert!(joint(&lignes_defi(&c, true, &l, &lire, &mesure)).contains("1234 blocs"));
+        c.conjuree = true;
+        assert!(!joint(&lignes_defi(&c, true, &l, &lire, &mesure)).contains("5 sur 8"));
+    }
+
+    #[test]
+    fn la_legende_de_l_album_suit_la_souris() {
+        let l = essais::francais();
+        let t = essais::table("fr_fr");
+        let lire = |cle: &str| t.get(cle).cloned();
+        let mut collection = Collection::new();
+        assert_eq!(legende_de_l_album(None, &collection, &l, &lire)[0].replace('\u{a0}', " "), "Cartes vues : 0 sur 50");
+        let k = regles::rang_de_table("grippe").unwrap();
+        assert!(!legende_de_l_album(Some(k), &collection, &l, &lire)[0].contains("grippe"), "jamais vue, elle garde son secret");
+        collection.insert("grippe".into(), Souvenir { traversees: 1, conjurees: 2, annee: 3 });
+        let [nom, sort] = legende_de_l_album(Some(k), &collection, &l, &lire);
+        assert_eq!(nom, "La grippe");
+        assert!(sort.contains('2') && sort.contains('3'), "{sort}");
+    }
+
+    #[test]
+    fn la_marche_se_dit_en_demi_journees() {
+        let l = essais::francais();
+        assert_eq!([1, 2, 3, 4, 5].map(|n| marche(&l, n)), [
+            "une demi-journée", "un jour", "un jour et demi", "2 jours", "3 jours"
+        ]);
+    }
+}

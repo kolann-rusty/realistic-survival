@@ -119,6 +119,8 @@ impl Hooks for RealisticSurvival {
         jeu::vetements::retenir(registrar);
         // Lot « sol » : l'herbe reste de l'herbe sous la neige du mod.
         sol::retenir(registrar);
+        // Lot « cartes » : les cartes gagnées et les reliques.
+        jeu::lieux::retenir(registrar);
     }
 
     fn blocks(&self, _context: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
@@ -149,6 +151,8 @@ impl Hooks for RealisticSurvival {
             serveur::tick_niveau(h, event.level);
             // Jour des saisons : vitesse de l'horloge de l'Overworld (lot « jour »).
             jeu::jour::tic(h, event.level);
+            // Lot « cartes » : tirage, présage, début et fin des cartes.
+            jeu::cartes::tic(h, event.level);
             cultures::sonder_les_mures(h, event.level, etat::game_time());
             cultures::appliquer(h, event.level);
             glace::appliquer(h, event.level);
@@ -185,6 +189,8 @@ impl Hooks for RealisticSurvival {
             jeu::musique::seconde_serveur(h, joueur);
             // L'air après la chaleur : la zone de la pièce vient d'avancer (lot C).
             air::seconde(h, joueur);
+            // Lot « cartes » : présage à dire, défis simples, carnet.
+            jeu::cartes::seconde(h, joueur);
             // Toutes les 10 s : les foyers allumés de sa zone sont suivis (lot C, revue F2).
             if (game_time / 20 + (joueur.uuid() % 10) as i64) % 10 == 0 {
                 foyer::retrouver(h, joueur);
@@ -261,6 +267,7 @@ impl Hooks for RealisticSurvival {
         sol::oublier(event.player);
         jeu::vent::oublier(event.player);
         jeu::musique::oublier_serveur(event.player);
+        jeu::cartes::oublier(event.player);
     }
 
     fn block_changed(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockChangedEvent) {
@@ -451,6 +458,7 @@ impl Hooks for RealisticSurvival {
         fraicheur::oublier_le_monde();
         jeu::vent::oublier_le_monde();
         jeu::musique::oublier_le_monde();
+        jeu::cartes::oublier_le_monde();
     }
 
     fn client_disconnecting(
@@ -465,12 +473,25 @@ impl Hooks for RealisticSurvival {
         jeu::vent::oublier_client();
         fraicheur::oublier_client();
         jeu::musique::oublier_client(host);
+        jeu::cartes::oublier_client();
     }
 
     fn loot_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LootDropsEvent<'_>) {
         // Graines de lin : seulement l'herbe des plaines (le filtre de biome des tables est ignoré).
         contenu::filtrer_chute(host, event.context, event.drops);
         produits::laine_tondue(host, event.context, event.drops);
+    }
+
+    /// Lot « cartes » : la relique d'un défi dans le premier coffre rempli près de son lieu.
+    fn container_loot_filled(&self, _level: &dyn mod_api::LevelHost, event: &mut mod_api::ContainerLootFilledEvent<'_>) {
+        jeu::lieux::butin(event.context, event.drops);
+    }
+
+    /// Lot « cartes » : un monstre vaincu près du lieu d'un défi.
+    #[listener(priority = i32::MIN)]
+    fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> Flow {
+        jeu::cartes::mort(host, event.kind, event.source);
+        Flow::Continue
     }
 
     fn loot_table_load(&self, _context: &dyn DataLoadContext, event: &mut mod_api::LootTableLoadEvent<'_>) {
@@ -501,8 +522,10 @@ impl Hooks for RealisticSurvival {
         if let HostSide::Server(h) = host
             && let Some(joueur) = h.player(event.click.player)
         {
-            // La serviette sèche ; tout autre objet passe à l'eau (bouteille vide tendue vers l'eau).
-            if !contenu::clic_objet(h, joueur, event.click.hand, event.click.stack, etat::game_time())
+            // L'objet d'un défi (lot « cartes ») ; la serviette sèche ; tout autre objet passe à l'eau
+            // (bouteille vide tendue vers l'eau).
+            if !jeu::cartes::clic_objet(h, joueur, event.click.hand, event.click.stack)
+                && !contenu::clic_objet(h, joueur, event.click.hand, event.click.stack, etat::game_time())
                 && !air::clic_objet(h, joueur, event.click.hand, event.click.stack, etat::game_time())
             {
                 eau::clic_objet(h, joueur, event.click.stack, etat::game_time());
@@ -574,6 +597,7 @@ impl Hooks for RealisticSurvival {
         // Le vent repart tout de suite pour le joueur réapparu (revue F6 de la troisième passe).
         jeu::vent::oublier(event.player);
         jeu::musique::oublier_serveur(event.player);
+        jeu::cartes::renaissance(event.player);
     }
 
     fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut mod_api::LivingDamagePostEvent<'_>) {
@@ -697,6 +721,7 @@ impl Hooks for RealisticSurvival {
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         // Rien ne part au client pendant ses premières secondes (coupure « Backpressure »).
         serveur::arrivee(event.player);
+        jeu::cartes::arrivee(host, event.player);
         if let Some(j) = host.player(event.player) {
             // L'inventaire ne vieillit pas hors ligne (lot E, E16) ; la grâce de l'élevage se dit (A2).
             fraicheur::connexion(host, j);
@@ -873,6 +898,14 @@ impl Hooks for RealisticSurvival {
         } else {
             Flow::Continue
         }
+    }
+
+    fn screen_mouse_scrolled_pre(
+        &self,
+        _host: &dyn ClientHost,
+        event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>,
+    ) -> Flow {
+        if hud::carnet::molette(event.screen, event.scroll[1]) { Flow::Cancel } else { Flow::Continue }
     }
 
     fn screen_mouse_button_released_pre(

@@ -25,6 +25,13 @@ pub fn enregistrer(commandes: &mut Vec<Command>) {
     commandes.push(Command::new("survie sol"));
     commandes.push(Command::new("survie jour"));
     commandes.push(Command::new("survie musique"));
+    // Lot « cartes » : l'état pour tous, le reste pour l'essai.
+    commandes.push(Command::new("survie cartes"));
+    commandes.push(Command::op("survie cartes tirer", 2));
+    commandes.push(Command::op("survie cartes poser <carte:word> [deuxieme:word] [troisieme:word]", 2));
+    commandes.push(Command::op("survie cartes commencer", 2));
+    commandes.push(Command::op("survie cartes conjurer <carte:word>", 2));
+    commandes.push(Command::op("survie cartes lieu <carte:word>", 2));
     commandes.push(Command::op("survie saison fixer <jour:integer>", 2));
     commandes.push(Command::op("survie corps <temperature:number>", 2));
     commandes.push(Command::op("survie soif <niveau:integer>", 2));
@@ -135,9 +142,40 @@ pub fn executer(
         | ["survie", "soif"]
         | ["survie", "maladie"]
         | ["survie", "tempete"]
+        | ["survie", "cartes", _]
             if !est_operateur(source) =>
         {
             dire_texte(host, message("cmd_operateur", vec![]))
+        }
+        ["survie", "cartes"] => {
+            for ligne in crate::jeu::cartes::lignes_etat(host, joueur, est_operateur(source)) {
+                dire_texte(host, ligne);
+            }
+        }
+        ["survie", "cartes", action] => {
+            use crate::jeu::cartes;
+            let mot = |nom: &str| match commande.argument(nom) {
+                Some(CommandArgumentValue::String(s)) => Some(s.clone()),
+                _ => None,
+            };
+            let carte = mot("carte").unwrap_or_default();
+            let lignes = match *action {
+                "tirer" => cartes::commande_tirer(host, joueur),
+                "poser" => {
+                    let ids: Vec<String> = ["carte", "deuxieme", "troisieme"].into_iter().filter_map(mot).collect();
+                    cartes::commande_poser(host, joueur, &ids)
+                }
+                "commencer" => cartes::commande_commencer(),
+                "conjurer" => cartes::commande_conjurer(host, joueur, &carte),
+                "lieu" => cartes::commande_lieu(host, joueur, &carte),
+                _ => return Flow::Continue,
+            };
+            if *action != "lieu" {
+                serveur::journal(&format!("cartes : « {} », par {}", mots[1..].join(" "), qui(source)));
+            }
+            for ligne in lignes {
+                dire_texte(host, ligne);
+            }
         }
         // Une tempête de vent pour les essais (lot « vent ») : 10 minutes, partout ; 0 l'arrête.
         ["survie", "tempete"] => match commande.argument("kmh") {

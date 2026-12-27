@@ -9,6 +9,7 @@
 //! - `dessin`, `elements` : le dessin.
 
 pub mod carnet;
+pub mod cartes;
 pub mod dessin;
 pub mod elements;
 pub mod glyphes;
@@ -68,6 +69,7 @@ pub fn tick(v: &VueClient) {
 pub fn oublier() {
     *etat::verrou(&SUIVI) = places::Suivi::new();
     carnet::oublier();
+    cartes::oublier();
     crate::jeu::fraicheur::oublier_client();
 }
 

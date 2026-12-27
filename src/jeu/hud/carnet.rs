@@ -269,7 +269,7 @@ pub fn premier_plan(host: &dyn ClientHost, draw: &mut dyn DrawContext, s: &Scree
     let onglets = Onglet::actifs(&r);
     if ouvert() {
         let v = etat::vue_client();
-        dessiner_page(host, draw, ix, iy, &v, &r, &onglets);
+        dessiner_page(host, draw, ix, iy, s.mouse, &v, &r, &onglets);
     }
     // Les infobulles en dernier, par-dessus la page, dans la langue du joueur.
     let info = if dans(bouton(ix, iy), s.mouse) {
@@ -312,7 +312,13 @@ pub fn presse(s: &ScreenView<'_>, bouton_souris: i32) -> bool {
             }
             true
         }
-        Clic::Refuse | Clic::Page => true,
+        Clic::Refuse => true,
+        Clic::Page => {
+            if gauche && onglets.get(k_actif) == Some(&Onglet::Cartes) {
+                super::cartes::clic(ix, iy, s.mouse);
+            }
+            true
+        }
         Clic::Onglet(k) => {
             if gauche && let Some(o) = onglets.get(k) {
                 ONGLET.store(o.index() as u8, Ordering::Relaxed);
@@ -331,6 +337,15 @@ pub fn presse(s: &ScreenView<'_>, bouton_souris: i32) -> bool {
         PRESSES.fetch_or(1 << bouton_souris, Ordering::Relaxed);
     }
     arretee
+}
+
+/// `screen_mouse_scrolled_pre` : la molette fait défiler l'onglet Cartes ; vrai si elle s'arrête là.
+pub fn molette(s: &ScreenView<'_>, crans: f64) -> bool {
+    if !inventaire(s) || !ouvert() || crans == 0.0 {
+        return false;
+    }
+    let r = etat::reglages();
+    disponible(&r) && actif(&Onglet::actifs(&r)).0 == Onglet::Cartes && super::cartes::molette(s.rect[0], s.rect[1], s.mouse, crans)
 }
 
 /// `screen_mouse_button_released_pre` : le relâchement d'une pression arrêtée s'arrête aussi
@@ -611,11 +626,13 @@ fn dessiner_notes(draw: &mut dyn DrawContext, notes: Vec<Vec<Text>>, x: f32, bas
     haut
 }
 
+#[allow(clippy::too_many_arguments)]
 fn dessiner_page(
     host: &dyn ClientHost,
     draw: &mut dyn DrawContext,
     ix: f32,
     iy: f32,
+    souris: [f32; 2],
     v: &VueClient,
     r: &Reglages,
     onglets: &[Onglet],
@@ -638,7 +655,16 @@ fn dessiner_page(
     texte(draw, &actif.titre(&l), x, y, g::PARCHEMIN, true, true);
     y += 12.0;
     let day_time = super::jour_client(host);
+    // L'onglet Cartes a sa propre mise en page, sans notes.
+    if actif == Onglet::Cartes {
+        super::cartes::dessiner(host, draw, ix, iy, souris, crate::jeu::client::date_client(v, day_time).jour, &l);
+        if clip {
+            let _ = draw.pop_clip();
+        }
+        return;
+    }
     let mut page = match actif {
+        Onglet::Cartes => Page::default(),
         Onglet::Corps => {
             let etat_corps = e.etat_corps(r);
             let danger = places::danger(etat_corps);
