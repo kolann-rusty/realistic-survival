@@ -762,7 +762,7 @@ pub fn tick_client(host: &mut dyn ClientHost) {
     let heure_solaire = ticks_vers_heure(day_time);
 
     // Lecture de la pièce jointe `MUSIQUE` synchronisée par le serveur.
-    let activite = match MUSIQUE.get_existing(host.attachments(), Holder::Player(uuid)) {
+    let activite = match MUSIQUE.key().get_existing(host.attachments(), Holder::Player(uuid)) {
         Ok(Some(a)) => Some(a),
         _ => None,
     };

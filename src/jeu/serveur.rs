@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use mod_api::{
-    ActiveEffect, AttachmentType, Holder, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost,
+    ActiveEffect, Holder, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost,
     Text,
 };
 
@@ -22,7 +22,7 @@ use crate::domaine::thermique::conditions_du_lieu;
 use crate::domaine::vetements::bilan;
 use crate::jeu::eau;
 use crate::jeu::gourde;
-use crate::jeu::etat::{self, BETE, CALENDRIER, ContexteMonde, EtatJoueur, JOUEUR, PARTAGE};
+use crate::jeu::etat::{self, BETE, CALENDRIER, ContexteMonde, EtatJoueur, JOUEUR, PARTAGE, Piece};
 use crate::jeu::lecture;
 use crate::jeu::thermique as jeu_thermique;
 
@@ -261,43 +261,43 @@ pub fn journal(texte: &str) {
 }
 
 /// Lit une pièce jointe ; une erreur saute le calcul et s'écrit une fois.
-pub fn lire<T: Clone + Send + Sync + 'static>(
+pub fn lire<T: 'static>(
     host: &mut dyn ServerHost,
-    t: &AttachmentType<T>,
+    t: &impl Piece<T>,
     holder: Holder,
 ) -> Option<T> {
-    match t.get(host.attachments(), holder) {
+    match t.prendre(host.attachments(), holder) {
         Ok(v) => Some(v),
         Err(e) => {
-            journal_une_fois_par(t.name, "lecture", &format!("lecture de {} impossible : {e:?}", t.name));
+            journal_une_fois_par(t.cle().name, "lecture", &format!("lecture de {} impossible : {e:?}", t.cle().name));
             None
         }
     }
 }
 
-pub fn ecrire<T: Clone + Send + Sync + 'static>(
+pub fn ecrire<T: 'static>(
     host: &mut dyn ServerHost,
-    t: &AttachmentType<T>,
+    t: &impl Piece<T>,
     holder: Holder,
     v: T,
 ) {
-    if let Err(e) = t.set(host.attachments(), holder, v) {
-        journal_une_fois_par(t.name, "écriture", &format!("écriture de {} impossible : {e:?}", t.name));
+    if let Err(e) = t.mettre(host.attachments(), holder, v) {
+        journal_une_fois_par(t.cle().name, "écriture", &format!("écriture de {} impossible : {e:?}", t.cle().name));
     }
 }
 
-/// Écrit une pièce jointe seulement si sa forme enregistrée change. Une pièce `sync: true` part au
+/// Écrit une pièce jointe seulement si sa forme enregistrée change. Une pièce synchronisée part au
 /// client à chaque `set`, même identique. La comparaison porte sur la forme encodée, où les nombres
 /// sont comparés bit à bit : un `NaN` (air intérieur absent) égal à lui-même ne réécrit rien. Sans
 /// codec, sans valeur déjà là ou sur une erreur d'encodage, la pièce s'écrit.
-pub fn ecrire_si_change<T: Clone + Send + Sync + 'static>(
+pub fn ecrire_si_change<T: 'static>(
     host: &mut dyn ServerHost,
-    t: &AttachmentType<T>,
+    t: &impl Piece<T>,
     holder: Holder,
     v: T,
 ) {
-    if let Some(codec) = &t.codec
-        && let Ok(Some(avant)) = t.get_existing(host.attachments(), holder)
+    if let Some(codec) = &t.cle().codec
+        && let Ok(Some(avant)) = t.presente(host.attachments(), holder)
         && meme_forme(codec, &avant, &v)
     {
         return;
@@ -664,7 +664,7 @@ pub fn a_mine(uuid: u128) {
 /// sur un monde aux modules du corps coupés, reçoit quand même le calendrier et le ciel, sans quoi
 /// son client attend toujours (contre-revue passe 5, P4-M1). Une lecture en erreur ne rend rien.
 fn etat_ou_neuf(host: &mut dyn ServerHost, holder: Holder) -> Option<EtatJoueur> {
-    match JOUEUR.get_existing(host.attachments(), holder) {
+    match JOUEUR.presente(host.attachments(), holder) {
         Ok(Some(e)) => Some(e),
         Ok(None) => Some(EtatJoueur::default()),
         Err(_) => None,
@@ -675,7 +675,7 @@ fn etat_ou_neuf(host: &mut dyn ServerHost, holder: Holder) -> Option<EtatJoueur>
 /// l'accueilleraient à son retour, avant le premier relevé.
 pub fn air_neuf(host: &mut dyn ServerHost, uuid: u128) {
     let holder = Holder::Player(uuid);
-    if let Ok(Some(mut e)) = JOUEUR.get_existing(host.attachments(), holder)
+    if let Ok(Some(mut e)) = JOUEUR.presente(host.attachments(), holder)
         && e.air != 100
     {
         e.air = 100;
@@ -689,7 +689,7 @@ fn envoyer_calendrier(host: &mut dyn ServerHost, player: PlayerRef, r: &Reglages
     let store = host.attachments();
     // `saved` ne rend la forme enregistrée que tant qu'elle n'est pas décodée : un état déjà décodé
     // est du format du mod.
-    match store.saved(holder, JOUEUR.namespace, JOUEUR.name) {
+    match store.saved(holder, JOUEUR.key().namespace, JOUEUR.key().name) {
         Ok(Some(c)) if etat::format_joueur_inconnu(&c) => return,
         Ok(_) => {}
         Err(_) => return,
@@ -871,7 +871,7 @@ fn air_du_spectateur(host: &mut dyn ServerHost, player: PlayerRef, r: &Reglages)
     let heure = crate::domaine::ambiance::ticks_vers_heure(level.day_time(host).unwrap_or(m.day_time));
     let dimension = player.dimension(host).map(|i| i.to_string()).unwrap_or_default();
     // Pas de lecture d'un état qu'une version plus récente du mod a écrit (revue cyber C1, C2).
-    match host.attachments().saved(Holder::Player(uuid), JOUEUR.namespace, JOUEUR.name) {
+    match host.attachments().saved(Holder::Player(uuid), JOUEUR.key().namespace, JOUEUR.key().name) {
         Ok(Some(c)) if etat::format_joueur_inconnu(&c) => return false,
         Ok(_) => {}
         Err(_) => return false,
@@ -2440,7 +2440,7 @@ mod tests {
 
     #[test]
     fn un_etat_identique_ne_se_reecrit_pas_meme_avec_un_air_interieur_absent() {
-        let Some(codec) = &JOUEUR.codec else { panic!("JOUEUR a un codec") };
+        let Some(codec) = &JOUEUR.key().codec else { panic!("JOUEUR a un codec") };
         let a = EtatJoueur { t_interieur: f32::NAN, ..EtatJoueur::default() };
         assert!(meme_forme(codec, &a, &a.clone()));
         let b = EtatJoueur { t_corps: a.t_corps + 0.01, ..a.clone() };

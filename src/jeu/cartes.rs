@@ -995,7 +995,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
 /// Un joueur arrive : sur un serveur aux cartes coupées, la main gardée de sa dernière partie s'efface.
 pub fn arrivee(h: &mut dyn ServerHost, uuid: u128) {
     if !etat::reglages().modules.cartes_des_saisons()
-        && VUE_CARTES.get_existing(h.attachments(), Holder::Player(uuid)).is_ok_and(|v| v.is_some_and(|v| v.actif))
+        && VUE_CARTES.get_existing(h.attachments(), uuid).is_ok_and(|v| v.is_some_and(|v| v.actif))
     {
         serveur::ecrire(h, &VUE_CARTES, Holder::Player(uuid), VueCartes::default());
     }
@@ -1015,8 +1015,8 @@ pub fn tic_client(h: &mut dyn ClientHost) {
     let Some(j) = h.local_player() else { return };
     let holder = Holder::Player(j.uuid());
     let store = h.attachments();
-    let vue = VUE_CARTES.get_existing(store, holder).ok().flatten().unwrap_or_default();
-    let collection = COLLECTION.get_existing(store, holder).ok().flatten().unwrap_or_default();
+    let vue = VUE_CARTES.key().get_existing(store, holder).ok().flatten().unwrap_or_default();
+    let collection = COLLECTION.key().get_existing(store, holder).ok().flatten().unwrap_or_default();
     let avant = vue_client();
     if avant.0 != vue || avant.1 != collection {
         *CLIENT.write().unwrap_or_else(|e| e.into_inner()) = Arc::new((vue, collection));

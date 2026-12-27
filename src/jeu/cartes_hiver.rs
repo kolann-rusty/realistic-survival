@@ -1857,7 +1857,7 @@ pub fn tic_client(h: &mut dyn ClientHost) {
         return;
     }
     let Some(j) = h.local_player() else { return };
-    let v = HIVER_VOILE.get_existing(h.attachments(), Holder::Player(j.uuid())).ok().flatten().unwrap_or(0);
+    let v = HIVER_VOILE.key().get_existing(h.attachments(), Holder::Player(j.uuid())).ok().flatten().unwrap_or(0);
     VOILE.store(v, Ordering::Relaxed);
 }
 

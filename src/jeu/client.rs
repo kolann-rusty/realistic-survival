@@ -34,13 +34,13 @@ pub fn tick(host: &mut dyn ClientHost) {
     };
     let holder = Holder::Player(uuid);
     let store = host.attachments();
-    if let Ok(Some(c)) = store.saved(holder, JOUEUR.namespace, JOUEUR.name)
+    if let Ok(Some(c)) = store.saved(holder, JOUEUR.key().namespace, JOUEUR.key().name)
         && etat::format_joueur_inconnu(&c)
     {
         FORMAT_INCONNU.store(true, Ordering::Relaxed);
     }
     // `get_existing` et non `get` : `get` poserait l'état par défaut là où le serveur n'a rien envoyé.
-    let recu = match JOUEUR.get_existing(store, holder) {
+    let recu = match JOUEUR.key().get_existing(store, holder) {
         Ok(Some(e)) if !FORMAT_INCONNU.load(Ordering::Relaxed) => Some(e),
         _ => None,
     };

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Tag};
+use mod_api::{AttachmentCodec, AttachmentError, AttachmentStore, AttachmentType, Compound, Holder, OwnerAttachmentType, Tag};
 
 use crate::domaine::hydratation::Soif;
 use crate::domaine::maladie::Maladie;
@@ -452,17 +452,68 @@ fn lire_maladie(c: &Compound) -> Maladie {
     }
 }
 
-pub static JOUEUR: AttachmentType<EtatJoueur> = AttachmentType {
-    namespace: MOD_ID,
-    name: "joueur",
-    default: EtatJoueur::default,
-    codec: Some(AttachmentCodec {
+/// Une pièce jointe telle que `serveur::lire` et `serveur::ecrire` la prennent. Un `AttachmentType` synchronisé
+/// part à tous les clients qui voient le porteur ; un `OwnerAttachmentType` ne part qu'au client du joueur qui la
+/// porte. Toute pièce d'un joueur qui va au client est de la seconde sorte : son corps, sa maison, ses haltes et ses
+/// cartes ne regardent que lui.
+pub trait Piece<T: 'static> {
+    /// La pièce ordinaire de même identifiant : pour son nom, son codec, et la lecture côté client.
+    fn cle(&self) -> &AttachmentType<T>;
+    /// La valeur, posée à son défaut si elle manque.
+    fn prendre(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError>;
+    /// La valeur, si elle est là.
+    fn presente(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError>;
+    fn mettre(&self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError>;
+}
+
+impl<T: Clone + Send + Sync + 'static> Piece<T> for AttachmentType<T> {
+    fn cle(&self) -> &AttachmentType<T> {
+        self
+    }
+    fn prendre(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError> {
+        self.get(store, holder)
+    }
+    fn presente(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError> {
+        self.get_existing(store, holder)
+    }
+    fn mettre(&self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError> {
+        self.set(store, holder, v)
+    }
+}
+
+fn joueur_de(holder: Holder) -> Result<u128, AttachmentError> {
+    match holder {
+        Holder::Player(uuid) => Ok(uuid),
+        _ => Err(AttachmentError::MissingHolder),
+    }
+}
+
+impl<T: Clone + Send + Sync + 'static> Piece<T> for OwnerAttachmentType<T> {
+    fn cle(&self) -> &AttachmentType<T> {
+        self.key()
+    }
+    fn prendre(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError> {
+        self.get(store, joueur_de(holder)?)
+    }
+    fn presente(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError> {
+        self.get_existing(store, joueur_de(holder)?)
+    }
+    fn mettre(&self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError> {
+        self.set(store, joueur_de(holder)?, v)
+    }
+}
+
+/// L'état du corps et du calendrier d'un joueur, que son client affiche.
+pub static JOUEUR: OwnerAttachmentType<EtatJoueur> = OwnerAttachmentType::new(
+    MOD_ID,
+    "joueur",
+    EtatJoueur::default,
+    AttachmentCodec {
         encode: encoder_joueur,
         decode: decoder_joueur,
-    }),
-    copy_on_death: true,
-    sync: true,
-};
+    },
+)
+.copy_on_death();
 
 // ---------------------------------------------------------------- calendrier (niveau principal)
 
@@ -1579,11 +1630,11 @@ pub static MAGNETITES: AttachmentType<MagnetitesPosees> = AttachmentType {
 /// Le vent chez le joueur (lot « vent ») : calculé chaque seconde par le serveur (`jeu::vent`),
 /// copié au client, qui pousse le joueur. Une pièce à part de `JOUEUR` : le vent se coupe et se
 /// relit sans toucher à l'état du corps.
-pub static VENT: AttachmentType<crate::domaine::vent::VentJoueur> = AttachmentType {
-    namespace: MOD_ID,
-    name: "vent",
-    default: crate::domaine::vent::VentJoueur::default,
-    codec: Some(AttachmentCodec {
+pub static VENT: OwnerAttachmentType<crate::domaine::vent::VentJoueur> = OwnerAttachmentType::new(
+    MOD_ID,
+    "vent",
+    crate::domaine::vent::VentJoueur::default,
+    AttachmentCodec {
         encode: |v| {
             let mut c = Compound::new();
             ecrire_i64(&mut c, "v", 1);
@@ -1611,21 +1662,19 @@ pub static VENT: AttachmentType<crate::domaine::vent::VentJoueur> = AttachmentTy
                 filet: lire_borne(c, "filet", 0.0, 0.0, 1.0),
             })
         },
-    }),
-    copy_on_death: false,
-    sync: true,
-};
+    },
+);
 
 // ---------------------------------------------------------------- température du conteneur ouvert
 
 /// La température du conteneur que le joueur vient d'ouvrir (règles du froid, 17/12/2026) : posée
 /// par le serveur à l'ouverture, ôtée à la fermeture, copiée au client qui l'écrit dans le titre
 /// (`fraicheur::titre_du_conteneur`). Une valeur illisible ou d'un format plus récent : rien.
-pub static CONTENEUR: AttachmentType<Option<f32>> = AttachmentType {
-    namespace: MOD_ID,
-    name: "conteneur",
-    default: || None,
-    codec: Some(AttachmentCodec {
+pub static CONTENEUR: OwnerAttachmentType<Option<f32>> = OwnerAttachmentType::new(
+    MOD_ID,
+    "conteneur",
+    || None,
+    AttachmentCodec {
         encode: |t| {
             let mut c = Compound::new();
             ecrire_i64(&mut c, "v", 1);
@@ -1641,10 +1690,8 @@ pub static CONTENEUR: AttachmentType<Option<f32>> = AttachmentType {
             let t = lire_f32(c, "t", f32::NAN);
             Ok(t.is_finite().then_some(t.clamp(-100.0, 100.0)))
         },
-    }),
-    copy_on_death: false,
-    sync: true,
-};
+    },
+);
 
 // ---------------------------------------------------------------- musique d'ambiance (par joueur)
 
@@ -1671,11 +1718,11 @@ pub struct ActiviteMusique {
     pub drapeaux: u8,
 }
 
-pub static MUSIQUE: AttachmentType<ActiviteMusique> = AttachmentType {
-    namespace: MOD_ID,
-    name: "musique",
-    default: ActiviteMusique::default,
-    codec: Some(AttachmentCodec {
+pub static MUSIQUE: OwnerAttachmentType<ActiviteMusique> = OwnerAttachmentType::new(
+    MOD_ID,
+    "musique",
+    ActiviteMusique::default,
+    AttachmentCodec {
         encode: |m| {
             let mut c = Compound::new();
             ecrire_i64(&mut c, "v", 1);
@@ -1702,10 +1749,8 @@ pub static MUSIQUE: AttachmentType<ActiviteMusique> = AttachmentType {
                 drapeaux,
             })
         },
-    }),
-    copy_on_death: false,
-    sync: true,
-};
+    },
+);
 
 // ---------------------------------------------------------------- cartes des saisons
 
@@ -2007,11 +2052,11 @@ pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJou
 
 /// La main telle que le joueur la voit, recalculée par le serveur (`jeu::cartes`) et copiée au client :
 /// les lieux n'y sont que quand sa boussole montre la maison.
-pub static VUE_CARTES: AttachmentType<crate::domaine::cartes::VueCartes> = AttachmentType {
-    namespace: MOD_ID,
-    name: "cartes_vue",
-    default: crate::domaine::cartes::VueCartes::default,
-    codec: Some(AttachmentCodec {
+pub static VUE_CARTES: OwnerAttachmentType<crate::domaine::cartes::VueCartes> = OwnerAttachmentType::new(
+    MOD_ID,
+    "cartes_vue",
+    crate::domaine::cartes::VueCartes::default,
+    AttachmentCodec {
         encode: |v| {
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", VERSION_CARTES);
@@ -2082,18 +2127,17 @@ pub static VUE_CARTES: AttachmentType<crate::domaine::cartes::VueCartes> = Attac
             let [actif, boussole] = lire_bits(m, "actif");
             Ok(VueCartes { actif, boussole, cartes: compounds(m, "cartes").filter_map(carte).collect() })
         },
-    }),
-    copy_on_death: true,
-    sync: true,
-};
+    },
+)
+.copy_on_death();
 
 /// La collection du joueur, copiée au client pour la page de l'album : à part de `VUE_CARTES`, elle ne
 /// repart que quand une carte y entre.
-pub static COLLECTION: AttachmentType<crate::domaine::cartes::Collection> = AttachmentType {
-    namespace: MOD_ID,
-    name: "cartes_collection",
-    default: crate::domaine::cartes::Collection::new,
-    codec: Some(AttachmentCodec {
+pub static COLLECTION: OwnerAttachmentType<crate::domaine::cartes::Collection> = OwnerAttachmentType::new(
+    MOD_ID,
+    "cartes_collection",
+    crate::domaine::cartes::Collection::new,
+    AttachmentCodec {
         encode: |c| {
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", VERSION_CARTES);
@@ -2103,10 +2147,9 @@ pub static COLLECTION: AttachmentType<crate::domaine::cartes::Collection> = Atta
         decode: |m| {
             Ok(if lire_i64(m, "v", 0) > VERSION_CARTES { Default::default() } else { decoder_collection(m) })
         },
-    }),
-    copy_on_death: true,
-    sync: true,
-};
+    },
+)
+.copy_on_death();
 
 // ---------------------------------------------------------------- cartes de l'hiver
 
@@ -2185,21 +2228,19 @@ pub static HIVER_JOUEUR: AttachmentType<crate::domaine::cartes_hiver::CorpsHiver
 };
 
 /// Le voile blanc de « La neige aveugle » sur l'écran du joueur, en dixièmes.
-pub static HIVER_VOILE: AttachmentType<u8> = AttachmentType {
-    namespace: MOD_ID,
-    name: "hiver_voile",
-    default: || 0,
-    codec: Some(AttachmentCodec {
+pub static HIVER_VOILE: OwnerAttachmentType<u8> = OwnerAttachmentType::new(
+    MOD_ID,
+    "hiver_voile",
+    || 0,
+    AttachmentCodec {
         encode: |v| {
             let mut c = Compound::new();
             ecrire_i64(&mut c, "voile", i64::from(*v));
             Ok(c)
         },
         decode: |c| Ok(lire_i64(c, "voile", 0).clamp(0, 10) as u8),
-    }),
-    copy_on_death: false,
-    sync: true,
-};
+    },
+);
 
 /// Le grand hiver, le bûcher, la meute, le convoi et le colporteur, gardés sur l'Overworld.
 pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::MondeHiver>> = AttachmentType {
@@ -2830,12 +2871,12 @@ const VERSION_VOYAGE: i64 = 1;
 
 /// La page « Route » d'un joueur : haltes, relevé de la maison, repas, bilan. Gardée à la mort, copiée à son
 /// client, qui la montre au carnet.
-pub static ROUTE: AttachmentType<Garde<crate::domaine::voyage::Route>> = AttachmentType {
-    namespace: MOD_ID,
-    name: "route",
-    default: Garde::default,
-    codec: Some(AttachmentCodec {
-        encode: |g| {
+pub static ROUTE: OwnerAttachmentType<Garde<crate::domaine::voyage::Route>> = OwnerAttachmentType::new(
+    MOD_ID,
+    "route",
+    Garde::default,
+    AttachmentCodec {
+        encode: |g: &Garde<crate::domaine::voyage::Route>| {
             if let Some(brut) = &g.inconnu {
                 return Ok(brut.clone());
             }
@@ -2927,10 +2968,9 @@ pub static ROUTE: AttachmentType<Garde<crate::domaine::voyage::Route>> = Attachm
                 inconnu: None,
             })
         },
-    }),
-    copy_on_death: true,
-    sync: true,
-};
+    },
+)
+.copy_on_death();
 
 /// Au plus tant de réchauds garnis par niveau.
 pub const MAX_RECHAUDS: usize = 256;
@@ -3103,6 +3143,45 @@ pub static NOIR: AttachmentType<crate::domaine::cartes_automne::Noir> = Attachme
 mod tests {
     use super::*;
 
+    /// L'état d'un joueur ne part qu'à lui, y compris celui qu'un monde de l'alpha.4 gardait pour tous les témoins.
+    #[test]
+    fn l_etat_d_un_joueur_ne_part_qu_a_lui() {
+        use mod_api::Attachments;
+        static AVANT: AttachmentType<EtatJoueur> = AttachmentType {
+            namespace: MOD_ID,
+            name: "joueur",
+            default: EtatJoueur::default,
+            codec: Some(AttachmentCodec { encode: encoder_joueur, decode: decoder_joueur }),
+            copy_on_death: true,
+            sync: true,
+        };
+        let moi = Holder::Player(1);
+        let mut alpha4 = Attachments::default();
+        AVANT.set(&mut alpha4, moi, EtatJoueur { air: 42, ..EtatJoueur::default() }).unwrap();
+        let mut m = Attachments::from_nbt(alpha4.to_nbt());
+        assert_eq!(m.synced().len(), 1, "l'ancien partait à tous");
+        assert_eq!(JOUEUR.presente(&mut m, moi).unwrap().unwrap().air, 42, "rien ne se perd");
+        assert!(m.synced().is_empty());
+        assert_eq!(m.owner_synced().len(), 1);
+
+        let lieu = crate::domaine::voyage::Route { maison: Some([10, 64, -20]), ..Default::default() };
+        ROUTE.mettre(&mut m, moi, Garde { val: lieu.clone(), inconnu: None }).unwrap();
+        VUE_CARTES.mettre(&mut m, moi, Default::default()).unwrap();
+        COLLECTION.mettre(&mut m, moi, Default::default()).unwrap();
+        HIVER_VOILE.mettre(&mut m, moi, 3).unwrap();
+        MUSIQUE.mettre(&mut m, moi, Default::default()).unwrap();
+        CONTENEUR.mettre(&mut m, moi, None).unwrap();
+        VENT.mettre(&mut m, moi, Default::default()).unwrap();
+        assert!(m.synced().is_empty(), "aucun témoin ne reçoit la maison ni les cartes");
+        let envoyes = m.owner_synced();
+        assert_eq!(envoyes.len(), 8);
+        // Le client lit sa copie sous le même identifiant.
+        let recu = envoyes.iter().find(|s| s.name == "route".into()).unwrap();
+        let codec = ROUTE.key().codec.as_ref().unwrap();
+        assert_eq!((codec.decode)(recu.value.as_ref().unwrap()).unwrap().val, lieu);
+        assert_eq!(ROUTE.presente(&mut m, Holder::Level), Err(AttachmentError::MissingHolder));
+    }
+
     #[test]
     fn les_etats_de_l_hiver_font_l_aller_retour() {
         use crate::domaine::cartes_hiver::*;
@@ -3129,7 +3208,7 @@ mod tests {
         assert_eq!(tour(&HIVER_MONDE, &g), g);
         let b = BeteHiver { toux: Some(3), contagion: 44, origine: Some([5, 6, 7]) };
         assert_eq!(tour(&HIVER_BETE, &b), b);
-        assert_eq!(tour(&HIVER_VOILE, &7), 7);
+        assert_eq!(tour(HIVER_VOILE.key(), &7), 7);
         // Un état vide (monde de l'alpha.4) se lit comme un hiver sans rien.
         let vide = Compound::new();
         assert_eq!((HIVER_JOUEUR.codec.as_ref().unwrap().decode)(&vide).unwrap(), CorpsHiver::default());
@@ -3658,7 +3737,7 @@ mod tests {
 
     #[test]
     fn la_temperature_du_conteneur_fait_l_aller_retour() {
-        let codec = CONTENEUR.codec.as_ref().expect("codec");
+        let codec = CONTENEUR.key().codec.as_ref().expect("codec");
         for t in [Some(3.0), Some(-6.5), None] {
             let c = (codec.encode)(&t).unwrap();
             assert_eq!((codec.decode)(&c).unwrap(), t);
@@ -3675,7 +3754,7 @@ mod tests {
 
     #[test]
     fn l_activite_musique_fait_l_aller_retour_et_reste_bornee() {
-        let codec = MUSIQUE.codec.as_ref().unwrap();
+        let codec = MUSIQUE.key().codec.as_ref().unwrap();
         let m = ActiviteMusique {
             generation: 77,
             combat_seq: 12,
@@ -3742,7 +3821,7 @@ mod tests {
         let g = Garde { val: j.clone(), inconnu: None };
         assert_eq!((codec.decode)(&(codec.encode)(&g).unwrap()).unwrap(), g);
         assert_eq!((codec.decode)(&Compound::new()).unwrap(), Garde::default());
-        let codec = COLLECTION.codec.as_ref().unwrap();
+        let codec = COLLECTION.key().codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&j.collection).unwrap()).unwrap(), j.collection);
 
         let vu = LieuVu { id: "minecraft:ice_caves".into(), construction: false, direction: 3, demi_journees: 5, blocs: 0, proche: true, nuit: Some(-30) };
@@ -3761,7 +3840,7 @@ mod tests {
                 lieux: [Some(vu), None],
             }],
         };
-        let codec = VUE_CARTES.codec.as_ref().unwrap();
+        let codec = VUE_CARTES.key().codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&v).unwrap()).unwrap(), v);
         assert_eq!((codec.decode)(&Compound::new()).unwrap(), VueCartes::default());
     }
@@ -3769,7 +3848,7 @@ mod tests {
     #[test]
     fn la_route_et_les_rechauds_font_l_aller_retour() {
         use crate::domaine::voyage::{BilanVu, Halte, Releve, Repas, Route};
-        let codec = ROUTE.codec.as_ref().unwrap();
+        let codec = ROUTE.key().codec.as_ref().unwrap();
         let r = Route {
             maison: Some([-5, 70, 12]),
             haltes: vec![Halte { pos: [900, 64, -3], biome: "minecraft:taiga".into(), vue: 61 }],

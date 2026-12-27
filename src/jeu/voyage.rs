@@ -929,7 +929,7 @@ pub fn tic_client(h: &mut dyn ClientHost) {
     }
     let Some(j) = h.local_player() else { return };
     let tic = j.level(h).and_then(|l| l.game_time(h)).unwrap_or(0);
-    let recue = ROUTE.get_existing(h.attachments(), Holder::Player(j.uuid())).ok().flatten().map(|g| g.val).unwrap_or_default();
+    let recue = ROUTE.key().get_existing(h.attachments(), Holder::Player(j.uuid())).ok().flatten().map(|g| g.val).unwrap_or_default();
     let mut c = CLIENT.write().unwrap_or_else(|e| e.into_inner());
     c.1 = tic;
     if *c.0 != recue {

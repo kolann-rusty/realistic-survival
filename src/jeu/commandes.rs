@@ -441,7 +441,7 @@ fn modifier(host: &mut dyn ServerHost, uuid: u128, f: impl FnOnce(&mut etat::Eta
     let avant = e.clone();
     f(&mut e);
     let change = e != avant;
-    JOUEUR.set(host.attachments(), Holder::Player(uuid), e).ok()?;
+    JOUEUR.set(host.attachments(), uuid, e).ok()?;
     Some(change)
 }
 
