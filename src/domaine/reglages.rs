@@ -73,6 +73,9 @@ pub struct Modules {
     /// la lune et les étoiles à leur hauteur de la saison. Coupé, ou saisons coupées : le jour du
     /// jeu (12 h de jour), soleil au zénith à midi.
     pub jour_saisons: bool,
+    /// Cartes des saisons (lot « cartes ») : épreuves, fléaux et faveurs tirés à chaque saison ; coupé,
+    /// ou saisons coupées, aucune carte n'agit et rien n'est calculé.
+    pub cartes: bool,
 }
 
 /// Le soleil, la lune et les étoiles du mod (réglage du client, `[ambiance] astres_du_mod`).
@@ -91,6 +94,11 @@ impl Modules {
     /// Le jour des saisons agit-il ? Il suit la date : sans saisons, il n'a pas de sens.
     pub fn jour_des_saisons(&self) -> bool {
         self.jour_saisons && self.saisons
+    }
+
+    /// Les cartes des saisons agissent-elles ? Elles suivent le calendrier.
+    pub fn cartes_des_saisons(&self) -> bool {
+        self.cartes && self.saisons
     }
 }
 
@@ -161,6 +169,15 @@ pub struct Reglages {
     pub force_vent: f32,
     // Musique d'ambiance (section `[musique]`, `domaine::musique`, côté client + seuils serveur).
     pub musique: ReglagesMusique,
+    // Cartes des saisons (section `[cartes]`, `domaine::cartes`).
+    /// Épreuves par saison, 0 à 2 ; `None` (« auto ») : 1 en difficulté accessible, 2 sinon.
+    pub cartes_epreuves: Option<u8>,
+    /// Autorise les fléaux ; jamais en difficulté accessible (`fleaux_permis`).
+    pub cartes_fleaux: bool,
+    /// Donne magnétite et boussole au présage si le joueur n'en a pas.
+    pub cartes_retour_garanti: bool,
+    /// Distance maximale d'un défi d'hiver, en blocs ; les autres saisons suivent en proportion.
+    pub cartes_distance_max: i32,
 }
 
 /// Bornes du réglage `[vent] force`.
@@ -185,6 +202,7 @@ impl Default for Reglages {
                 neige: true,
                 feuilles: true,
                 jour_saisons: true,
+                cartes: true,
             },
             difficulte: Difficulte::Moderee,
             jours_par_saison: 28,
@@ -225,6 +243,10 @@ impl Default for Reglages {
             vent_actif: true,
             force_vent: 1.0,
             musique: ReglagesMusique::default(),
+            cartes_epreuves: None,
+            cartes_fleaux: true,
+            cartes_retour_garanti: true,
+            cartes_distance_max: super::lieux::DISTANCE_MAX_HIVER,
         }
     }
 }
@@ -314,6 +336,11 @@ impl Reglages {
     /// règle, lue par la poussée, le serveur et la commande d'essai).
     pub fn vent_souffle(&self) -> bool {
         self.vent_actif && self.modules.meteo
+    }
+
+    /// Les fléaux peuvent-ils se tirer : le réglage, et une difficulté qui n'est pas accessible.
+    pub fn fleaux_permis(&self) -> bool {
+        self.cartes_fleaux && self.difficulte != Difficulte::Accessible
     }
 
     /// Coefficients (saisons, jour et nuit) appliqués aux écarts du climat : le réglage du serveur
@@ -471,7 +498,7 @@ impl Reglages {
 
     fn appliquer(&mut self, section: &str, cle: &str, v: Valeur) -> Result<(), String> {
         use Valeur::*;
-        const SECTIONS: [&str; 12] = [
+        const SECTIONS: [&str; 13] = [
             "general",
             "modules",
             "saisons",
@@ -484,6 +511,7 @@ impl Reglages {
             "ambiance",
             "vent",
             "musique",
+            "cartes",
         ];
         if section.is_empty() {
             return Err(format!(
@@ -535,6 +563,7 @@ impl Reglages {
             ("modules", "neige", Booleen(b)) => m.neige = b,
             ("modules", "feuilles", Booleen(b)) => m.feuilles = b,
             ("modules", "jour_saisons", Booleen(b)) => m.jour_saisons = b,
+            ("modules", "cartes", Booleen(b)) => m.cartes = b,
             ("general", "difficulte", Texte(t)) => {
                 self.difficulte = match sans_accents(&t).as_str() {
                     "accessible" => Difficulte::Accessible,
@@ -682,6 +711,15 @@ impl Reglages {
                     }
                 }
             }
+            ("cartes", "epreuves", Nombre(n)) => self.cartes_epreuves = Some(entier(n, 0, 2)? as u8),
+            ("cartes", "epreuves", Texte(t)) if sans_accents(&t) == "auto" => self.cartes_epreuves = None,
+            ("cartes", "epreuves", _) => return Err("cartes.epreuves : attendu \"auto\" ou un nombre de 0 à 2".into()),
+            ("cartes", "fleaux", Booleen(b)) => self.cartes_fleaux = b,
+            ("cartes", "retour_garanti", Booleen(b)) => self.cartes_retour_garanti = b,
+            ("cartes", "distance_max", Nombre(n)) => {
+                let (min, max) = super::lieux::DISTANCE_REGLABLE;
+                self.cartes_distance_max = entier(n, min as u32, max as u32)? as i32
+            }
             ("vent", "actif", Booleen(b)) => self.vent_actif = b,
             ("vent", "force", Nombre(n)) => self.force_vent = borne(n, FORCE_VENT_MIN, FORCE_VENT_MAX)?,
             ("musique", "actif", Booleen(b)) => self.musique.actif = b,
@@ -764,6 +802,7 @@ neige = true          # neige au sol sous 0 °C / snow accumulation below 0 °C 
 feuilles = true       # feuilles mortes d'automne au sol / autumn leaf litter on the ground
 jour_saisons = true   # vraie durée du jour (latitude 46°), soleil bas l'hiver ; avant retrait du mod : /time rate 1
                       # real day length (46° latitude), low winter sun; before removing the mod, run: /time rate 1
+cartes = true         # cartes des saisons : épreuves, fléaux, faveurs / season cards: trials, plagues, boons
 
 [saisons]
 jours_par_saison = 28         # jours par saison (1 à 10000) / days per season (1..10000), 4 seasons per year
@@ -830,6 +869,14 @@ astres_du_mod = "auto"
 # EN: during windstorms (90..200 km/h), pushes players in the open (and hurts above 150 km/h); see /survie meteo.
 actif = true                  # false : coupe la poussée du vent / false: disables wind push
 force = 1.0                   # multiplicateur de poussée (0..2) / push strength multiplier (0..2)
+
+[cartes]
+# FR : à chaque saison, deux épreuves et une faveur ; un défi au loin lève une épreuve.
+# EN: each season draws two trials and a boon; a far-off quest lifts a trial.
+epreuves = "auto"             # "auto" (1 en accessible, 2 sinon) ou 0..2 / "auto" (1 on easy, 2 otherwise) or 0..2 trials
+fleaux = true                 # fléaux, un par an au plus, jamais en accessible / plagues, one a year at most, never on easy
+retour_garanti = true         # donne magnétite et boussole avant un départ / gives lodestone and compass before a trip
+distance_max = 1600           # blocs (500..8000) en hiver ; ×1,6 à ×1,9 ailleurs / blocks in winter; ×1.6 to ×1.9 otherwise
 
 [musique]
 # FR : musique d'ambiance en partie (client ; suit aussi [modules] ambiance).

@@ -4,6 +4,7 @@
 pub mod abri;
 pub mod air;
 pub mod ambiance;
+pub mod cartes;
 pub mod chauffage;
 pub mod climat;
 pub mod conservation;
@@ -13,6 +14,7 @@ pub mod eau;
 pub mod elevage;
 pub mod hydratation;
 pub mod jour;
+pub mod lieux;
 pub mod maladie;
 pub mod meteo;
 pub mod musique;
