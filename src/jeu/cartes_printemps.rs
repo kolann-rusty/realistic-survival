@@ -99,7 +99,8 @@ struct Memoire {
     allure: Option<(u32, f32)>,
     monture: Option<(u32, f32)>,
     veille_du_feu: Veille,
-    feu: Option<[i32; 3]>,
+    /// Le feu de veille, et s'il brûle à nu : la pluie éteint celui-là, le mod le ranime.
+    feu: Option<([i32; 3], bool)>,
     veille_en_mer: Veille,
     mer: Option<Sondage>,
     /// Un nid sauvage dont le miel est en train d'être pris.
@@ -625,16 +626,19 @@ fn veiller_au_feu(h: &mut dyn ServerHost, joueur: PlayerRef) {
         }
         feu = feu_allume_autour(h, joueur, pos);
     }
-    let Some(f) = feu else { return };
+    let Some((f, nu)) = feu else { return };
     let pres = en_surface(h, joueur) && geo::distance(f, pos) <= regles::PRES_DU_FEU;
-    let brule = joueur.level(h).filter(|_| pres).and_then(|l| lecture::bloc_a(h, l, f)).is_some_and(|b| feu_de_veille(&b));
+    let brule = joueur.level(h).filter(|_| pres).is_some_and(|l| {
+        lecture::bloc_a(h, l, f).is_some_and(|b| feu_de_veille(&b)) || (nu && ranimer_le_feu(h, l, f))
+    });
     let pas = memoire(uuid, |m| {
         let pas = m.veille_du_feu.seconde(jour, heure, Some(brule));
-        m.feu = (brule && pas != Pas::Gagnee).then_some(f);
+        m.feu = (brule && pas != Pas::Gagnee).then_some((f, nu));
         pas
     });
     match pas {
         Pas::Commence => eau::ecrire(h, joueur, "printemps_feu_commence", vec![]),
+        Pas::Rompue if !pres => eau::ecrire(h, joueur, "printemps_feu_quitte", vec![]),
         Pas::Rompue => eau::ecrire(h, joueur, "printemps_feu_rompu", vec![]),
         Pas::Gagnee => cartes::avancer(h, joueur, "gelees", Voie::B, 1),
         Pas::Rien => {}
@@ -650,14 +654,26 @@ fn feu_de_veille(b: &lecture::InfoBloc) -> bool {
     }
 }
 
-fn feu_allume_autour(h: &dyn Host, joueur: PlayerRef, pos: [i32; 3]) -> Option<[i32; 3]> {
+/// Un feu nu soufflé par la pluie, couvert de neige ou à bout de souffle sur la pierre reprend à sa place ; l'eau, elle,
+/// l'éteint pour de bon.
+fn ranimer_le_feu(h: &mut dyn ServerHost, level: LevelRef, f: [i32; 3]) -> bool {
+    let libre = lecture::bloc_a(h, level, f).is_some_and(|b| b.air || &*b.nom == "minecraft:snow");
+    let porte = lecture::bloc_a(h, level, [f[0], f[1] - 1, f[2]]).is_some_and(|b| !b.passable);
+    libre && porte && crate::jeu::bouilloire::poser(h, level, f, "minecraft:fire")
+}
+
+/// Un feu de veille près du joueur, et s'il brûle à nu.
+fn feu_allume_autour(h: &dyn Host, joueur: PlayerRef, pos: [i32; 3]) -> Option<([i32; 3], bool)> {
     let level = joueur.level(h)?;
     for dy in -3..=3 {
         for dx in -8..=8 {
             for dz in -8..=8 {
                 let p = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-                if p[1] >= regles::HAUTEUR_DE_VEILLE && lecture::bloc_a(h, level, p).is_some_and(|b| feu_de_veille(&b)) {
-                    return Some(p);
+                if p[1] < regles::HAUTEUR_DE_VEILLE {
+                    continue;
+                }
+                if let Some(b) = lecture::bloc_a(h, level, p).filter(feu_de_veille) {
+                    return Some((p, &*b.nom == "minecraft:fire"));
                 }
             }
         }

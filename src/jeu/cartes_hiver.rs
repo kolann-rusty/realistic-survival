@@ -31,7 +31,7 @@ use crate::domaine::voyage::RAYON_SANS_FEU;
 use crate::jeu::etat::{self, Garde, HIVER_BETE, HIVER_JOUEUR, HIVER_MONDE, HIVER_VOILE, JOUEUR};
 use crate::jeu::cartes::progres;
 use crate::jeu::lecture::bloc_a;
-use crate::jeu::{betes, cartes, cartes_automne, eau, foyer, gourde, lieux, nuit, serveur, thermique};
+use crate::jeu::{betes, bouilloire, cartes, cartes_automne, eau, foyer, gourde, lieux, nuit, serveur, thermique};
 
 // ---------------------------------------------------------------- objets
 
@@ -103,6 +103,8 @@ static ECRIT: Mutex<Option<MondeHiver>> = Mutex::new(None);
 static AIR: AtomicU32 = AtomicU32::new(0);
 /// Les bûches du bûcher allumé : le feu ne les mange pas avant l'aube.
 static BUCHES: LazyLock<Mutex<HashSet<[i32; 3]>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+/// Où brûlent ses flammes, avec l'état de feu à y remettre : la pluie et la neige les éteignent.
+static FLAMMES: Mutex<Vec<([i32; 3], String)>> = Mutex::new(Vec::new());
 
 fn suivi(uuid: u128) -> Option<Suivi> {
     etat::verrou(&JOUEURS).get(&uuid).copied()
@@ -356,7 +358,7 @@ pub fn oublier(uuid: u128) {
 pub fn oublier_le_monde() {
     etat::verrou(&JOUEURS).clear();
     etat::verrou(&SCORBUT).clear();
-    etat::verrou(&BUCHES).clear();
+    oublier_le_bucher();
     *etat::verrou(&MONDE) = None;
     *etat::verrou(&ECRIT) = None;
     *etat::verrou(&MEUTE) = None;
@@ -1599,15 +1601,66 @@ fn tas(h: &mut dyn ServerHost, level: LevelRef, depart: [i32; 3], qui: u128) -> 
             continue;
         }
         vues.insert(p);
-        for a in 0..3 {
-            for d in [-1, 1] {
-                let mut q = p;
-                q[a] += d;
-                file.push(q);
-            }
-        }
+        file.extend(regles::voisines(p));
     }
     vues
+}
+
+/// Ce qui touche le tas : ses flammes, les cases où en remettre (l'air, une couche de neige) et l'eau.
+struct Tour {
+    feux: Vec<[i32; 3]>,
+    libres: Vec<[i32; 3]>,
+    eau: u32,
+}
+
+fn est_du_feu(nom: &str) -> bool {
+    matches!(nom, "minecraft:fire" | "minecraft:soul_fire")
+}
+
+fn tour_du_tas(h: &dyn Host, level: LevelRef, buches: &HashSet<[i32; 3]>) -> Tour {
+    let mut t = Tour { feux: Vec::new(), libres: Vec::new(), eau: 0 };
+    let autour: HashSet<[i32; 3]> = buches.iter().flat_map(|p| regles::voisines(*p)).filter(|p| !buches.contains(p)).collect();
+    for p in autour {
+        match bloc_a(h, level, p) {
+            Some(b) if est_du_feu(&b.nom) => t.feux.push(p),
+            Some(b) if b.air || &*b.nom == "minecraft:snow" => t.libres.push(p),
+            // La glace compte avec l'eau : fondue par le feu, elle n'éteint rien.
+            Some(b) if matches!(&*b.nom, "minecraft:water" | "minecraft:ice") => t.eau += 1,
+            _ => {}
+        }
+    }
+    t
+}
+
+/// Retient le tas et les flammes à y tenir.
+fn retenir_le_bucher(buches: HashSet<[i32; 3]>, tour: &Tour) {
+    let flammes = regles::flammes_du_bucher(&buches, &tour.feux, &tour.libres);
+    *etat::verrou(&FLAMMES) = flammes.into_iter().map(|p| (p, regles::flamme(&buches, p))).collect();
+    *etat::verrou(&BUCHES) = buches;
+}
+
+fn oublier_le_bucher() {
+    etat::verrou(&BUCHES).clear();
+    etat::verrou(&FLAMMES).clear();
+}
+
+/// Chaque seconde : une flamme soufflée par la pluie ou couverte de neige reprend.
+fn ranimer_les_flammes(h: &mut dyn ServerHost, level: LevelRef) {
+    let flammes = etat::verrou(&FLAMMES).clone();
+    for (p, feu) in flammes {
+        if bloc_a(h, level, p).is_some_and(|b| b.air || &*b.nom == "minecraft:snow") {
+            bouilloire::poser(h, level, p, &feu);
+        }
+    }
+}
+
+/// Le bûcher est perdu : ses flammes s'éteignent avec lui, et ce qui reste de bûches n'y passe pas.
+fn eteindre_le_bucher(h: &mut dyn ServerHost, level: LevelRef, tour: &Tour) {
+    modifier_monde(|m| m.bucher = None);
+    oublier_le_bucher();
+    for p in &tour.feux {
+        let _ = level.remove_block(h, *p, false);
+    }
 }
 
 /// Un briquet sur une bûche, en forêt noire : est-ce un bûcher ?
@@ -1615,11 +1668,10 @@ fn dresser_le_bucher(h: &mut dyn ServerHost, joueur: PlayerRef, level: LevelRef,
     if !chauffage::est_une_buche(bloc) || !ouverte("gel") || !au_lieu(h, joueur, "gel", Voie::A) {
         return;
     }
-    // Le même tas, rallumé par n'importe qui : la nuit déjà brûlée reste.
+    // Le même tas, touché encore du briquet : il tient déjà.
     if let Some(b) = monde().and_then(|m| m.bucher)
         && tas(h, level, b.pos, b.qui).contains(&pos)
     {
-        modifier_monde(|m| m.bucher.as_mut().map(|b| b.feu = etat::game_time()));
         return;
     }
     let qui = joueur.uuid();
@@ -1629,55 +1681,60 @@ fn dresser_le_bucher(h: &mut dyn ServerHost, joueur: PlayerRef, level: LevelRef,
         return;
     }
     let (heure, tic) = (etat::monde().day_time, etat::game_time());
-    if modifier_monde(|m| m.bucher = Some(Bucher::nouveau(pos, qui, heure, tic))).is_some() {
+    let tour = tour_du_tas(h, level, &buches);
+    if modifier_monde(|m| m.bucher = Some(Bucher::nouveau(pos, qui, heure, tic, tour.eau))).is_some() {
         serveur::journal(&format!("hiver : bûcher de {} bûches en {pos:?}", buches.len()));
         eau::ecrire(h, joueur, "hiver_bucher_dresse", vec![nombre(buches.len())]);
+        retenir_le_bucher(buches, &tour);
     }
-    *etat::verrou(&BUCHES) = buches;
 }
 
-/// Toutes les cinq secondes : le bûcher brûle-t-il encore ?
+/// Le bûcher dressé tient jusqu'à l'aube, malgré la pluie et la neige. Toutes les cinq secondes : ses bûches y sont-elles
+/// encore, et l'eau ne l'a-t-elle pas gagné ? Une nuit perdue se dit toujours.
 fn bucher(h: &mut dyn ServerHost, level: LevelRef) {
     let Some(b) = monde().and_then(|m| m.bucher) else { return };
     if !ouverte("gel") {
         modifier_monde(|m| m.bucher = None);
-        etat::verrou(&BUCHES).clear();
+        oublier_le_bucher();
         return;
     }
-    if secondes() % 5 != 0 || !level.is_loaded(h, b.pos) {
+    if secondes() % 5 != 0 {
+        ranimer_les_flammes(h, level);
         return;
     }
-    let temoin = level.online_players(h).unwrap_or_default().into_iter().find(|j| {
-        j.entity().block_position(h).is_some_and(|p| geo::distance(p, b.pos) <= 128.0)
-    });
-    let Some(temoin) = temoin else { return };
-    let buches = tas(h, level, b.pos, b.qui);
-    if buches.len() < regles::BUCHER {
-        eau::ecrire(h, temoin, "hiver_bucher_defait", vec![nombre(buches.len()), nombre(regles::BUCHER)]);
-        modifier_monde(|m| m.bucher = None);
-        etat::verrou(&BUCHES).clear();
-        return;
-    }
-    let feu = |p: [i32; 3]| {
-        bloc_a(h, level, p).is_some_and(|i| matches!(&*i.nom, "minecraft:fire" | "minecraft:soul_fire") || (i.allume && i.nom.ends_with("campfire")))
-    };
-    let allume = buches.iter().any(|p| {
-        (0..3).any(|a| {
-            [-1, 1].into_iter().any(|d| {
-                let mut q = *p;
-                q[a] += d;
-                feu(q)
-            })
-        })
-    });
     let (heure, tic) = (etat::monde().day_time, etat::game_time());
-    let suite = modifier_monde(|m| m.bucher.as_mut().map(|b| b.regarder(heure, tic, allume))).flatten();
+    let temoin = level.online_players(h).unwrap_or_default().into_iter().find(|j| {
+        level.is_loaded(h, b.pos) && j.entity().block_position(h).is_some_and(|p| geo::distance(p, b.pos) <= 128.0)
+    });
+    let Some(temoin) = temoin else {
+        // Personne auprès : la nuit ne compte pas, et celui qui l'a dressé l'apprend à l'aube, où qu'il soit.
+        if let Some(j) = h.player(b.qui).filter(|_| b.aube_passee(heure)) {
+            modifier_monde(|m| m.bucher.as_mut().map(|b| b.regarder(heure, tic, false)));
+            eau::ecrire(h, j, "hiver_bucher_court", vec![]);
+        }
+        return;
+    };
+    let buches = tas(h, level, b.pos, b.qui);
+    let tour = tour_du_tas(h, level, &buches);
+    if buches.len() < regles::BUCHER {
+        serveur::journal(&format!("hiver : bûcher défait, {} bûches", buches.len()));
+        eau::ecrire(h, temoin, "hiver_bucher_defait", vec![nombre(buches.len()), nombre(regles::BUCHER)]);
+        eteindre_le_bucher(h, level, &tour);
+        return;
+    }
+    if b.noye(tour.eau) {
+        serveur::journal("hiver : bûcher éteint par l'eau");
+        eau::ecrire(h, temoin, "hiver_bucher_noye", vec![]);
+        eteindre_le_bucher(h, level, &tour);
+        return;
+    }
+    let suite = modifier_monde(|m| m.bucher.as_mut().map(|b| b.regarder(heure, tic, true))).flatten();
     match suite {
         Some(SuiteDuBucher::NuitCommencee) => eau::ecrire(h, temoin, "hiver_bucher_nuit", vec![]),
-        Some(SuiteDuBucher::Eteint) => eau::ecrire(h, temoin, "hiver_bucher_eteint", vec![]),
+        Some(SuiteDuBucher::NuitTropCourte) => eau::ecrire(h, temoin, "hiver_bucher_court", vec![]),
         Some(SuiteDuBucher::Brule) => {
             modifier_monde(|m| m.bucher = None);
-            etat::verrou(&BUCHES).clear();
+            oublier_le_bucher();
             // Le bois a brûlé : la carte le dit, il n'en reste rien.
             for p in &buches {
                 let _ = level.remove_block(h, *p, false);
@@ -1687,17 +1744,21 @@ fn bucher(h: &mut dyn ServerHost, level: LevelRef) {
             cartes::avancer(h, temoin, "gel", Voie::A, 1);
             return;
         }
-        Some(SuiteDuBucher::Attend) if !allume && b.brule > 0 && secondes() % 15 == 0 => {
-            eau::dire(h, temoin, "hiver_bucher_faiblit", vec![]);
-        }
         _ => {}
     }
-    *etat::verrou(&BUCHES) = buches;
+    retenir_le_bucher(buches, &tour);
+    ranimer_les_flammes(h, level);
 }
 
-/// Hook `block_burn` : le feu ne mange pas les bûches du bûcher avant l'aube.
+/// Hook `block_burn` : le feu ne mange pas les bûches du bûcher avant l'aube, ni les arbres qui le bordent.
 pub fn epargne_par_le_feu(pos: [i32; 3]) -> bool {
-    etat::verrou(&BUCHES).contains(&pos)
+    regles::pres_du_bucher(&etat::verrou(&BUCHES), pos)
+}
+
+/// Hook `block_spread` : le mod entretient ce feu toute une nuit, il ne gagne donc pas la forêt.
+pub fn feu_retenu(de: [i32; 3], vers: [i32; 3]) -> bool {
+    let buches = etat::verrou(&BUCHES);
+    regles::pres_du_bucher(&buches, de) && !regles::touche_le_bucher(&buches, vers)
 }
 
 /// La clé de la braise dans `minecraft:custom_data` : le tic de jeu où elle s'éteint.

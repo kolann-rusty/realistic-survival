@@ -81,13 +81,20 @@ MESSAGES = {
     "hiver_gel_recule": ("Le grand froid recule : l'air se radoucit en deux jours.", "The great cold recedes: the air will soften within two days."),
     "hiver_bucher_petit": ("Un bûcher demande plus de bois : %s bûches posées par vous et qui se touchent, sur %s.",
                            "A bonfire needs more wood: %s logs placed by you and touching each other, of %s."),
-    "hiver_bucher_dresse": ("Le bûcher est dressé (%s bûches). Gardez-le allumé du soir à l'aube.",
-                            "The bonfire is built (%s logs). Keep it lit from dusk to dawn."),
-    "hiver_bucher_nuit": ("La nuit tombe : gardez le bûcher allumé jusqu'à l'aube. Vous pouvez dormir à côté.",
-                          "Night falls: keep the bonfire lit until dawn. You may sleep beside it."),
-    "hiver_bucher_faiblit": ("Le bûcher s'est éteint : rallumez-le vite.", "The bonfire has gone out: relight it quickly."),
-    "hiver_bucher_eteint": ("Le bûcher est resté éteint : la nuit est perdue.", "The bonfire stayed out: the night is lost."),
-    "hiver_bucher_defait": ("Le bûcher est défait : %s bûches sur %s.", "The bonfire has come apart: %s logs of %s."),
+    "hiver_bucher_dresse": ("Le bûcher est dressé (%s bûches). Il tiendra jusqu'à l'aube, sous la pluie comme sous la neige : restez à moins "
+                            "de 128 blocs. L'eau, ou des bûches retirées, l'éteindraient.",
+                            "The bonfire is built (%s logs). It will hold until dawn, through rain and snow: stay within 128 blocks. "
+                            "Water, or logs taken away, would put it out."),
+    "hiver_bucher_nuit": ("La nuit tombe : le bûcher brûle jusqu'à l'aube. Vous pouvez dormir à côté.",
+                          "Night falls: the bonfire burns until dawn. You may sleep beside it."),
+    "hiver_bucher_noye": ("L'eau a éteint le bûcher. Retirez-la, puis rallumez-le : il doit brûler du soir à l'aube.",
+                          "Water has put the bonfire out. Remove it, then light it again: it must burn from dusk to dawn."),
+    "hiver_bucher_court": ("C'est l'aube, et le bûcher n'a pas brûlé toute la nuit auprès de vous : allumé trop tard, ou laissé seul. Il brûle "
+                           "encore : restez ce soir à moins de 128 blocs.",
+                           "It is dawn, and the bonfire did not burn all night with you beside it: lit too late, or left alone. It is still "
+                           "burning: stay within 128 blocks tonight."),
+    "hiver_bucher_defait": ("Le bûcher est défait, il s'éteint : %s bûches sur %s. Complétez-le, puis rallumez-le.",
+                            "The bonfire has come apart and goes out: %s logs of %s. Complete it, then light it again."),
     "hiver_bucher_brule": ("Le bûcher a brûlé toute la nuit.", "The bonfire burned all night."),
     "hiver_braise_conseil": ("Le grand hiver craint le feu d'ici : un pot de fleurs vide sur du magma ou du feu prend une braise.",
                              "The great winter fears the fire of this place: use an empty flower pot on magma or fire to take an ember."),

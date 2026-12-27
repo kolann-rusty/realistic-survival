@@ -2388,7 +2388,7 @@ pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::Monde
             if let Some(b) = &m.bucher {
                 ecrire_position(&mut c, "bucher", Some(b.pos));
                 ecrire_uuid(&mut c, "bucher_qui", b.qui);
-                for (cle, v) in [("bucher_brule", b.brule), ("bucher_heure", b.heure), ("bucher_tic", b.tic), ("bucher_feu", b.feu)] {
+                for (cle, v) in [("bucher_brule", b.brule), ("bucher_heure", b.heure), ("bucher_tic", b.tic), ("bucher_eau", i64::from(b.eau))] {
                     ecrire_i64(&mut c, cle, v);
                 }
             }
@@ -2416,7 +2416,7 @@ pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::Monde
                     brule: lire_i64(c, "bucher_brule", 0).clamp(0, 24_000),
                     heure: lire_tic(c, "bucher_heure"),
                     tic: lire_tic(c, "bucher_tic"),
-                    feu: lire_tic(c, "bucher_feu"),
+                    eau: lire_u32(c, "bucher_eau"),
                 }),
                 meute: lire_date(c, "meute"),
                 offrandes: Offrandes { derniere: lire_date(c, "offrande"), suite: lire_u32(c, "offrandes").min(1_000) },
@@ -3436,7 +3436,7 @@ mod tests {
         assert_eq!(tour(&HIVER_JOUEUR, &e), e);
         let m = MondeHiver {
             froid: Froid { part: 0.5, force: 1.5, vu: Some(3) },
-            bucher: Some(Bucher { pos: [1, 70, -3], qui: u128::MAX - 7, brule: 500, heure: 13_000, tic: 9, feu: 8 }),
+            bucher: Some(Bucher { pos: [1, 70, -3], qui: u128::MAX - 7, brule: 500, heure: 13_000, tic: 9, eau: 2 }),
             meute: Some(92),
             offrandes: Offrandes { derniere: Some(91), suite: 2 },
             convoi: true,
