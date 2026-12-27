@@ -106,7 +106,7 @@ pub(crate) fn monde() -> Option<Arc<CartesMonde>> {
     lire_verrou(&MONDE)
 }
 
-fn joueur_connu(uuid: u128) -> Option<Arc<CartesJoueur>> {
+pub(crate) fn joueur_connu(uuid: u128) -> Option<Arc<CartesJoueur>> {
     JOUEURS.read().unwrap_or_else(|e| e.into_inner()).get(&uuid).cloned()
 }
 
@@ -542,7 +542,7 @@ pub fn avancer(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, 
     progresser(h, joueur, id, voie, |p, objectif| p.avancer(voie, n, objectif));
 }
 
-fn progresser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, f: impl FnOnce(&mut Progres, u32) -> bool) {
+pub(crate) fn progresser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, f: impl FnOnce(&mut Progres, u32) -> bool) {
     let Some(m) = monde() else { return };
     let Some(c) = m.trouver(id).filter(|c| c.ouverte()) else { return };
     let (Some(carte), rang) = (c.carte(), c.rang()) else { return };

@@ -236,13 +236,16 @@ pub fn tempete_au_lieu(
     if sous_terre || !r.vent_souffle() {
         return 0.0;
     }
-    let tempete = match forcee() {
+    let forcee = forcee();
+    let tempete = match forcee {
         Some((kmh, _)) => kmh,
         None => tempete_d_aujourd_hui(m, d, meteo_jour)
             .map(|t| vent::vent_de_tempete(&t, m.fraction_jour()))
             .unwrap_or(0.0),
     };
-    vent::vent_de_tempete_au_lieu(tempete, biome, y, r.altitude_mer)
+    let au_lieu = vent::vent_de_tempete_au_lieu(tempete, biome, y, r.altitude_mer);
+    // « Les vents du midi » ne ménagent que les lieux abrités.
+    if forcee.is_none() && au_lieu > 0.0 && crate::jeu::cartes_ete::vents_du_midi(m).is_some() { au_lieu.max(tempete) } else { au_lieu }
 }
 
 /// La tempête du jour, tirée sur le jour du calendrier et non sur la date des saisons, figée quand
@@ -252,7 +255,8 @@ fn tempete_d_aujourd_hui(
     d: &crate::domaine::saisons::Date,
     meteo_jour: &meteo::MeteoJour,
 ) -> Option<vent::Tempete> {
-    vent::tempete_du_jour(m.graine, m.jour(), d.saison, meteo_jour)
+    // La carte « Les vents du midi » donne ses tempêtes, prévisions comprises.
+    crate::jeu::cartes_ete::vents_du_midi(m).or_else(|| vent::tempete_du_jour(m.graine, m.jour(), d.saison, meteo_jour))
 }
 
 /// La tempête déclenchée par un opérateur (`/survie tempete <km/h>`, pour les essais) : son vent et

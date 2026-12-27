@@ -269,6 +269,12 @@ fn effet_de_la_chambre(host: &mut dyn ServerHost, player: PlayerRef, v: &Vecue) 
         ecrire_message(host, player, "nuit_reveil_froid", vec![corps()]);
         return;
     }
+    // Cartes de l'été : un mauvais rêve ne repose pas ; sous la belle étoile, dehors vaut une chambre chaude.
+    match crate::jeu::cartes_ete::nuit_du_dormeur(host, player, v.piece) {
+        crate::jeu::cartes_ete::Nuit::Ordinaire => {}
+        crate::jeu::cartes_ete::Nuit::Volee => return,
+        crate::jeu::cartes_ete::Nuit::BelleEtoile => return coeur_dore(host, player),
+    }
     let (cle, args): (&str, Vec<Text>) = match regles::chambre(b.chambre) {
         Chambre::Chaude => {
             coeur_dore(host, player);

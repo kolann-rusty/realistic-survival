@@ -298,7 +298,9 @@ fn passe(host: &dyn Host, stack: &ItemStack, maintenant: i64, lieu: Lieu) -> Opt
     let id = stack.item().id(host);
     let m = lu(stack).unwrap_or(Marque::fraiche(maintenant));
     let lieu = Lieu { t: temperature_du_passage(m.t, lieu.t), ..lieu };
-    vieillir(&id, m.etat(), maintenant.saturating_sub(m.vu), lieu)
+    let apres = vieillir(&id, m.etat(), maintenant.saturating_sub(m.vu), lieu)?;
+    // « Les mouches », des deux côtés : l'infobulle dit le même âge que le serveur.
+    Some(crate::jeu::cartes_ete::avec_les_mouches(&id, m.age, apres, lieu.t))
 }
 
 /// L'âge de l'aliment tenu, maintenant, à la température `t` du joueur ; 0 sans calendrier.

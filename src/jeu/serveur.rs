@@ -305,7 +305,8 @@ pub fn date_et_meteo(m: &ContexteMonde, r: &Reglages) -> (Date, meteo::MeteoJour
     let meteo = if r.modules.meteo {
         m.meteo
     } else {
-        meteo::MeteoJour::default()
+        // Les cartes des saisons agissent aussi sans météo.
+        meteo::MeteoJour { cartes: m.meteo.cartes, ..meteo::MeteoJour::default() }
     };
     (d, meteo)
 }
@@ -512,6 +513,8 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
         // (`meteo::pleut_ici`), et le jeu, qui n'a qu'une météo, garde celle-ci.
         m.meteo = meteo::du_jour(m.graine, &aujourd_hui, &demain);
         m.meteo_demain = meteo::du_jour(m.graine, &demain, &apres);
+        // Cartes de l'été : la sécheresse retient la pluie, l'eau d'en dessous la rappelle.
+        crate::jeu::cartes_ete::regler_le_ciel(&mut m.meteo, &mut m.meteo_demain);
         m.jour_meteo = jour;
         if r.modules.meteo {
             // Jusqu'au prochain lever, en tics réels : le temps du jeu se compte à la vitesse 1.
@@ -538,6 +541,9 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
             annoncer_la_mousson(host, level);
         }
     }
+    // Ce que les cartes ajoutent à l'air : aujourd'hui et à l'aube prochaine, une seule valeur.
+    let ecart = crate::jeu::cartes_ete::decalage_de_l_air();
+    (m.meteo.cartes, m.meteo_demain.cartes) = (ecart, ecart);
     {
         let mut g = etat::verrou(&PARTAGE.monde);
         *g = m;
@@ -1062,6 +1068,8 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
             ..Symptomes::default()
         }
     };
+    // Cartes de l'été : insolation, fièvre des marais.
+    let symptomes = if creatif { symptomes } else { crate::jeu::cartes_ete::alourdir(uuid, seconde, symptomes) };
 
     // Corps.
     let nourri = faim > SEUIL_MANQUE;
@@ -1539,7 +1547,7 @@ pub fn objet_consomme(host: &mut dyn ServerHost, entite: Option<i32>, stack: &It
                 contaminer(
                     &mut e,
                     uuid,
-                    p.risque(r.chance_contamination),
+                    crate::jeu::cartes_ete::risque_de_l_eau(p, p.risque(r.chance_contamination)),
                     p.gravite(),
                     &r,
                 );
@@ -1888,7 +1896,7 @@ fn place_pour_une_bete(maintenant: i64) -> bool {
 
 /// Une bête d'élevage (A1) : nommée, tenue en laisse, apprivoisée, née d'un couple ou déjà nourrie
 /// (étiquette), ou à 16 blocs d'une litière ou d'un râtelier garni.
-fn est_d_elevage(host: &dyn mod_api::Host, ent: mod_api::EntityRef, level: LevelRef, p: [i32; 3]) -> bool {
+pub(crate) fn est_d_elevage(host: &dyn mod_api::Host, ent: mod_api::EntityRef, level: LevelRef, p: [i32; 3]) -> bool {
     let vivant = LivingRef::new(ent);
     ent.tags(host).is_some_and(|t| t.iter().any(|t| t == ETIQUETTE_ELEVAGE))
         || vivant.is_tamed(host).unwrap_or(false)

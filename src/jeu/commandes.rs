@@ -118,6 +118,10 @@ pub fn executer(
             // La tempête du jour suit le bulletin du jour, avant la mesure au lieu (revue E1, E17).
             let tempete = joueur.and_then(|p| crate::jeu::vent::ligne_tempete(host, p));
             meteo_du_jour(host, joueur.map(|p| p.uuid()), tempete);
+            // La canicule et la sécheresse (cartes de l'été).
+            for ligne in crate::jeu::cartes_ete::lignes_meteo() {
+                let _ = host.commands().feedback(ligne);
+            }
             // Le vent chez le joueur (lot « vent ») : fort, d'ouest, en rafales.
             if let Some(texte) = joueur.and_then(|p| crate::jeu::vent::ligne_meteo(host, p)) {
                 let _ = host.commands().feedback(texte);
