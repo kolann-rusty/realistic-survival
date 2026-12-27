@@ -358,7 +358,7 @@ fn chauffer(h: &mut dyn ServerHost, ici: LevelRef, m: &ContexteMonde, maintenant
     ECART.store(ecart.to_bits(), Relaxed);
     if active && regles::asseche_les_mares(part, m.ciel_du_jour().heure_horloge(m.day_time)) {
         for j in ici.online_players(h).unwrap_or_default() {
-            assecher_une_mare(h, ici, j);
+            assecher_les_mares(h, ici, j);
         }
     } else if !active && part <= 0.0 {
         remplir_les_mares(h, ici);
@@ -371,19 +371,28 @@ fn voisin(p: [i32; 3], d: [i32; 3]) -> [i32; 3] {
     [p[0] + d[0], p[1] + d[1], p[2] + d[2]]
 }
 
-/// Une colonne au hasard autour du joueur : si c'est une mare, une vraie, elle part d'un seul coup (une
-/// eau laissée se referait aussitôt). Ni rivière, ni mer, ni marais, ni bassin bâti, ni rigole d'un champ.
-fn assecher_une_mare(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef) {
+/// Chaque seconde, quelques colonnes autour du joueur, pour un coût fixe : le tour de ses environs prend moins de trois
+/// minutes.
+fn assecher_les_mares(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef) {
     let Some(p) = joueur.entity().block_position(h) else { return };
-    let mut a = alea(joueur.uuid() as u64);
-    let col = (p[0] + a.entre(-48.0, 48.0) as i32, p[2] + a.entre(-48.0, 48.0) as i32);
-    let Some(Some(y)) = h.surface_heights(OVERWORLD, &[col], Heightmap::MotionBlocking).ok().and_then(|v| v.first().copied()) else {
-        return;
-    };
-    let depart = [col.0, y - 1, col.1];
-    if nom_du_bloc(h, ici, depart).as_deref() != Some("minecraft:water") {
-        return;
+    let colonnes: Vec<(i32, i32)> = regles::colonnes_des_mares(etat::game_time() / 20, [p[0], p[2]]).collect();
+    let Ok(hauteurs) = h.surface_heights(OVERWORLD, &colonnes, Heightmap::MotionBlocking) else { return };
+    let mut eaux = 0;
+    for (c, y) in colonnes.into_iter().zip(hauteurs) {
+        let Some(depart) = y.map(|y| [c.0, y - 1, c.1]) else { continue };
+        if nom_du_bloc(h, ici, depart).as_deref() == Some("minecraft:water") {
+            assecher_une_mare(h, ici, depart);
+            eaux += 1;
+            if eaux >= regles::EAUX_PAR_SECONDE {
+                return;
+            }
+        }
     }
+}
+
+/// L'eau en `depart` : si c'est une mare, une vraie, elle part d'un seul coup (une eau laissée se referait aussitôt).
+/// Ni rivière, ni mer, ni marais, ni bassin bâti, ni rigole d'un champ.
+fn assecher_une_mare(h: &mut dyn ServerHost, ici: LevelRef, depart: [i32; 3]) {
     let biome = ici.biome_at(h, depart).unwrap_or_default();
     if !regles::eau_dormante(&biome) || biome.contains("swamp") {
         return;

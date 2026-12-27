@@ -87,6 +87,27 @@ pub const MARES_RETENUES: usize = 2048;
 pub const PART_POUR_ASSECHER: f32 = 0.9;
 pub const HEURES_SECHES: (f32, f32) = (12.0, 19.0);
 
+/// Autour du joueur, les mares se cherchent jusqu'à tant de blocs, une colonne sur deux dans chaque sens.
+const PORTEE_DES_MARES: i32 = 48;
+/// Colonnes regardées par seconde : le tour prend deux minutes et demie.
+pub const COLONNES_PAR_SECONDE: usize = 16;
+/// Et parmi elles, les eaux suivies de proche en proche : au bord d'un lac, elles en seraient toutes.
+pub const EAUX_PAR_SECONDE: usize = 8;
+
+/// Les colonnes à regarder à cette seconde. Une mare de deux blocs de côté en a toujours une dans le tour ; un
+/// filet d'eau d'un bloc de large, au bout de quatre, chaque tour se décalant d'un bloc.
+pub fn colonnes_des_mares(seconde: i64, centre: [i32; 2]) -> impl Iterator<Item = (i32, i32)> {
+    let cote = i64::from(PORTEE_DES_MARES) + 1;
+    let total = cote * cote;
+    let premiere = seconde.max(0).saturating_mul(COLONNES_PAR_SECONDE as i64);
+    (premiere..premiere.saturating_add(COLONNES_PAR_SECONDE as i64)).map(move |n| {
+        // Dans le désordre : le joueur ne voit pas une ligne avancer. 1 009 et 49² n'ont aucun diviseur commun.
+        let (rang, tour) = (n % total * 1_009 % total, (n / total % 4) as i32);
+        let sur = |c: i32, k: i64, pas: i32| (c & !1) - PORTEE_DES_MARES + 2 * k as i32 + pas;
+        (sur(centre[0], rang % cote, tour & 1), sur(centre[1], rang / cote, tour >> 1))
+    })
+}
+
 /// L'heure et la chaleur assèchent-elles les mares ?
 pub fn asseche_les_mares(part: f32, horloge: f32) -> bool {
     part >= PART_POUR_ASSECHER && entre_heures(horloge, HEURES_SECHES)
@@ -934,6 +955,26 @@ mod tests {
         assert_eq!(dur.ecart_a(3 * JOUR), CANICULE_MAX);
         assert_eq!(Chaleur { ecart: f32::NAN, ..dur }.ecart_a(3 * JOUR), 0.0);
         assert!(asseche_les_mares(1.0, 14.0) && !asseche_les_mares(0.5, 14.0) && !asseche_les_mares(1.0, 8.0));
+    }
+
+    #[test]
+    fn une_mare_proche_se_trouve_en_moins_de_trois_minutes() {
+        use std::collections::HashSet;
+        // Un tour entier prend 151 secondes ; pris en route, deux tours suffisent toujours.
+        for (debut, duree, centre) in [(0, 151, [0, 0]), (1_234_567, 302, [-301, 77])] {
+            let vues: HashSet<(i32, i32)> = (debut..debut + duree).flat_map(|s| colonnes_des_mares(s, centre)).collect();
+            for dx in (-45..45).step_by(3) {
+                for dz in (-45..45).step_by(5) {
+                    let mare = (0..4).map(|k| (centre[0] + dx + k % 2, centre[1] + dz + k / 2));
+                    assert!(mare.into_iter().any(|c| vues.contains(&c)), "mare en {dx} {dz}");
+                }
+            }
+            assert!(vues.iter().all(|c| (c.0 - centre[0]).abs() <= 50 && (c.1 - centre[1]).abs() <= 50));
+        }
+        // Un filet d'eau d'un bloc finit par se voir aussi.
+        let vues: HashSet<(i32, i32)> = (0..604).flat_map(|s| colonnes_des_mares(s, [0, 0])).collect();
+        assert!((-40..40).all(|x| vues.contains(&(x, 7))));
+        assert_eq!(colonnes_des_mares(-5, [0, 0]).count(), COLONNES_PAR_SECONDE);
     }
 
     #[test]

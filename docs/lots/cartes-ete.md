@@ -70,7 +70,7 @@ puis `/survie cartes commencer`. ★ : repose sur un crochet ou un appel jamais 
 |---|---|
 | Ouvrir un monde de l'alpha.4 sans carte d'été | Rien ne change, aucune erreur au journal |
 | `poser canicule`, commencer, `/survie meteo` ; `/time add 24000`, puis encore | « Canicule : 5 °C », puis 10 ; le HUD suit. Sous terre, rien |
-| Le même au bout de deux jours, l'après-midi, près d'une petite mare | ★ Elle disparaît d'un coup, sans se refaire. Un étang, une rivière, un puits bordé de pavés restent |
+| Le même au bout de deux jours, l'après-midi, près d'une petite mare | ★ Elle disparaît d'un coup en une à trois minutes, sans se refaire. Un étang, une rivière, un puits bordé de pavés restent |
 | `/survie cartes conjurer canicule`, `/time add 48000` | L'air revient à la normale, la mare aussi |
 | Mer gelée, puis 8 glaces bleues dans une rivière près de chez soi | Chacune fond en 10 s, progrès 8 sur 8, carte conjurée |
 | `poser vents`, commencer, `/survie meteo` le matin | Une tempête prévue entre 11 h et 18 h ; à l'heure dite, elle pousse aussi en plaine |
