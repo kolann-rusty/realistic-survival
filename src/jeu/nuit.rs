@@ -55,6 +55,8 @@ struct Memoire {
     coeurs: HashMap<u128, i64>,
     /// Jour où la nuit froide a été annoncée au joueur.
     annonces: HashMap<u128, i64>,
+    /// Le dernier « trop froid pour dormir » de chaque joueur : son tic et sa réponse.
+    couchers: HashMap<u128, (i64, bool)>,
 }
 
 static MEMOIRE: Mutex<Option<Memoire>> = Mutex::new(None);
@@ -73,6 +75,7 @@ pub fn oublier(uuid: u128) {
         m.reveils.remove(&uuid);
         m.coeurs.remove(&uuid);
         m.annonces.remove(&uuid);
+        m.couchers.remove(&uuid);
     });
 }
 
@@ -381,6 +384,15 @@ pub fn lit_du_joueur(host: &dyn ServerHost, player: PlayerRef) -> Option<[i32; 3
     Some([p.x, p.y, p.z])
 }
 
+/// La réponse à un joueur qui se couche vaut une seconde et demie : la chercher joue une nuit entière, et un client
+/// peut cliquer cent fois par tic.
+const REPONSE_DU_LIT: i64 = 30;
+
+/// La réponse encore valable au tic `tic`.
+fn reponse_gardee(gardee: Option<(i64, bool)>, tic: i64) -> Option<bool> {
+    gardee.filter(|(t, _)| (0..REPONSE_DU_LIT).contains(&tic.saturating_sub(*t))).map(|(_, refuse)| refuse)
+}
+
 /// Un joueur se couche : refusé s'il est si froid qu'il se réveillerait aussitôt. Vrai s'il est refusé.
 pub fn coucher_refuse(host: &mut dyn ServerHost, uuid: u128, lit: [i32; 3]) -> bool {
     let r = etat::reglages();
@@ -390,9 +402,14 @@ pub fn coucher_refuse(host: &mut dyn ServerHost, uuid: u128, lit: [i32; 3]) -> b
     let Some(player) = host.player(uuid) else { return false };
     let froid = serveur::lire(host, &JOUEUR, Holder::Player(uuid)).is_some_and(|e| e.t_corps < regles::T_REVEIL + 0.3);
     let Some(dimension) = player.dimension(host).map(|d| d.to_string()).filter(|_| froid) else { return false };
+    let tic = etat::game_time();
+    if let Some(refuse) = memoire(|m| reponse_gardee(m.couchers.get(&uuid).copied(), tic)) {
+        return refuse;
+    }
     let day_time = etat::monde().day_time;
     let matin = day_time - day_time.rem_euclid(24_000) + 24_000;
     let refuse = jouer(host, &dimension, uuid, Some(lit), day_time, matin).is_some_and(|v| v.bilan.reveille && v.bilan.secondes < 60.0);
+    memoire(|m| m.couchers.insert(uuid, (tic, refuse)));
     if refuse {
         dire(host, player, "nuit_trop_froid", vec![]);
     }
@@ -411,6 +428,15 @@ mod tests {
         assert_eq!(heure_apres("autre", 13_000, 24_000, 0.0), 13_000);
         assert_eq!(heure_apres("autre", 13_000, 24_000, 1.0e9), 24_000);
         assert_eq!(heure_apres("autre", 13_000, 12_000, 5.0), 13_000);
+    }
+
+    #[test]
+    fn la_reponse_du_lit_se_garde_une_seconde_et_demie() {
+        assert_eq!(reponse_gardee(None, 100), None);
+        assert_eq!(reponse_gardee(Some((100, true)), 100), Some(true));
+        assert_eq!(reponse_gardee(Some((100, false)), 129), Some(false));
+        assert_eq!(reponse_gardee(Some((100, true)), 130), None);
+        assert_eq!(reponse_gardee(Some((100, true)), 5), None, "le temps du jeu a reculé");
     }
 
     #[test]
