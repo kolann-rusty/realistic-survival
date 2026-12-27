@@ -120,6 +120,8 @@ MESSAGES = {
     "automne_pillards_repousses": ("La patrouille est repoussée : ils n'ont rien pris.", "The patrol is beaten back: they took nothing."),
     "automne_pillards_coffre": ("Les pillards ont forcé le coffre en %s : %s vivres de moins. À la cave, ils ne les auraient pas trouvés.",
                                 "The pillagers forced the chest at %s: %s food items gone. In a cellar, they would not have found them."),
+    "automne_pillards_coffre_voisin": ("Les pillards ont forcé un coffre de la maison : %s vivres de moins.",
+                                       "The pillagers forced a chest of the house: %s food items gone."),
     "automne_pillards_bete": ("Un pillard emmène une bête (%s) dont l'enclos était ouvert. Rattrapez-le !",
                               "A pillager is taking an animal (%s) whose pen was open. Catch him!"),
     "automne_pillards_chien": ("Votre chien a donné l'alerte : ils n'ont pas osé approcher des bêtes.",

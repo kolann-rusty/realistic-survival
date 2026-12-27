@@ -29,10 +29,12 @@ use crate::domaine::conservation::{self, Vieilli};
 use crate::domaine::corps::EtatCorps;
 use crate::domaine::lieux::{self as geo, But};
 use crate::domaine::meteo::Hasard;
+use crate::domaine::retour::y_habite;
 use crate::domaine::saisons::Saison;
 use crate::domaine::{air, elevage, meteo, saisons, vent};
 use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, VENT};
 use crate::jeu::lieux::{self, NETHER, Recherche, SURFACE};
+use crate::jeu::nuit::lit_du_joueur;
 use crate::jeu::{cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
 
 /// Ce que donne une bûche malade.
@@ -60,6 +62,8 @@ struct BilanDesRats {
 
 /// Une patrouille en marche.
 struct Patrouille {
+    /// Celui dont c'est la maison : lui seul apprend où est le coffre forcé.
+    joueur: u128,
     maison: [i32; 3],
     membres: Vec<u32>,
     depuis: i64,
@@ -799,6 +803,12 @@ const HAUTEUR_DES_RATS: i32 = 16;
 /// Coffres visités par seconde.
 const COFFRES_PAR_SECONDE: usize = 2;
 
+/// La maison d'un joueur, si son lit est tout près : les rats et les pillards n'en visent pas d'autre. Une boussole
+/// reliée à la magnétite d'un autre joueur ne les envoie donc pas chez lui.
+fn chez_lui(h: &dyn ServerHost, joueur: PlayerRef) -> Option<[i32; 3]> {
+    cartes::maison(h, joueur).filter(|m| y_habite(lit_du_joueur(h, joueur), *m))
+}
+
 /// À l'aube, une fois : les coffres proches de la maison des joueurs présents ; puis deux par seconde.
 fn ronde_des_rats(h: &mut dyn ServerHost, ici: LevelRef) {
     let jour = jour();
@@ -822,7 +832,7 @@ fn ronde_des_rats(h: &mut dyn ServerHost, ici: LevelRef) {
 fn passer_la_nuit_des_rats(h: &mut dyn ServerHost, ici: LevelRef) -> usize {
     let mut maisons: Vec<[i32; 3]> = Vec::new();
     for j in ici.online_players(h).unwrap_or_default() {
-        if let Some(m) = cartes::maison(h, j).filter(|m| maisons.iter().all(|a| geo::distance(*a, *m) > 48.0)) {
+        if let Some(m) = chez_lui(h, j).filter(|m| maisons.iter().all(|a| geo::distance(*a, *m) > 48.0)) {
             maisons.push(m);
         }
     }
@@ -931,7 +941,7 @@ fn visiter(h: &mut dyn ServerHost, ici: LevelRef, coffre: [i32; 3], maison: [i32
 fn dire_le_bilan_des_rats(h: &mut dyn ServerHost, ici: LevelRef) {
     let bilans = mem(|m| std::mem::take(&mut m.ronde.bilans));
     for j in ici.online_players(h).unwrap_or_default() {
-        let Some(b) = cartes::maison(h, j).and_then(|m| bilans.iter().find(|(a, _)| geo::distance(**a, m) <= 48.0).map(|(_, b)| *b)) else {
+        let Some(b) = chez_lui(h, j).and_then(|m| bilans.iter().find(|(a, _)| geo::distance(**a, m) <= 48.0).map(|(_, b)| *b)) else {
             continue;
         };
         if let Some((p, faute)) = b.exemple {
@@ -1332,9 +1342,9 @@ fn pillards(h: &mut dyn ServerHost, ici: LevelRef, m: &CartesMonde) {
 }
 
 /// Un joueur dans la région de sa maison, et cette maison.
-fn present(h: &dyn Host, ici: LevelRef) -> Option<(PlayerRef, [i32; 3])> {
+fn present(h: &dyn ServerHost, ici: LevelRef) -> Option<(PlayerRef, [i32; 3])> {
     ici.online_players(h)?.into_iter().filter(|j| vivant(h, *j)).find_map(|j| {
-        let (p, m) = (j.entity().block_position(h)?, cartes::maison(h, j)?);
+        let (p, m) = (j.entity().block_position(h)?, chez_lui(h, j)?);
         (geo::distance(p, m) <= regles::REGION && ici.is_loaded(h, m)).then_some((j, m))
     })
 }
@@ -1373,16 +1383,20 @@ fn envoyer(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef, maison: [i3
     joueur.play_sound(h, "minecraft:event.raid.horn", SoundSource::Hostile, 1.0, 1.0);
     prevenir_pres(h, ici, maison, "automne_pillards_arrivent", vec![dir]);
     serveur::journal(&format!("pillards : {} partent de {d:?} vers {maison:?}", membres.len()));
-    mem(|m| m.patrouille = Some(Patrouille { maison, membres, depuis: etat::game_time(), vers, fuite: None }));
+    mem(|m| m.patrouille = Some(Patrouille { joueur: joueur.uuid(), maison, membres, depuis: etat::game_time(), vers, fuite: None }));
     true
 }
 
 fn prevenir_pres(h: &mut dyn ServerHost, ici: LevelRef, maison: [i32; 3], cle: &str, args: Vec<Text>) {
-    for j in ici.online_players(h).unwrap_or_default() {
-        if j.entity().block_position(h).is_some_and(|p| geo::distance(p, maison) <= regles::REGION + 32.0) {
-            eau::ecrire(h, j, cle, args.clone());
-        }
+    for j in presents(h, ici, maison) {
+        eau::ecrire(h, j, cle, args.clone());
     }
+}
+
+/// Les joueurs assez près de la maison pour voir la patrouille.
+fn presents(h: &dyn Host, ici: LevelRef, maison: [i32; 3]) -> Vec<PlayerRef> {
+    let pres = |j: &PlayerRef| j.entity().block_position(h).is_some_and(|p| geo::distance(p, maison) <= regles::REGION + 32.0);
+    ici.online_players(h).unwrap_or_default().into_iter().filter(pres).collect()
 }
 
 /// Une seconde de la patrouille ; `None` : c'est fini.
@@ -1435,7 +1449,13 @@ fn piller(h: &mut dyn ServerHost, ici: LevelRef, p: &Patrouille, maintenant: i64
         let n: u32 = butin.iter().map(ItemStack::count).sum();
         ici.play_sound(h, "minecraft:block.chest.open", centre(c), SoundSource::Blocks, 1.0, 0.8);
         let lieu = Text::literal(format!("{} {} {}", c[0], c[1], c[2]));
-        prevenir_pres(h, ici, p.maison, "automne_pillards_coffre", vec![lieu, nombre(n)]);
+        for j in presents(h, ici, p.maison) {
+            if j.uuid() == p.joueur {
+                eau::ecrire(h, j, "automne_pillards_coffre", vec![lieu.clone(), nombre(n)]);
+            } else {
+                eau::ecrire(h, j, "automne_pillards_coffre_voisin", vec![nombre(n)]);
+            }
+        }
     }
     // Le voleur : le plus proche de la bête, ou de la maison.
     let pres_de = bete.and_then(|b| b.block_position(h)).unwrap_or(p.maison);

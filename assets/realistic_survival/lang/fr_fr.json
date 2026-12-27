@@ -1765,5 +1765,6 @@
   "infobulle.realistic_survival.bon_sel": "Bon sel : se garde 50 %% plus longtemps.",
   "infobulle.realistic_survival.bon_sel_double": "Bon sel : se garde deux fois plus longtemps.",
   "message.realistic_survival.retour_boussole_a_refaire": "Votre boussole a déjà été remplacée cette saison : retrouvez-la, ou fabriquez-en une et reliez-la à votre magnétite. Le prochain présage vous rendra ce qui vous manque.",
-  "message.realistic_survival.retour_magnetite_a_refaire": "Votre magnétite n'est ni posée chez vous ni dans votre sac : retrouvez-la, ou fabriquez-en une. Le prochain présage vous rendra ce qui vous manque."
+  "message.realistic_survival.retour_magnetite_a_refaire": "Votre magnétite n'est ni posée chez vous ni dans votre sac : retrouvez-la, ou fabriquez-en une. Le prochain présage vous rendra ce qui vous manque.",
+  "message.realistic_survival.automne_pillards_coffre_voisin": "Les pillards ont forcé un coffre de la maison : %s vivres de moins."
 }

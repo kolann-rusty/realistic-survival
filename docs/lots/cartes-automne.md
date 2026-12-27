@@ -64,7 +64,8 @@ reçue, la souche et les pousses ; `/survie automne essai cor|pillards|rats` jou
 - Le tirage ne vérifie pas qu'un bois sain existe à portée avant « Le mal du bois » (garde-fou « Aucune partie bloquée »).
 - « Enduit, serviette, chemins couverts » contre les rhumatismes : ce sont les objets déjà dans le mod.
 - Les « repas d'expédition » n'existent pas dans cette branche. Leur code devra lire `cartes_automne::sans_bonus(uuid)`.
-- Rats et pillards n'agissent que dans les chunks chargés.
+- Rats et pillards n'agissent que dans les chunks chargés, et ne visent que la maison d'un joueur dont le lit est à
+  moins de 64 blocs de sa magnétite ; lui seul lit la position du coffre forcé par les pillards.
 - Un champignon ou une bûche posés avant cette version ne sont pas retenus : une bûche d'une maison ancienne, collée au
   feuillage d'un arbre, tomberait vermoulue.
 - Le bon sel ne compte pas dans le rattrapage d'une reconnexion après un arrêt brutal.

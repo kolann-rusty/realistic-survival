@@ -1765,5 +1765,6 @@
   "infobulle.realistic_survival.bon_sel": "Good salt: keeps 50%% longer.",
   "infobulle.realistic_survival.bon_sel_double": "Good salt: keeps twice as long.",
   "message.realistic_survival.retour_boussole_a_refaire": "Your compass was already replaced this season: find it, or craft one and bind it to your lodestone. The next omen will give back what you lack.",
-  "message.realistic_survival.retour_magnetite_a_refaire": "Your lodestone is neither placed at home nor in your bag: find it, or craft one. The next omen will give back what you lack."
+  "message.realistic_survival.retour_magnetite_a_refaire": "Your lodestone is neither placed at home nor in your bag: find it, or craft one. The next omen will give back what you lack.",
+  "message.realistic_survival.automne_pillards_coffre_voisin": "The pillagers forced a chest of the house: %s food items gone."
 }
