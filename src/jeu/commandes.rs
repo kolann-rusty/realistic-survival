@@ -11,7 +11,7 @@ use crate::domaine::maladie::{Maladie, Stade};
 use crate::domaine::meteo;
 use crate::domaine::reglages::{Difficulte, ModeleHabitat};
 use crate::domaine::saisons::date;
-use crate::jeu::etat::{self, JOUEUR};
+use crate::jeu::etat::{self, JOUEUR, Piece};
 use crate::jeu::eau::message;
 use crate::jeu::{format, langue, serveur};
 
@@ -441,7 +441,7 @@ fn modifier(host: &mut dyn ServerHost, uuid: u128, f: impl FnOnce(&mut etat::Eta
     let avant = e.clone();
     f(&mut e);
     let change = e != avant;
-    JOUEUR.set(host.attachments(), uuid, e).ok()?;
+    JOUEUR.mettre(host.attachments(), Holder::Player(uuid), e).ok()?;
     Some(change)
 }
 

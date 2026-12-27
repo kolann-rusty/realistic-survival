@@ -286,6 +286,8 @@ impl Hooks for RealisticSurvival {
     fn player_leaving(&self, host: &mut dyn ServerHost, event: &mut PlayerLeavingEvent<'_>) {
         fraicheur::deconnexion(host, event.player);
         serveur::air_neuf(host, event.player);
+        // Parti avant la fin de son chargement : son état attendait, il se garde.
+        serveur::liberer_les_envois(host, event.player);
     }
 
     /// Le client a fini de charger : l'attente d'arrivée se termine (`serveur::client_charge`).
@@ -507,6 +509,9 @@ impl Hooks for RealisticSurvival {
     fn server_stopping(&self, host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppingEvent) {
         // L'horloge repart à la vitesse du jeu avant la sauvegarde de fin (lot « jour »).
         jeu::jour::arret(host);
+        for uuid in etat::joueurs_retenus() {
+            serveur::liberer_les_envois(host, uuid);
+        }
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppedEvent) {

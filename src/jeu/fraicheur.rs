@@ -980,7 +980,7 @@ static OUVERTS: LazyLock<Mutex<HashMap<u128, [i32; 3]>>> = LazyLock::new(|| Mute
 /// Un menu s'ouvre (`pos` : son bloc, s'il en a un) : la température d'un conteneur à objets est
 /// envoyée au client du joueur (`etat::CONTENEUR`), qui l'écrit dans le titre
 /// (`titre_du_conteneur`) ; un autre menu efface celle d'avant. Module coupé, rien. Pendant
-/// l'attente d'arrivée, rien ne s'écrit dans l'état synchronisé (`serveur::ATTENTE_D_ARRIVEE`).
+/// l'attente d'arrivée, rien ne se montre (`serveur::en_arrivee`).
 pub fn montrer_temperature(host: &mut dyn ServerHost, player: PlayerRef, pos: Option<[i32; 3]>) {
     let uuid = player.uuid();
     if serveur::en_arrivee(uuid) {

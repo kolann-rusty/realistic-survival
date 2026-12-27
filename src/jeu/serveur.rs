@@ -98,6 +98,7 @@ pub fn depart(uuid: u128) {
     regeneration_coupee().retain(|_, u| *u != uuid);
     etat::verrou(&REGENERATION_RALENTIE).retain(|_, (u, _)| *u != uuid);
     etat::verrou(&ARRIVEES).remove(&uuid);
+    etat::oublier_les_envois(uuid);
     etat::verrou(&AUBES).remove(&uuid);
 }
 
@@ -184,47 +185,73 @@ fn noter_les_aubes(
     }
 }
 
-/// Tics d'attente au plus après l'arrivée d'un joueur (1 min) : le serveur lui envoie alors ses chunks, et la
-/// connexion n'a plus de place. Pendant ce temps, le mod n'écrit rien dans son état synchronisé et
-/// ne pose rien au sol autour de lui. Une synchronisation refusée (« Backpressure ») laisse non
-/// envoyés tous les autres changements du joueur, et la connexion s'est coupée dans la même
-/// seconde (essais du 14/12, du 16/12 et du 27/12/2026 : cinq secondes ne suffisaient pas quand le
-/// chargement est lourd). L'attente finit d'ordinaire bien avant : `client_charge`.
+/// Tics d'attente au plus après l'arrivée d'un joueur (1 min) avant d'envoyer quoi que ce soit : le serveur lui
+/// envoie alors ses chunks, et la connexion n'a plus de place. Pendant ce temps, ce que le mod écrit dans son état
+/// synchronisé est retenu (`etat::retenir_les_envois`) et il ne pose pas de neige autour de lui. Une
+/// synchronisation refusée (« Backpressure ») laisse non envoyés tous les autres changements du joueur, et la
+/// connexion s'est coupée dans la même seconde (essais du 14/12, du 16/12 et du 27/12/2026 : cinq secondes ne
+/// suffisaient pas quand le chargement est lourd). L'attente finit d'ordinaire bien avant : `client_charge`.
 pub const ATTENTE_D_ARRIVEE: u32 = 1200;
 
 /// Ce qu'il reste à attendre une fois que le client dit avoir chargé le monde (2 s).
 pub const ATTENTE_APRES_CHARGEMENT: u32 = 40;
 
-/// Les joueurs arrivés depuis peu et le nombre de tics qu'il leur reste à attendre.
-static ARRIVEES: LazyLock<Mutex<HashMap<u128, u32>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Le corps, lui, vit au bout de cinq secondes quoi que dise le client : un client modifié qui ne signalerait jamais
+/// son chargement n'y gagne pas une minute sans froid ni soif à chaque connexion.
+pub const ATTENTE_DU_CORPS: u32 = 100;
+
+#[derive(Clone, Copy)]
+struct Arrivee {
+    /// Tics passés depuis la connexion, et ceux qui restent avant d'envoyer.
+    ecoules: u32,
+    reste: u32,
+}
+
+/// Les joueurs arrivés depuis peu.
+static ARRIVEES: LazyLock<Mutex<HashMap<u128, Arrivee>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Un joueur se connecte : son attente commence.
 pub fn arrivee(uuid: u128) {
-    etat::verrou(&ARRIVEES).insert(uuid, ATTENTE_D_ARRIVEE);
+    etat::verrou(&ARRIVEES).insert(uuid, Arrivee { ecoules: 0, reste: ATTENTE_D_ARRIVEE });
+    etat::retenir_les_envois(uuid);
 }
 
 /// Le client a fini de charger le monde autour du joueur : l'attente se termine bientôt.
 pub fn client_charge(uuid: u128) {
-    if let Some(reste) = etat::verrou(&ARRIVEES).get_mut(&uuid) {
-        *reste = (*reste).min(ATTENTE_APRES_CHARGEMENT);
+    if let Some(a) = etat::verrou(&ARRIVEES).get_mut(&uuid) {
+        a.reste = a.reste.min(ATTENTE_APRES_CHARGEMENT);
     }
 }
 
-/// Un tic du joueur : son attente avance d'un tic, et finit à zéro.
-fn avancer_l_arrivee(uuid: u128) {
-    let mut a = etat::verrou(&ARRIVEES);
-    if let Some(reste) = a.get_mut(&uuid) {
-        *reste = reste.saturating_sub(1);
-        if *reste == 0 {
-            a.remove(&uuid);
-        }
+/// Un tic du joueur : son attente avance d'un tic. Vrai quand elle finit.
+fn avancer_l_arrivee(uuid: u128) -> bool {
+    let mut t = etat::verrou(&ARRIVEES);
+    let Some(a) = t.get_mut(&uuid) else { return false };
+    a.ecoules = a.ecoules.saturating_add(1);
+    a.reste = a.reste.saturating_sub(1);
+    let finie = a.reste == 0;
+    if finie {
+        t.remove(&uuid);
     }
+    finie
 }
 
-/// Le joueur est-il encore dans son attente d'arrivée ? Un joueur déjà connecté au chargement du
-/// mod n'en a pas.
+/// Le corps du joueur attend-il encore ? Cinq secondes au plus. Un joueur déjà connecté au chargement du mod n'attend
+/// pas.
 pub fn en_arrivee(uuid: u128) -> bool {
+    etat::verrou(&ARRIVEES).get(&uuid).is_some_and(|a| a.ecoules < ATTENTE_DU_CORPS)
+}
+
+/// Le client de ce joueur charge-t-il encore ses chunks ? Une minute au plus : rien de lourd ne se pose autour de lui.
+pub fn client_en_chargement(uuid: u128) -> bool {
     etat::verrou(&ARRIVEES).contains_key(&uuid)
+}
+
+/// Écrit et envoie ce qui attendait pour ce joueur : son client a chargé, il s'en va, ou le serveur s'arrête.
+pub fn liberer_les_envois(host: &mut dyn ServerHost, uuid: u128) {
+    for (nom, e) in etat::liberer_les_envois(host.attachments(), uuid) {
+        journal_une_fois_par(nom, "écriture", &format!("écriture de {nom} impossible : {e:?}"));
+    }
 }
 
 /// Graine secrète tirée au démarrage, jamais envoyée au client : sans elle, un client qui connaît le
@@ -263,7 +290,7 @@ pub fn journal(texte: &str) {
 /// Lit une pièce jointe ; une erreur saute le calcul et s'écrit une fois.
 pub fn lire<T: 'static>(
     host: &mut dyn ServerHost,
-    t: &impl Piece<T>,
+    t: &'static impl Piece<T>,
     holder: Holder,
 ) -> Option<T> {
     match t.prendre(host.attachments(), holder) {
@@ -277,7 +304,7 @@ pub fn lire<T: 'static>(
 
 pub fn ecrire<T: 'static>(
     host: &mut dyn ServerHost,
-    t: &impl Piece<T>,
+    t: &'static impl Piece<T>,
     holder: Holder,
     v: T,
 ) {
@@ -292,7 +319,7 @@ pub fn ecrire<T: 'static>(
 /// codec, sans valeur déjà là ou sur une erreur d'encodage, la pièce s'écrit.
 pub fn ecrire_si_change<T: 'static>(
     host: &mut dyn ServerHost,
-    t: &impl Piece<T>,
+    t: &'static impl Piece<T>,
     holder: Holder,
     v: T,
 ) {
@@ -632,7 +659,9 @@ pub fn prevenir_de_la_grace(host: &mut dyn ServerHost, player: PlayerRef) {
 /// Chaque tick : ce qui doit tenir d'un tick à l'autre (givre, sprint interdit), et l'attente
 /// d'arrivée qui avance.
 pub fn maintenir(host: &mut dyn ServerHost, player: PlayerRef) {
-    avancer_l_arrivee(player.uuid());
+    if avancer_l_arrivee(player.uuid()) {
+        liberer_les_envois(host, player.uuid());
+    }
     let mem = etat::memoire(player.uuid());
     let entite = player.entity();
     if mem.givre > 0 {
@@ -912,8 +941,8 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
     });
     // La régénération se recalcule aussi : un calcul sauté ne la laisse pas coupée.
     couper_regeneration(player.entity().id(), uuid, false);
-    // Les premières secondes après l'arrivée, rien ne part au client (voir `ATTENTE_D_ARRIVEE`) :
-    // le corps attend, comme un calcul sauté.
+    // Les cinq premières secondes, le corps attend, comme un calcul sauté (`ATTENTE_DU_CORPS`) ; ce qu'il écrit
+    // ensuite ne part au client que quand il a chargé (`ATTENTE_D_ARRIVEE`).
     if en_arrivee(uuid) {
         return;
     }
@@ -2414,28 +2443,33 @@ mod tests {
     #[test]
     fn l_attente_d_arrivee_finit_au_chargement_du_client() {
         let uuid = 0xA221_7EE5_u128;
-        assert!(!en_arrivee(uuid));
+        let attendre = |n: u32| (0..n).filter(|_| avancer_l_arrivee(uuid)).count();
+        let etat_de = || (en_arrivee(uuid), client_en_chargement(uuid), etat::envois_retenus(uuid));
+        assert_eq!(etat_de(), (false, false, false));
+        // Un client muet : le corps vit au bout de cinq secondes, les envois attendent une minute.
         arrivee(uuid);
-        for _ in 0..ATTENTE_D_ARRIVEE - 1 {
-            avancer_l_arrivee(uuid);
-        }
-        assert!(en_arrivee(uuid));
-        avancer_l_arrivee(uuid);
-        assert!(!en_arrivee(uuid));
-        // Le client a chargé : deux secondes encore, jamais plus que le reste.
+        assert_eq!(attendre(ATTENTE_DU_CORPS - 1), 0);
+        assert_eq!(etat_de(), (true, true, true));
+        assert_eq!(attendre(1), 0);
+        assert_eq!(etat_de(), (false, true, true));
+        assert_eq!(attendre(ATTENTE_D_ARRIVEE - ATTENTE_DU_CORPS - 1), 0);
+        assert!(client_en_chargement(uuid));
+        assert_eq!(attendre(1), 1, "la fin se dit une fois");
+        assert!(!client_en_chargement(uuid));
+        // Le client a chargé : deux secondes encore, jamais plus que le reste ; le corps suit.
         arrivee(uuid);
         client_charge(uuid);
         for _ in 0..ATTENTE_APRES_CHARGEMENT - 1 {
-            avancer_l_arrivee(uuid);
+            assert!(!avancer_l_arrivee(uuid));
             client_charge(uuid);
         }
         assert!(en_arrivee(uuid));
-        avancer_l_arrivee(uuid);
-        assert!(!en_arrivee(uuid));
+        assert!(avancer_l_arrivee(uuid));
+        assert!(!en_arrivee(uuid) && !client_en_chargement(uuid));
         // Un départ pendant l'attente l'efface.
         arrivee(uuid);
         depart(uuid);
-        assert!(!en_arrivee(uuid));
+        assert_eq!(etat_de(), (false, false, false));
     }
 
     #[test]

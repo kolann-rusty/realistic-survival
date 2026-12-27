@@ -245,7 +245,7 @@ pub fn tic(host: &mut dyn ServerHost, ici: LevelRef, game_time: i64) {
     let mut joueurs = ici.online_players(host).unwrap_or_default();
     // Un joueur dans ses premières secondes ne fait rien poser autour de lui : sa connexion reçoit
     // ses chunks (voir `serveur::ATTENTE_D_ARRIVEE`).
-    joueurs.retain(|j| !serveur::en_arrivee(j.uuid()));
+    joueurs.retain(|j| !serveur::client_en_chargement(j.uuid()));
     if joueurs.is_empty() {
         return;
     }

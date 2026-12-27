@@ -2,6 +2,7 @@
 //! Seul ce fichier déclare des `AttachmentType` (règle 3 de l'architecture).
 
 use std::collections::HashMap;
+use std::any::Any;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
@@ -460,23 +461,23 @@ pub trait Piece<T: 'static> {
     /// La pièce ordinaire de même identifiant : pour son nom, son codec, et la lecture côté client.
     fn cle(&self) -> &AttachmentType<T>;
     /// La valeur, posée à son défaut si elle manque.
-    fn prendre(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError>;
+    fn prendre(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError>;
     /// La valeur, si elle est là.
-    fn presente(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError>;
-    fn mettre(&self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError>;
+    fn presente(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError>;
+    fn mettre(&'static self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError>;
 }
 
 impl<T: Clone + Send + Sync + 'static> Piece<T> for AttachmentType<T> {
     fn cle(&self) -> &AttachmentType<T> {
         self
     }
-    fn prendre(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError> {
+    fn prendre(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError> {
         self.get(store, holder)
     }
-    fn presente(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError> {
+    fn presente(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError> {
         self.get_existing(store, holder)
     }
-    fn mettre(&self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError> {
+    fn mettre(&'static self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError> {
         self.set(store, holder, v)
     }
 }
@@ -492,16 +493,73 @@ impl<T: Clone + Send + Sync + 'static> Piece<T> for OwnerAttachmentType<T> {
     fn cle(&self) -> &AttachmentType<T> {
         self.key()
     }
-    fn prendre(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError> {
-        self.get(store, joueur_de(holder)?)
+    fn prendre(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<T, AttachmentError> {
+        let uuid = joueur_de(holder)?;
+        if envois_retenus(uuid) {
+            return Ok(self.presente(store, holder)?.unwrap_or_else(self.key().default));
+        }
+        self.get(store, uuid)
     }
-    fn presente(&self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError> {
-        self.get_existing(store, joueur_de(holder)?)
+    fn presente(&'static self, store: &mut dyn AttachmentStore, holder: Holder) -> Result<Option<T>, AttachmentError> {
+        let uuid = joueur_de(holder)?;
+        if !envois_retenus(uuid) {
+            return self.get_existing(store, uuid);
+        }
+        // Ce qui attend, sinon ce qui est gardé ; lu par la pièce ordinaire, qui n'envoie rien.
+        let attend = verrou(&RETENUES).get(&uuid).and_then(|p| p.get(self.key().name)?.valeur.downcast_ref::<T>().cloned());
+        if attend.is_some() { Ok(attend) } else { self.key().get_existing(store, holder) }
     }
-    fn mettre(&self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError> {
-        self.set(store, joueur_de(holder)?, v)
+    fn mettre(&'static self, store: &mut dyn AttachmentStore, holder: Holder, v: T) -> Result<(), AttachmentError> {
+        let uuid = joueur_de(holder)?;
+        if let Some(p) = verrou(&RETENUES).get_mut(&uuid) {
+            let ecrire = move |store: &mut dyn AttachmentStore, v: Box<dyn Any>| match v.downcast::<T>() {
+                Ok(v) => self.set(store, uuid, *v),
+                Err(_) => Err(AttachmentError::TypeMismatch),
+            };
+            p.insert(self.key().name, Retenue { valeur: Box::new(v), ecrire: Box::new(ecrire) });
+            return Ok(());
+        }
+        self.set(store, uuid, v)
     }
 }
+
+type Ecriture = Box<dyn FnOnce(&mut dyn AttachmentStore, Box<dyn Any>) -> Result<(), AttachmentError> + Send>;
+
+/// Une valeur qui attend que le client puisse la recevoir.
+struct Retenue {
+    valeur: Box<dyn Any + Send>,
+    ecrire: Ecriture,
+}
+
+/// Les joueurs dont le client charge encore le monde, et ce que le serveur a écrit pour eux entre-temps, par nom de
+/// pièce : le corps vit, rien ne part. Une sauvegarde faite pendant cette minute au plus garde l'état d'avant.
+static RETENUES: LazyLock<Mutex<HashMap<u128, HashMap<&'static str, Retenue>>>> = LazyLock::new(Mutex::default);
+
+/// Retient ce que le serveur écrit pour ce joueur.
+pub fn retenir_les_envois(uuid: u128) {
+    verrou(&RETENUES).entry(uuid).or_default();
+}
+
+pub fn envois_retenus(uuid: u128) -> bool {
+    verrou(&RETENUES).contains_key(&uuid)
+}
+
+/// Écrit, donc envoie, ce qui attendait pour ce joueur ; rend les erreurs.
+pub fn liberer_les_envois(store: &mut dyn AttachmentStore, uuid: u128) -> Vec<(&'static str, AttachmentError)> {
+    let Some(p) = verrou(&RETENUES).remove(&uuid) else { return Vec::new() };
+    p.into_iter().filter_map(|(nom, r)| (r.ecrire)(store, r.valeur).err().map(|e| (nom, e))).collect()
+}
+
+/// Les joueurs dont quelque chose attend peut-être.
+pub fn joueurs_retenus() -> Vec<u128> {
+    verrou(&RETENUES).keys().copied().collect()
+}
+
+/// Le joueur est parti : ce qui restait à écrire l'a été à son départ (`liberer_les_envois`).
+pub fn oublier_les_envois(uuid: u128) {
+    verrou(&RETENUES).remove(&uuid);
+}
+
 
 /// L'état du corps et du calendrier d'un joueur, que son client affiche.
 pub static JOUEUR: OwnerAttachmentType<EtatJoueur> = OwnerAttachmentType::new(
@@ -3199,6 +3257,30 @@ pub static NOIR: AttachmentType<crate::domaine::cartes_automne::Noir> = Attachme
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Pendant que le client charge, le corps change sans rien envoyer ; puis le dernier état part, une fois.
+    #[test]
+    fn les_envois_attendent_le_chargement_du_client() {
+        use mod_api::Attachments;
+        let (uuid, moi) = (0x6E_u128, Holder::Player(0x6E));
+        let mut m = Attachments::default();
+        JOUEUR.mettre(&mut m, moi, EtatJoueur { air: 90, ..EtatJoueur::default() }).unwrap();
+        m.take_owner_sync_changes();
+        retenir_les_envois(uuid);
+        assert_eq!(JOUEUR.prendre(&mut m, moi).unwrap().air, 90, "ce qui était gardé se lit");
+        for air in [80, 70] {
+            JOUEUR.mettre(&mut m, moi, EtatJoueur { air, ..EtatJoueur::default() }).unwrap();
+            assert_eq!(JOUEUR.prendre(&mut m, moi).unwrap().air, air);
+        }
+        assert_eq!(HIVER_VOILE.prendre(&mut m, moi), Ok(0), "une pièce absente se lit à son défaut");
+        assert_eq!(HIVER_VOILE.presente(&mut m, moi), Ok(None), "sans être posée");
+        assert!(m.take_owner_sync_changes().is_empty() && m.take_sync_changes().is_empty());
+        assert!(joueurs_retenus().contains(&uuid));
+        assert!(liberer_les_envois(&mut m, uuid).is_empty());
+        assert!(!envois_retenus(uuid));
+        assert_eq!(m.take_owner_sync_changes().len(), 1);
+        assert_eq!(JOUEUR.presente(&mut m, moi).unwrap().unwrap().air, 70);
+    }
 
     /// L'état d'un joueur ne part qu'à lui, y compris celui qu'un monde de l'alpha.4 gardait pour tous les témoins.
     #[test]
