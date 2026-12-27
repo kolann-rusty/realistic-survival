@@ -263,8 +263,11 @@ fn tempete_d_aujourd_hui(
     if crate::jeu::cartes_hiver::ciel_calme() || crate::jeu::cartes_printemps::sans_tempete() {
         return None;
     }
-    // La carte « Les vents du midi » donne ses tempêtes, prévisions comprises.
-    crate::jeu::cartes_ete::vents_du_midi(m).or_else(|| vent::tempete_du_jour(m.graine, m.jour(), d.saison, meteo_jour))
+    // « Les grandes tempêtes » de l'automne et « Les vents du midi » de l'été passent avant celle du jour,
+    // prévisions comprises.
+    crate::jeu::cartes_automne::tempete_du_jour(m)
+        .or_else(|| crate::jeu::cartes_ete::vents_du_midi(m))
+        .or_else(|| vent::tempete_du_jour(m.graine, m.jour(), d.saison, meteo_jour))
 }
 
 /// La tempête déclenchée par un opérateur (`/survie tempete <km/h>`, pour les essais) : son vent et

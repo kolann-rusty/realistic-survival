@@ -252,6 +252,8 @@ fn patch_avec_reflet(patch: &Compound, reflet: bool) -> Option<Compound> {
 /// coupé, le reflet part : rien ne dirait pourquoi l'aliment brille).
 pub fn marque(stack: &ItemStack, m: &Marque) -> Option<ItemStack> {
     let mut s = donnees_changees(stack, |d| {
+        // « Le bon sel » (cartes de l'automne) : noté à la première marque.
+        crate::jeu::cartes_automne::saler(stack, d);
         d.insert(CLE.into(), Tag::Compound(donnees_de(m)));
     })?;
     let patch = s.components().map(|c| c.as_nbt().clone()).unwrap_or_default();
@@ -270,6 +272,7 @@ pub fn sans_marque(stack: &ItemStack) -> Option<ItemStack> {
     if let Some(Tag::Compound(d)) = p.get(&DONNEES.into()) {
         let mut d = d.clone();
         d.remove(&CLE.into());
+        crate::jeu::cartes_automne::dessaler(&mut d);
         if d.is_empty() {
             p.remove(&DONNEES.into());
         } else {
@@ -300,7 +303,9 @@ fn passe(host: &dyn Host, stack: &ItemStack, maintenant: i64, lieu: Lieu) -> Opt
     let lieu = Lieu { t: temperature_du_passage(m.t, lieu.t), ..lieu };
     let apres = vieillir(&id, m.etat(), maintenant.saturating_sub(m.vu), lieu)?;
     // « Les mouches », des deux côtés : l'infobulle dit le même âge que le serveur.
-    Some(crate::jeu::cartes_ete::avec_les_mouches(&id, m.age, apres, lieu.t))
+    let apres = crate::jeu::cartes_ete::avec_les_mouches(&id, m.age, apres, lieu.t);
+    // « Le bon sel » : ce qui est salé, séché ou fumé cette saison vieillit moins vite.
+    Some(crate::jeu::cartes_automne::ralentir(stack, m.age, apres))
 }
 
 /// L'âge de l'aliment tenu, maintenant, à la température `t` du joueur ; 0 sans calendrier.
@@ -950,6 +955,10 @@ pub fn conteneur(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) {
         places.retain(|p| !matches!(p, ItemPlace::BlockEntity { slot: fours::SORTIE, .. }));
     }
     let t_joueur = temperature_du_joueur(host, player.uuid());
+    // « La moisissure » (cartes de l'automne) : le temps de plus, avant la passe ordinaire.
+    if actif {
+        crate::jeu::cartes_automne::moisir(host, player, level, pos, &places, maintenant, t);
+    }
     let ecrits = mettre_a_jour(host, &places, maintenant, Lieu::conteneur(t), t_joueur, actif);
     if !ecrits.is_empty() {
         let parmi = de_meme_sorte(host, &places, &ecrits);
@@ -1086,7 +1095,8 @@ pub fn infobulle(host: &dyn Host, stack: &ItemStack) -> Option<Text> {
     if !module_actif() {
         return None;
     }
-    let (cle, args) = ligne(&stack.item().id(host), lu(stack))?;
+    let id = stack.item().id(host);
+    let (cle, args) = crate::jeu::cartes_automne::ligne_de_fraicheur(&id, stack).or_else(|| ligne(&id, lu(stack)))?;
     Some(Text::translate(
         format!("infobulle.realistic_survival.{cle}"),
         args.into_iter().map(Text::literal).collect(),

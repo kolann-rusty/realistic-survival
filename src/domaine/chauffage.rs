@@ -76,6 +76,10 @@ const BOIS: [&str; 12] = [
 
 /// Ce que vaut l'objet `id` pour le foyer ; `None` : rien à voir avec le feu (le clic suit son cours).
 pub fn combustible(id: &str) -> Option<Combustible> {
+    // Le bois vermoulu (« Le mal du bois ») brûle mal : la moitié d'une bûche.
+    if id == "realistic_survival:worm_eaten_wood" {
+        return Some(Combustible::Charges(1));
+    }
     let nom = id.strip_prefix("minecraft:")?;
     if matches!(nom, "coal" | "charcoal") {
         return Some(Combustible::Charges(4));

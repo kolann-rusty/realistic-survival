@@ -547,6 +547,25 @@ pub fn avancer(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, 
     progresser(h, joueur, id, voie, |p, objectif| p.avancer(voie, n, objectif));
 }
 
+/// Pose le progrès d'une voie à `n`, en arrière aussi : un défi à tenir d'affilée. Au bout, comme `avancer`.
+pub fn poser_le_progres(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, n: u32) {
+    progresser(h, joueur, id, voie, |p, objectif| {
+        if n >= objectif {
+            return p.avancer(voie, objectif, objectif);
+        }
+        p.montrer(voie, n, objectif);
+        false
+    });
+}
+
+/// Note un lieu sur une faveur en jeu, que le carnet montre (« Le bon cap » doublé). Vrai si c'est fait.
+pub(crate) fn noter_le_lieu(id: &str, lieu: Lieu) -> bool {
+    modifier_monde(|m| {
+        let c = m.en_jeu.iter_mut().find(|c| c.id == id && c.genre() == Some(Genre::Faveur));
+        c.map(|c| c.lieux[0] = Some(lieu)).is_some()
+    }) == Some(true)
+}
+
 pub(crate) fn progresser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, f: impl FnOnce(&mut Progres, u32) -> bool) {
     let Some(m) = monde() else { return };
     let Some(c) = m.trouver(id).filter(|c| c.ouverte()) else { return };

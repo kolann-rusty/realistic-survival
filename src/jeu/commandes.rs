@@ -32,6 +32,9 @@ pub fn enregistrer(commandes: &mut Vec<Command>) {
     commandes.push(Command::op("survie cartes commencer", 2));
     commandes.push(Command::op("survie cartes conjurer <carte:word>", 2));
     commandes.push(Command::op("survie cartes lieu <carte:word>", 2));
+    // Cartes de l'automne : ce qui vient, et de quoi l'essayer sans attendre.
+    commandes.push(Command::op("survie automne", 2));
+    commandes.push(Command::op("survie automne essai <quoi:word>", 2));
     commandes.push(Command::op("survie saison fixer <jour:integer>", 2));
     commandes.push(Command::op("survie corps <temperature:number>", 2));
     commandes.push(Command::op("survie soif <niveau:integer>", 2));
@@ -151,6 +154,7 @@ pub fn executer(
         | ["survie", "boussole"]
         | ["survie", "boussole", "donner"]
         | ["survie", "cartes", _]
+        | ["survie", "automne", ..]
             if !est_operateur(source) =>
         {
             dire_texte(host, message("cmd_operateur", vec![]))
@@ -168,6 +172,15 @@ pub fn executer(
             }
             None => dire_texte(host, en_jeu()),
         },
+        ["survie", "automne", ..] => {
+            let essai = match commande.argument("quoi") {
+                Some(CommandArgumentValue::String(s)) => Some(s.clone()),
+                _ => None,
+            };
+            for ligne in crate::jeu::cartes_automne::commande(host, joueur, essai.as_deref()) {
+                dire_texte(host, ligne);
+            }
+        }
         ["survie", "cartes"] => {
             for ligne in crate::jeu::cartes::lignes_etat(host, joueur, est_operateur(source)) {
                 dire_texte(host, ligne);
