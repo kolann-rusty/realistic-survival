@@ -501,7 +501,7 @@
   "genre": "corps",
   "icone": "grippe",
   "effet": "Trois jours de fièvre (+1 °C) : Faiblesse, soif × 1,5, et le lit ne donne plus de bonus. Elle passe d'un joueur à l'autre à moins de 4 blocs.",
-  "declencheur": "Corps sous 36,5 °C pendant 5 min dans la journée, ou nuit dans une chambre sous 8 °C.",
+  "declencheur": "Corps sous 36,5 °C pendant 5 min dans la journée, ou au réveil d'une nuit sous 8 °C.",
   "parade": "Rester sec, chauffer la chambre, doubler son lit. Une tisane et un lit chaud raccourcissent d'un jour.",
   "defi": "La nuit bleue",
   "voie_a": "Dormir une nuit dans une grotte de glace, en sac de couchage, sans feu, et se réveiller à 36 °C ou plus.",

@@ -351,7 +351,7 @@ CARTES_EN = {
     "grippe": {
         "nom": "The Flu",
         "effet": "Three days of fever (+1 °C): Weakness, thirst × 1.5, and beds give no more bonus. It passes from one player to another within 4 blocks.",
-        "declencheur": "Body below 36.5 °C for 5 minutes in a day, or a night in a room below 8 °C.",
+        "declencheur": "Body below 36.5 °C for 5 minutes in a day, or on waking from a night below 8 °C.",
         "parade": "Stay dry, heat the bedroom, line your bed. Herbal tea and a warm bed shorten it by a day.",
         "defi": "The Blue Night",
         "voie_a": "Sleep one night in an ice cave, in a sleeping bag, without a fire, and wake at 36 °C or more.",

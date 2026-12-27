@@ -562,7 +562,7 @@ fn au_reveil(h: &mut dyn ServerHost, joueur: PlayerRef, r: &nuit::Reveil, t: i64
     let gagnee = nuit_bleue(h, joueur, r);
     if cartes::active_pour(uuid, "grippe") && !gagnee {
         let force = cartes::force("grippe");
-        if let Some(Some(source)) = modifier_corps(h, uuid, |c| c.grippe.nuit(t, r.t_chambre, force)) {
+        if let Some(Some(source)) = modifier_corps(h, uuid, |c| c.grippe.nuit(t, r.t_chambre, r.t_corps, force)) {
             dire_la_grippe(h, joueur, source);
         }
     }

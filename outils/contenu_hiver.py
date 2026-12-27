@@ -6,8 +6,8 @@ MESSAGES = {
     # La grippe.
     "hiver_grippe_froid": ("Vous avez pris froid : la grippe couve. Demain, la fièvre.",
                            "You have caught a chill: the flu is brewing. Fever tomorrow."),
-    "hiver_grippe_chambre": ("Une nuit dans une chambre sous 8 °C : la grippe couve. Demain, la fièvre.",
-                             "A night in a bedroom below 8 °C: the flu is brewing. Fever tomorrow."),
+    "hiver_grippe_chambre": ("Réveil transi, après une nuit sous 8 °C : la grippe couve. Demain, la fièvre.",
+                             "You wake chilled after a night below 8 °C: the flu is brewing. Fever tomorrow."),
     "hiver_grippe_contact": ("Un malade vous a passé la grippe : elle couve. Demain, la fièvre.",
                              "Someone sick gave you the flu: it is brewing. Fever tomorrow."),
     "hiver_grippe_fievre": ("La fièvre monte : faiblesse et soif. Une tisane et une nuit au chaud (16 °C) la raccourcissent d'un jour.",
