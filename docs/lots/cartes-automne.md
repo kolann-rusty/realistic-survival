@@ -9,9 +9,9 @@ Les douze cartes de l'automne : effets, parades, défis `Action`, faveurs simple
 | Carte | Effet | Parade codée | Défi |
 |---|---|---|---|
 | Les rhumatismes | Mouillé à plus de 40 % : 20 % de vitesse de minage en moins (30 puis 40 selon le rang), plus de course | Se sécher | A : 10 min d'affilée au Nether, un coup de chaleur remet à zéro. B : 3 min dans l'eau d'une grotte de soufre |
-| Le mal du noir | Deux jours de suite à moins de 2 min de jour (3 puis 4) : fatigue de minage, ni cœur du bien nourri ni cœur de la nuit au chaud | 2 min dehors en plein jour le lèvent aussitôt | A : être à ciel ouvert à Y 200 ou plus pendant le lever. B : le socle |
+| Le mal du noir | Deux jours de suite à moins de 2 min de jour (3 puis 4) : fatigue de minage, ni cœur du bien nourri ni cœur de la nuit au chaud | 2 min dehors en plein jour le lèvent aussitôt | A : être à ciel ouvert à Y 200 ou plus pendant le lever. B : 8 lianes lumineuses à moins de 8 blocs du lit ; une baie plantée luit aussitôt |
 | La brume | Vue à 32 blocs (21 puis 16) du soir au matin, et tout le jour sous 10 km/h de vent ; soleil, lune et étoiles voilés | Une lanterne à 8 blocs double la vue ; le vent la chasse de 18 à 25 km/h | A : le socle. B : un feu au-dessus de Y 100, en vue de la maison |
-| La moisissure | Pain, grain et farine se gâtent 2 fois plus vite (2,5 puis 3) dans une pièce close sans grille, ou à l'air sous 90 % | Grille de cuivre, barreaux, pièce ouverte | Le socle |
+| La moisissure | Pain, grain et farine se gâtent 2 fois plus vite (2,5 puis 3) dans une pièce close sans grille, ou à l'air sous 90 % | Grille de cuivre, barreaux, pièce ouverte | A : 12 sels rangés dans les coffres et tonneaux de chez soi (`jeu/cartes_depots.rs`). B : 8 soufres brûlés chez soi, foyer ou feu de camp (`jeu/cartes_hiver.rs`) |
 | Les grandes tempêtes | Trois tempêtes de 130 km/h ou plus ; 20 points de stress par bête d'élevage laissée dehors (30 puis 40) | Un toit ou un mur au vent | A : une bannière sur un sommet, au-dessus de Y 160, par 60 km/h. B : le socle |
 | Les rats | À l'aube, 5 % du grain et du pain (7,5 puis 10) de chaque coffre posé sur la terre ou en lieu ouvert | Sol de pierre ou de bois et porte fermée, tonneau, chat apprivoisé à 16 blocs | A : un chat apprivoisé près d'un village, ramené vivant. B : un chat apprivoisé près d'une cabane de sorcière |
 | Le mal du bois | Une bûche d'un arbre du pays (climats tempéré et froid) tombe en bois vermoulu | Planches d'avance, bois d'ailleurs | A : la souche sur un feu de camp de la mine, 3 min de garde. B : le remède sur 8 pousses |
@@ -54,8 +54,8 @@ reçue, la souche et les pousses ; `/survie automne essai cor|pillards|rats` jou
 - **Rats** : arrondi à l'unité, au moins un grain dès huit. Les coffres du mod, du cuivre et piégés comptent ; pas le coffre
   de l'Ender, ni un coffre jamais ouvert.
 - **Chat de la cabane** : tout chat apprivoisé à moins de 48 blocs de la cabane compte, sans lire sa robe.
-- **Défis `Rapporter`** (noir B, moisissure A et B, tempêtes B) : laissés au socle, qui les gagne au retour. « Garnir la
-  réserve », « brûler une mèche » et « éclairer sa chambre » ne sont donc pas demandés.
+- **Défi `Rapporter`** (tempêtes B) : laissé au socle, qui le gagne au retour. Le sel, le soufre et les baies demandent leur
+  geste depuis la relecture de clarté (`docs/revues/revue-cartes-clarte.md`, C4).
 
 ## Écarts et manques
 

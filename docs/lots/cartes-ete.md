@@ -11,14 +11,14 @@ Règles et chiffres : `src/domaine/cartes_ete.rs` (testés). Accroches : `src/je
 | Carte | Effet et parade | Défi |
 |---|---|---|
 | La pluie d'étoiles | Une nuit sur trois dès la première, 3 pierres par joueur (5 et 6 aux rangs suivants), à 44 à 96 blocs de lui, à plus de 32 blocs des lits, des magnétites et de tout ce qui se voit de bâti. Annonce au coucher du soleil, direction et distance à chaque impact. Cratère de 2 blocs de fond, sur terrain naturel seulement ; l'éclat y donne 2 fers célestes. Feu tenu à 10 blocs et 90 s | A : 3 fers célestes remis (clic droit sur le cadre), puis une obsidienne cassée. B : dans le Nether, casser une obsidienne d'un portail allumé, ou d'un portail en ruine |
-| Les vents du midi | Entre 11 h et 18 h de l'horloge, une tempête à 95 % et une seconde à 60 %, de 90 à 150 km/h, par le système existant : poussée, ressenti, dégâts, annonces, `/survie meteo` | A : Breeze vaincu près de la chambre, bâton planté au plus haut de la maison. B : trois feux au sommet de trois collines, le même jour |
+| Les vents du midi | Entre 11 h et 18 h de l'horloge, une tempête à 95 % et une seconde à 60 %, de 90 à 150 km/h, par le système existant : poussée, ressenti, dégâts, annonces, `/survie meteo` | A : Breeze vaincu près de la chambre, bâton planté au plus haut de la maison. B : trois feux à ciel ouvert au sommet de trois collines, à 300 blocs l'une de l'autre, le même jour ; un feu refusé dit pourquoi |
 | La canicule | +10 °C dans `climat`, montés et levés en deux jours ; les caves n'en ont rien. Les petites mares s'assèchent l'après-midi et reviennent ensuite | A : 8 glaces bleues posées dans l'eau d'une rivière à moins de 512 blocs, après être passé à la mer gelée ; elles fondent en 10 s. B : par le socle |
 | L'insolation | 3 min de soleil tête nue, de 11 h à 16 h, au-dessus de 24 °C ; avis à 2 min. Nausée par vagues, soif × 2, course coupée, jusqu'à 5 min d'ombre et une boisson | A : 800 blocs de désert dans la journée. B : 10 min de Nether d'affilée. Un coup de chaleur remet à zéro |
 | La fièvre des marais | Piqûre au crépuscule à moins de 16 blocs d'une eau dormante. Avis, puis 20 s pour réagir. Lumière forte sur soi, quatre pièces portées ou pièce close protègent. Fièvre et Lenteur un jour sur deux, 4 jours | Écorcer 16 bûches dans la jungle (A) ou la mangrove (B), puis y boire la décoction |
 | Les mauvais rêves | Deuxième nuit dans la même chambre : une fois sur trois, réveil à minuit, sans le bienfait de la chambre. Avis au coucher. Un lit à 8 blocs ou à ciel ouvert y échappe | A : par le socle (amulette au temple). B : 4 membranes, clic droit sur un lit chez soi |
-| La sécheresse | Plus de pluie ni d'orage, eau d'irrigation à 2 blocs, chaudrons qui ne se remplissent plus. La terre paillée garde la portée du jeu | A : gourde remplie en grotte luxuriante, vidée dans un chaudron chez soi ; il pleut le jour même. B : par le socle |
-| Les mouches | Vivres frais × 2 au-dessus de 14 °C ; ni réserves ni grain. L'infobulle suit | A : 4 glaces posées chez soi après être passé à un sommet, pièce à 8 °C ou moins deux jours. B : par le socle |
-| Le mal du troupeau | Plus de 8 bêtes d'élevage dans 12 blocs : une malade tous les trois jours, contagion à 6 blocs, mort au cinquième jour. Deux jours de nourriture (main ou râtelier) la guérissent | A : deux bêtes d'une espèce menées depuis plus de 1 000 blocs. B : par le socle |
+| La sécheresse | Plus de pluie ni d'orage, eau d'irrigation à 2 blocs, chaudrons qui ne se remplissent plus. La terre paillée garde la portée du jeu | A : gourde remplie en grotte luxuriante, vidée dans un chaudron chez soi ; il pleut le jour même. B : 8 glaces posées à moins de 8 blocs d'une terre labourée, fondues en 10 s sans laisser d'eau |
+| Les mouches | Vivres frais × 2 au-dessus de 14 °C ; ni réserves ni grain. L'infobulle suit | A : 4 glaces posées chez soi après être passé à un sommet, pièce à 8 °C ou moins deux jours. B : 12 sels mis dans un tonneau chez soi (`jeu/cartes_depots.rs`) |
+| Le mal du troupeau | Plus de 8 bêtes d'élevage dans 12 blocs : une malade tous les trois jours, contagion à 6 blocs, mort au cinquième jour. Deux jours de nourriture (main ou râtelier) la guérissent | A : deux bêtes d'une espèce menées depuis plus de 1 000 blocs. B : 8 soufres passés sur les bêtes, à moins de 64 blocs de chez soi (clic droit) |
 | Les longues soirées | De 18 h à la nuit, la moitié de l'épuisement de la course et du minage est rendue ; doublée, toute la journée | |
 | La moisson dorée | Blé, carotte, pomme de terre, betterave, lin, orge, seigle mûrs : un de plus ; doublée, deux | |
 | Les sources claires | Risque de maladie des rivières et des lacs divisé par deux ; doublée, rivière sans risque | |
@@ -50,7 +50,7 @@ Réglage : `[cartes] feu_des_meteores`. `/survie meteo` dit la chaleur ajoutée 
 |---|---|---|
 | Rangs II et III : effets × 1,5 et × 2 | La canicule s'arrête à +15 °C | À +20 °C, toutes les bêtes des plaines mourraient |
 | « La sécheresse » sauf désert et savane | Sauf tropiques aussi | La pluie des tropiques suit l'horloge, pas le ciel du jour |
-| Glace fondue près du champ (sécheresse B), tonneau rempli de sel (mouches B) | Rapporter chez soi suffit | Le socle les menait déjà ainsi |
+| Glace d'un biome froid (sécheresse B) | N'importe quelle glace, même gardée d'avant le présage | Son origine n'est pas notée |
 | « Dès le premier jour chaud » (mouches) | Dès le premier jour, au-dessus de 14 °C | C'est le même seuil |
 
 ## Ce qui manque
