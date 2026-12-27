@@ -281,6 +281,13 @@ pub fn vieillir(id: &str, avant: Vieilli, tics: i64, lieu: Lieu) -> Option<Vieil
     Some(Vieilli { age: age_lu(age), gel: gel_apres, degel: 0.0 })
 }
 
+/// L'âge de l'aliment au `debut` d'une carte, quand on ne l'a pas revu depuis `vu` : ce qu'une carte fait vieillir
+/// en plus (mouches, moisissure) ne compte qu'à partir de là, jamais le temps d'avant elle.
+pub fn age_au_debut(id: &str, avant: Vieilli, vu: i64, maintenant: i64, debut: i64, lieu: Lieu) -> f32 {
+    let tics = debut.min(maintenant).saturating_sub(vu).max(0);
+    vieillir(id, avant, tics, lieu).map_or(avant.age, |v| v.age)
+}
+
 /// Un objet qui se gâte sans se manger (grain, graines, farine, œufs, citrouille) : gâté, il ne sert
 /// plus qu'au compost (A7 du lot E).
 pub fn comestible(id: &str) -> bool {

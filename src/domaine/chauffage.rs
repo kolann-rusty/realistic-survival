@@ -98,7 +98,7 @@ pub fn combustible(id: &str) -> Option<Combustible> {
     {
         return Some(Combustible::BoisDuNether);
     }
-    if nom.ends_with("_log") || nom.ends_with("_wood") || nom == "bamboo_block" {
+    if est_une_buche(id) || nom == "bamboo_block" {
         return Some(Combustible::Charges(2));
     }
     if nom.ends_with("_planks") {
@@ -207,9 +207,23 @@ pub fn seconde_de_foyer(vu: Vu, brule: u32, secondes: u32) -> Suite {
     }
 }
 
+/// Une bûche ou un bois du jeu, écorcé ou non ; les tiges du Nether et le bois d'un autre mod n'en sont pas. La
+/// seule règle : le poêle, le mal du bois et le bûcher du grand hiver la lisent.
+pub fn est_une_buche(id: &str) -> bool {
+    id.strip_prefix("minecraft:").is_some_and(|n| n.ends_with("_log") || n.ends_with("_wood"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn une_buche_est_du_bois_du_jeu() {
+        assert!(est_une_buche("minecraft:stripped_oak_log") && est_une_buche("minecraft:birch_wood"));
+        for id in ["minecraft:crimson_stem", "minecraft:oak_planks", "mod:x_log"] {
+            assert!(!est_une_buche(id), "{id}");
+        }
+    }
 
     #[test]
     fn bois_et_charbon_chargent_le_foyer() {

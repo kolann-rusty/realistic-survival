@@ -156,7 +156,12 @@ pub fn evenement(_h: &mut dyn ServerHost, _e: &Evenement) {}
 /// Une fois par seconde et par joueur.
 pub fn seconde(h: &mut dyn ServerHost, joueur: PlayerRef) {
     let uuid = joueur.uuid();
-    if !actif() || serveur::en_arrivee(uuid) || joueur.is_spectator(h).unwrap_or(false) {
+    if !actif() {
+        // Module coupé en cours de partie : le minage accéléré s'arrête aussi.
+        accelerer_le_minage(h, joueur);
+        return;
+    }
+    if serveur::en_arrivee(uuid) || joueur.is_spectator(h).unwrap_or(false) {
         return;
     }
     if charger(h, uuid).is_none() || !LivingRef::new(joueur.entity()).alive(h).unwrap_or(false) {
@@ -734,7 +739,8 @@ const ATTRIBUT_MINAGE: &str = "minecraft:block_break_speed";
 /// Pose ou retire les 10 % de minage. Reposé toutes les dix secondes : un joueur qui renaît perd son modificateur.
 fn accelerer_le_minage(h: &mut dyn ServerHost, joueur: PlayerRef) {
     let uuid = joueur.uuid();
-    let court = etat::reglages().modules.nutrition
+    let court = actif()
+        && etat::reglages().modules.nutrition
         && route(uuid).is_some_and(|r| regles::minutes_restantes(r.repas.minage_jusqua, etat::game_time()) > 0);
     let pose = verrou(&MINEURS).as_ref().is_some_and(|m| m.contains(&uuid));
     if !court && !pose {

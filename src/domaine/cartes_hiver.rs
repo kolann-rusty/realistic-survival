@@ -157,8 +157,7 @@ pub enum NuitBleue {
 pub const NUIT_BLEUE_CORPS: f32 = 36.0;
 /// Au-dessus de cette altitude, un sommet enneigé vaut la grotte de glace.
 pub const NUIT_BLEUE_Y: i32 = 140;
-/// Un feu à cette distance fait perdre la nuit.
-pub const NUIT_BLEUE_FEU: i32 = 8;
+
 /// Une vraie nuit, pas la fin d'une : quatre minutes dormies.
 const NUIT_BLEUE_SECONDES: f32 = 240.0;
 
@@ -537,11 +536,6 @@ const BUCHER_A_BRULER: i64 = 9_000;
 /// Le feu peut manquer tant de tics de jeu, le temps de le rallumer.
 const BUCHER_ETEINT: i64 = 60 * 20;
 
-/// Une grosse bûche, telle que le bûcher les compte.
-pub fn est_une_buche(id: &str) -> bool {
-    let nom = id.rsplit(':').next().unwrap_or(id);
-    nom.ends_with("_log") || nom.ends_with("_wood")
-}
 
 /// Les tics de nuit entre deux heures de l'horloge.
 fn tics_de_nuit(avant: i64, apres: i64) -> i64 {
@@ -935,7 +929,7 @@ mod tests {
         assert_eq!(minutes_de_braise(BRAISE, 0), Some(10));
         assert_eq!(minutes_de_braise(BRAISE, BRAISE - 1), Some(1));
         assert_eq!(minutes_de_braise(BRAISE, BRAISE), None);
-        assert!(est_une_buche("minecraft:dark_oak_log") && !est_une_buche("minecraft:oak_planks"));
+
     }
 
     #[test]

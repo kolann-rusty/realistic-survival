@@ -336,10 +336,6 @@ pub fn part_des_rats(n: u32, force: f32) -> u32 {
 
 // ---------------------------------------------------------------- le mal du bois
 
-/// Une bûche ou un bois du jeu, écorcé ou non ; les tiges du Nether n'en sont pas.
-pub fn est_une_buche(bloc: &str) -> bool {
-    bloc.strip_prefix("minecraft:").is_some_and(|n| n.ends_with("_log") || n.ends_with("_wood"))
-}
 
 /// Le champignon ronge les arbres du pays : climats tempéré et froid. Ceux des autres climats restent
 /// sains.
@@ -786,8 +782,7 @@ mod tests {
         assert!(arbre_du_pays([0, 1, 0], &mut { sans_haut }));
         // Un mur de bûches, sans feuillage : une construction.
         assert!(!arbre_du_pays([0, 0, 0], &mut |p| if p[2] == 0 && p[0].abs() < 40 { Tronc::Buche } else { Tronc::Autre }));
-        assert!(est_une_buche("minecraft:stripped_oak_log") && est_une_buche("minecraft:birch_wood"));
-        assert!(!est_une_buche("minecraft:crimson_stem") && !est_une_buche("minecraft:oak_planks") && !est_une_buche("mod:x_log"));
+
         assert!(climat_malade(Famille::Temperee) && climat_malade(Famille::Froide));
         assert!(!climat_malade(Famille::Tropicale) && !climat_malade(Famille::Savane) && !climat_malade(Famille::Nether));
     }

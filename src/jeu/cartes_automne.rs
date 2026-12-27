@@ -30,10 +30,10 @@ use crate::domaine::corps::EtatCorps;
 use crate::domaine::lieux::{self as geo, But};
 use crate::domaine::meteo::Hasard;
 use crate::domaine::saisons::Saison;
-use crate::domaine::{air, elevage, meteo, saisons, vent};
+use crate::domaine::{air, chauffage, elevage, meteo, saisons, vent};
 use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, VENT};
 use crate::jeu::lieux::{self, NETHER, Recherche, SURFACE};
-use crate::jeu::{cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
+use crate::jeu::{betes, cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
 
 /// Ce que donne une bûche malade.
 pub const BOIS_VERMOULU: &str = "realistic_survival:worm_eaten_wood";
@@ -244,12 +244,13 @@ pub fn evenement(h: &mut dyn ServerHost, e: &Evenement) {
 
 /// Une fois par seconde et par joueur.
 pub fn seconde(h: &mut dyn ServerHost, joueur: PlayerRef) {
-    let Some(m) = cartes::monde() else {
-        // Cartes coupées : la raideur s'en va avec elles.
+    let Some(m) = cartes::monde().filter(|m| !m.en_jeu.is_empty()) else {
+        // Cartes coupées ou main vide : la raideur et le mal du noir s'en vont avec elles.
         assouplir(h, joueur);
+        mem(|m| m.dans_le_noir.remove(&joueur.uuid()));
         return;
     };
-    if m.en_jeu.is_empty() || !vivant(h, joueur) {
+    if !vivant(h, joueur) {
         assouplir(h, joueur);
         return;
     }
@@ -773,12 +774,12 @@ pub fn moisir(h: &mut dyn ServerHost, joueur: PlayerRef, level: LevelRef, coffre
     for (i, s, id) in grains {
         let Some(m) = fraicheur::lu(&s) else { continue };
         let lieu = conservation::Lieu::conteneur(conservation::temperature_du_passage(m.t, t));
-        let age_apres = |tics: i64| conservation::vieillir(&id, m.etat(), tics, lieu).map_or(m.age, |v| v.age);
+        let apres = conservation::vieillir(&id, m.etat(), maintenant.saturating_sub(m.vu), lieu).map_or(m.age, |v| v.age);
         // La passe ordinaire ne note rien en deçà : la moisissure se compterait deux fois.
-        if age_apres(maintenant.saturating_sub(m.vu)) - m.age < conservation::ECART_REECRITURE {
+        if apres - m.age < conservation::ECART_REECRITURE {
             continue;
         }
-        let plus = (age_apres(maintenant.saturating_sub(m.vu.max(debut))) - m.age) * (k - 1.0);
+        let plus = (apres - conservation::age_au_debut(&id, m.etat(), m.vu, maintenant, debut, lieu)) * (k - 1.0);
         if plus > 0.0
             && let Some(n) = fraicheur::marque(&s, &fraicheur::Marque { age: conservation::age_lu(m.age + plus), ..m })
         {
@@ -1005,7 +1006,7 @@ pub fn pose(h: &mut dyn ServerHost, event: &EntityPlaceEvent) {
         }
         return;
     }
-    if !regles::est_une_buche(&nom) && !regles::est_un_champignon(&nom) {
+    if !chauffage::est_une_buche(&nom) && !regles::est_un_champignon(&nom) {
         return;
     }
     let chunk = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
@@ -1038,9 +1039,9 @@ pub fn butin(h: &mut dyn ServerHost, c: &LootDrops<'_>, chute: &mut Vec<ItemStac
     }
     if let Some((pos, state)) = c.block {
         let nom = lecture::info(h, state).nom;
-        let suivi = regles::est_une_buche(&nom) || regles::est_un_champignon(&nom);
+        let suivi = chauffage::est_une_buche(&nom) || regles::est_un_champignon(&nom);
         let pose = suivi && reprendre_la_pose(h, pos);
-        if regles::est_une_buche(&nom) && !pose && cartes::active("bois") && c.dimension == SURFACE {
+        if chauffage::est_une_buche(&nom) && !pose && cartes::active("bois") && c.dimension == SURFACE {
             bois_malade(h, pos, c.player, chute);
         }
         if let Some(doublee) = cartes::faveur("foret").filter(|_| !pose) {
@@ -1101,7 +1102,7 @@ fn bois_malade(h: &mut dyn ServerHost, pos: [i32; 3], joueur: Option<u128>, chut
             return Tronc::Coupee;
         }
         match lecture::bloc_a(h, level, p) {
-            Some(b) if regles::est_une_buche(&b.nom) => Tronc::Buche,
+            Some(b) if chauffage::est_une_buche(&b.nom) => Tronc::Buche,
             Some(b) if b.nom.ends_with("_leaves") && !b.persistant => Tronc::Feuille,
             _ => Tronc::Autre,
         }
@@ -1115,7 +1116,7 @@ fn bois_malade(h: &mut dyn ServerHost, pos: [i32; 3], joueur: Option<u128>, chut
         }
     });
     for s in chute.iter_mut() {
-        if regles::est_une_buche(&s.item().id(h))
+        if chauffage::est_une_buche(&s.item().id(h))
             && let Some(v) = reserves::objet(h, BOIS_VERMOULU, s.count())
         {
             *s = v;
@@ -1361,6 +1362,8 @@ fn envoyer(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef, maison: [i3
         let ou = [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5];
         if let Some(e) = ici.spawn_mob(h, "minecraft:pillager", ou, SpawnReason::Event) {
             e.add_tag(h, ETIQUETTE);
+            // Jamais gardés dans la sauvegarde : personne ne les suivrait à la réouverture.
+            let _ = e.set_saved(h, false);
             membres.push(e.id());
         }
     }
@@ -1452,8 +1455,10 @@ fn piller(h: &mut dyn ServerHost, ici: LevelRef, p: &Patrouille, maintenant: i64
         if let Some(q) = b.position(h).filter(|_| v.position(h).is_some_and(|q| ecart(q, pres_de) > 6.0)) {
             v.teleport_to(h, q, None);
         }
+        // Sa longe, si elle en avait une, reste sur place.
+        b.detach_leash(h, true);
         b.leash_to(h, v);
-        let nom = nom_de_la_bete(h, b);
+        let nom = betes::nom(h, b);
         prevenir_pres(h, ici, p.maison, "automne_pillards_bete", vec![nom]);
     } else if chien {
         prevenir_pres(h, ici, p.maison, "automne_pillards_chien", vec![]);
@@ -1466,32 +1471,24 @@ fn piller(h: &mut dyn ServerHost, ici: LevelRef, p: &Patrouille, maintenant: i64
     Fuite { voleur, bete: bete.map(|b| b.id()), butin, depuis: maintenant, lieu }
 }
 
-fn nom_de_la_bete(h: &dyn Host, e: EntityRef) -> Text {
-    // Son nom donné, sinon celui de son espèce dans la langue du joueur.
-    e.custom_name(h).ok().flatten().unwrap_or_else(|| {
-        let id = espece(h, e);
-        let (espace, chemin) = id.split_once(':').unwrap_or(("minecraft", &id));
-        Text::translate(format!("entity.{espace}.{chemin}"), vec![])
-    })
-}
 
-/// La bête d'élevage la plus proche de la maison dont l'enclos est ouvert.
-fn bete_a_prendre(h: &dyn Host, ici: LevelRef, maison: [i32; 3]) -> Option<EntityRef> {
+/// Le bétail le plus proche de la maison dont l'enclos est ouvert ; jamais une monture équipée ou
+/// chargée.
+fn bete_a_prendre(h: &mut dyn ServerHost, ici: LevelRef, maison: [i32; 3]) -> Option<EntityRef> {
     let mut l: Vec<(f64, EntityRef, [i32; 3])> = entites_pres(h, ici, maison, 32.0, 12.0)
         .into_iter()
-        .filter(|e| elevage::espece(&espece(h, *e)).is_some())
+        .filter(|e| elevage::est_du_betail(&espece(h, *e)))
         .filter_map(|e| {
             let (q, p) = (e.position(h)?, e.block_position(h)?);
-            let v = LivingRef::new(e);
-            let a_lui = e.tags(h).is_some_and(|t| t.iter().any(|t| t == serveur::ETIQUETTE_ELEVAGE))
-                || v.is_tamed(h).unwrap_or(false)
-                || reserves::dans_une_etable(ici, p);
-            let libre = !v.baby(h).unwrap_or(false) && !e.is_vehicle(h).unwrap_or(false);
-            (a_lui && libre).then_some((ecart(q, maison), e, p))
+            let libre = !LivingRef::new(e).baby(h).unwrap_or(false) && !e.is_vehicle(h).unwrap_or(false);
+            (libre && serveur::est_d_elevage(h, e, ici, p)).then_some((ecart(q, maison), e, p))
         })
         .collect();
     l.sort_by(|a, b| a.0.total_cmp(&b.0));
-    l.into_iter().take(8).find(|(_, _, p)| !regles::enclos_ferme(*p, &mut |q| pas_en(h, ici, q))).map(|(_, e, _)| e)
+    l.into_iter()
+        .take(8)
+        .find(|(_, e, p)| !regles::enclos_ferme(*p, &mut |q| pas_en(h, ici, q)) && !betes::epargnee(h, *e))
+        .map(|(_, e, _)| e)
 }
 
 fn pas_en(h: &dyn Host, level: LevelRef, p: [i32; 3]) -> Pas {
@@ -1524,8 +1521,10 @@ fn fuir(h: &mut dyn ServerHost, ici: LevelRef, p: Patrouille, mut f: Fuite, main
     let loin = (f.lieu[0] - centre(p.maison)[0]).hypot(f.lieu[2] - centre(p.maison)[2]);
     if loin >= HORS_D_ATTEINTE || maintenant.saturating_sub(f.depuis) >= FUITE_MAX {
         if let Some(b) = bete {
-            b.discard(h);
-            cartes::bete_perdue();
+            b.detach_leash(h, false);
+            if betes::emmener(h, ici, b) {
+                cartes::bete_perdue();
+            }
         }
         congedier(h, &p.membres);
         if f.bete.is_some() || !f.butin.is_empty() {
@@ -1565,6 +1564,23 @@ fn congedier(h: &mut dyn ServerHost, membres: &[u32]) {
             e.discard(h);
         }
     }
+}
+
+/// Le serveur s'arrête, les mondes encore ouverts : la patrouille ne sera pas gardée. Ses vivres retombent
+/// à la maison, sinon où est le voleur, et la bête est lâchée.
+pub fn arret(h: &mut dyn ServerHost) {
+    let maison = mem(|m| m.patrouille.as_ref().map(|p| p.maison));
+    if let (Some(maison), Some(ici)) = (maison, h.level(SURFACE))
+        && ici.is_loaded(h, maison)
+    {
+        let la = centre([maison[0], maison[1] + 1, maison[2]]);
+        mem(|m| {
+            if let Some(f) = m.patrouille.as_mut().and_then(|p| p.fuite.as_mut()) {
+                f.lieu = la;
+            }
+        });
+    }
+    disperser(h);
 }
 
 /// Sans chef, ils se dispersent, et laissent ce qu'ils emportaient.

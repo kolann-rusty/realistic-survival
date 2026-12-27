@@ -239,6 +239,13 @@ pub fn tic(h: &mut dyn ServerHost, level: LevelRef) {
     ecrire(h);
 }
 
+/// Au tic de l'Overworld, avant que le ciel et la météo du jour ne se calculent : ils lisent les cartes.
+pub fn charger_avant_le_ciel(h: &mut dyn ServerHost) {
+    if etat::reglages().modules.cartes_des_saisons() {
+        charger(h);
+    }
+}
+
 fn charger(h: &mut dyn ServerHost) -> bool {
     if actif() {
         return true;
@@ -254,7 +261,18 @@ fn charger(h: &mut dyn ServerHost) -> bool {
     }
     *MONDE.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(g.val));
     ACTIF.store(true, Ordering::Relaxed);
+    let longue_nuit = crate::jeu::cartes_hiver::longue_nuit();
+    refaire_le_jour(&mut etat::verrou(&etat::PARTAGE.monde), longue_nuit);
     true
+}
+
+/// Les cartes arrivent en cours de journée (module rallumé) : la météo du jour se retire, et le ciel se recale
+/// s'il n'a pas la nuit que veut la main.
+fn refaire_le_jour(m: &mut etat::ContexteMonde, longue_nuit: bool) {
+    m.jour_meteo = i64::MIN;
+    if longue_nuit != m.reglage_ciel.longue_nuit {
+        m.jour_du_ciel = i64::MIN;
+    }
 }
 
 /// Écrit l'état du monde s'il a changé. Seulement au tic de l'Overworld : `Holder::Level` est le
@@ -1231,6 +1249,17 @@ pub fn commande_lieu(h: &dyn Host, joueur: Option<PlayerRef>, id: &str) -> Vec<T
 mod tests {
     use super::*;
     use crate::domaine::cartes::{CARTES, Rang};
+
+    #[test]
+    fn des_cartes_chargees_en_plein_jour_refont_le_ciel() {
+        let neuf = || etat::ContexteMonde { jour_meteo: 90, jour_du_ciel: 90, ..Default::default() };
+        let mut m = neuf();
+        refaire_le_jour(&mut m, false);
+        assert_eq!((m.jour_meteo, m.jour_du_ciel), (i64::MIN, 90), "sans longue nuit, le ciel figé reste");
+        let mut m = neuf();
+        refaire_le_jour(&mut m, true);
+        assert_eq!((m.jour_meteo, m.jour_du_ciel), (i64::MIN, i64::MIN));
+    }
 
     fn lieu_factice() -> Lieu {
         Lieu { pos: [500, 0, 0], id: "minecraft:igloo".into(), construction: true }

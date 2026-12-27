@@ -507,6 +507,8 @@ impl Hooks for RealisticSurvival {
     fn server_stopping(&self, host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppingEvent) {
         // L'horloge repart à la vitesse du jeu avant la sauvegarde de fin (lot « jour »).
         jeu::jour::arret(host);
+        // Les pillards en fuite rendent ce qu'ils emportaient (cartes de l'automne).
+        jeu::cartes_automne::arret(host);
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppedEvent) {
@@ -685,7 +687,7 @@ impl Hooks for RealisticSurvival {
             // Le froid réveille avant l'aube : l'horloge ne saute que jusque-là (lot « partir et revenir »).
             // Un mauvais rêve aussi (cartes de l'été) : le premier des deux.
             let froid = jeu::nuit::reveil_anticipe(host, event.dimension, event.current, event.new_time);
-            let reve = jeu::cartes_ete::mauvais_reve(host, event.dimension, event.current, event.new_time);
+            let reve = jeu::cartes_ete::mauvais_reve(host, event.dimension, event.current, event.new_time, froid);
             if let Some(t) = froid.into_iter().chain(reve).min() {
                 *event.adjustment = mod_api::ClockAdjustment::Absolute(t);
             }
@@ -712,7 +714,7 @@ impl Hooks for RealisticSurvival {
             jeu::boussole::mort(host, uuid, event.drops);
         }
         // Cartes de l'hiver : la meute emporte sa proie.
-        jeu::cartes_hiver::butin(event.entity, event.source, event.drops);
+        jeu::cartes_hiver::butin(host, event.entity, event.source, event.drops);
         Flow::Continue
     }
 

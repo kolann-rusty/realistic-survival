@@ -13,7 +13,7 @@ use crate::domaine::climat::{self, Environnement, Exposition, chaleur_sources};
 use crate::domaine::corps::{self, Activite, EtatCorps, Sechage};
 use crate::domaine::elevage;
 use crate::domaine::hydratation::{self, Besoins, Boisson};
-use crate::domaine::maladie::{self, Provenance, SEUIL_MANQUE, Stade, Symptomes};
+use crate::domaine::maladie::{self, Maladie, Provenance, SEUIL_MANQUE, Stade, Symptomes};
 use crate::domaine::meteo::{self, Hasard};
 use crate::domaine::nutrition;
 use crate::domaine::reglages::{Difficulte, ModeleHabitat, Reglages};
@@ -487,6 +487,9 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
         return;
     }
     annoncer_le_climat(host, level);
+    // Les cartes avant le ciel et la météo : au premier tic d'un monde rouvert, « La longue nuit » et « Le ciel de
+    // cristal » comptent déjà.
+    crate::jeu::cartes::charger_avant_le_ciel(host);
     let Some(game_time) = level.game_time(host) else {
         return;
     };
@@ -559,7 +562,8 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
                 String::new()
             }
         ));
-        if r.modules.meteo && r.modules.saisons && meteo::mousson_demain(&aujourd_hui, &demain) {
+        let mousson = r.modules.meteo && r.modules.saisons && meteo::mousson_demain(&aujourd_hui, &demain);
+        if m.mousson_a_dire(jour, mousson) {
             annoncer_la_mousson(host, level);
         }
     }
@@ -628,6 +632,19 @@ pub fn prevenir_de_la_grace(host: &mut dyn ServerHost, player: PlayerRef) {
 }
 
 // ---------------------------------------------------------------- joueur
+
+fn sans_symptome() -> Symptomes {
+    Symptomes { soif: 1.0, ..Symptomes::default() }
+}
+
+/// Ce que sent le corps d'un joueur, toutes ses maladies ensemble : l'eau (`hydratation` : son module), la
+/// grippe, l'insolation et la fièvre des marais. La plus forte fièvre compte seule. La seule règle, lue le jour
+/// comme la nuit (`nuit::jouer`).
+pub(crate) fn symptomes_complets(uuid: u128, eau: &Maladie, seconde: i64, hydratation: bool) -> Symptomes {
+    let mut s = if hydratation { eau.symptomes(seconde) } else { sans_symptome() };
+    crate::jeu::cartes_hiver::ajouter_la_grippe(uuid, &mut s);
+    crate::jeu::cartes_ete::alourdir(uuid, seconde, s)
+}
 
 /// Chaque tick : ce qui doit tenir d'un tick à l'autre (givre, sprint interdit), et l'attente
 /// d'arrivée qui avance.
@@ -1082,23 +1099,12 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
     // Maladie de l'eau (§9.4) : elle avance avant le corps, dont elle relève la cible (fièvre).
     let faim = player.food(host).map(|f| f.level as f32).unwrap_or(20.0);
     let malade = r.modules.hydratation && !creatif;
-    let mut symptomes = if malade {
+    if malade {
         let accessible = r.difficulte == Difficulte::Accessible;
         e.maladie
             .avancer(1.0, e.soif.niveau, faim, r.difficulte.facteur(), accessible);
-        e.maladie.symptomes(seconde)
-    } else {
-        Symptomes {
-            soif: 1.0,
-            ..Symptomes::default()
-        }
-    };
-    // Cartes de l'hiver : la fièvre et la soif de la grippe.
-    if !creatif {
-        crate::jeu::cartes_hiver::ajouter_la_grippe(uuid, &mut symptomes);
     }
-    // Cartes de l'été : insolation, fièvre des marais.
-    let symptomes = if creatif { symptomes } else { crate::jeu::cartes_ete::alourdir(uuid, seconde, symptomes) };
+    let symptomes = if creatif { sans_symptome() } else { symptomes_complets(uuid, &e.maladie, seconde, r.modules.hydratation) };
 
     // Corps.
     let nourri = faim > SEUIL_MANQUE;
@@ -2097,7 +2103,7 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
         let _ = level.send_particles(host, &options, None, [yeux[0], yeux[1] + 0.5, yeux[2]], [0.3, 0.2, 0.3], 0.0, 2);
     }
     if prevenir {
-        prevenir_l_eleveur(host, ent, level, kind, b.causes);
+        prevenir_l_eleveur(host, ent, level, b.causes);
     }
     if coup > 0.0
         && let Some(l) = host.living(ent)
@@ -2112,7 +2118,7 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
 
 /// Une bête souffre pour la première fois du jour : son maître, sinon le joueur le plus proche à
 /// 32 blocs, l'apprend une fois (E1).
-fn prevenir_l_eleveur(host: &mut dyn ServerHost, ent: mod_api::EntityRef, level: LevelRef, kind: &str, causes: u8) {
+fn prevenir_l_eleveur(host: &mut dyn ServerHost, ent: mod_api::EntityRef, level: LevelRef, causes: u8) {
     let Some(ici) = ent.position(host) else { return };
     let maitre = LivingRef::new(ent).owner(host).and_then(|u| host.player(u));
     let proche = || {
@@ -2129,10 +2135,7 @@ fn prevenir_l_eleveur(host: &mut dyn ServerHost, ent: mod_api::EntityRef, level:
             .map(|(_, p)| p)
     };
     let Some(joueur) = maitre.or_else(proche) else { return };
-    let nom = ent.name(host).map(Text::literal).unwrap_or_else(|| {
-        let (ns, chemin) = kind.split_once(':').unwrap_or(("minecraft", kind));
-        Text::translate(format!("entity.{ns}.{chemin}"), vec![])
-    });
+    let nom = crate::jeu::betes::nom(host, ent);
     eau::ecrire(host, joueur, "bete_souffre", vec![nom, causes_en_mots(causes)]);
 }
 
@@ -2436,6 +2439,13 @@ mod tests {
         arrivee(uuid);
         depart(uuid);
         assert!(!en_arrivee(uuid));
+    }
+
+    #[test]
+    fn la_fievre_se_lit_pareil_le_jour_et_la_nuit() {
+        let eau = Maladie { gravite: 60.0, incubation: 0.0, ..Maladie::default() };
+        assert_eq!(symptomes_complets(0xF1E, &eau, 0, true), eau.symptomes(0));
+        assert_eq!(symptomes_complets(0xF1E, &eau, 0, false), sans_symptome(), "module de l'eau coupé");
     }
 
     #[test]

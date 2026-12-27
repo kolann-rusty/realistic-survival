@@ -1,6 +1,7 @@
 //! Les adaptateurs : tout ce qui parle à Horizon (ADR 0001).
 
 pub mod air;
+pub mod betes;
 pub mod bouilloire;
 pub mod boussole;
 pub mod cartes;

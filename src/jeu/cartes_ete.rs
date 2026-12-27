@@ -17,7 +17,7 @@ use mod_api::{
 
 use crate::domaine::cartes::{CarteEnJeu, Evenement, Voie, objets};
 use crate::domaine::cartes_ete::{self as regles, AvisSoleil, EteJoueur, EteMonde, FeuDePierre, Fonte, JOUR, MalDeBete, Sort};
-use crate::domaine::conservation::Vieilli;
+use crate::domaine::conservation::{self, Lieu, Vieilli};
 use crate::domaine::corps::EtatCorps;
 use crate::domaine::elevage;
 use crate::domaine::lieux as geo;
@@ -28,7 +28,7 @@ use crate::jeu::bouilloire::{niveau_du_chaudron, poser, proprietes};
 use crate::jeu::eau::{self, dire, ecrire};
 use crate::jeu::etat::{self, ContexteMonde, ETE_BETE, ETE_JOUEUR, ETE_MONDE, EtatJoueur, JOUEUR, verrou};
 use crate::jeu::lecture::{OVERWORLD, bloc_a, info};
-use crate::jeu::{cartes, gourde, lieux, reserves, serveur, thermique};
+use crate::jeu::{betes, cartes, gourde, lieux, reserves, serveur, thermique};
 
 /// Le bloc laissé au fond d'un cratère, et le bâton planté au sommet de la maison.
 pub const METEORITE: &str = "realistic_survival:meteorite";
@@ -227,18 +227,6 @@ fn objectif(id: &str, voie: Voie) -> Option<u32> {
     Some(c.carte()?.defi(voie)?.objectif(c.rang()))
 }
 
-/// Pose le progrès que l'été compte lui-même : il peut redescendre ; à l'objectif, la voie est réussie.
-fn compter(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, valeur: u32) {
-    let Some(o) = objectif(id, voie) else { return };
-    if valeur >= o {
-        cartes::avancer(h, joueur, id, voie, o);
-    } else {
-        cartes::progresser(h, joueur, id, voie, |p, o| {
-            p.montrer(voie, valeur, o);
-            false
-        });
-    }
-}
 
 fn nombre(v: impl ToString) -> Text {
     Text::literal(v.to_string())
@@ -327,10 +315,11 @@ pub fn seconde_du_monde(h: &mut dyn ServerHost, ici: LevelRef) {
         }
         relever_la_glaciere(h, ici, maintenant);
     }
-    if A_ECRIRE.swap(false, Relaxed)
-        && let Some(e) = verrou(&MONDE).clone()
-    {
-        serveur::ecrire(h, &ETE_MONDE, Holder::Level, e);
+    if A_ECRIRE.swap(false, Relaxed) {
+        let ete = verrou(&MONDE).clone();
+        if let Some(e) = ete {
+            serveur::ecrire(h, &ETE_MONDE, Holder::Level, e);
+        }
     }
 }
 
@@ -432,20 +421,35 @@ fn assecher_une_mare(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef) {
     }
 }
 
-/// La fraîcheur revenue, les mares se remplissent, quelques-unes par seconde, là où rien n'a pris leur place.
+/// Les mares regardées par seconde, à leur retour.
+const MARES_PAR_SECONDE: usize = 2;
+
+/// La fraîcheur revenue, les mares se remplissent, deux par seconde. Celle dont le creux a été bâti ou couvert
+/// est abandonnée : l'eau ne revient pas dans une maison.
 fn remplir_les_mares(h: &mut dyn ServerHost, ici: LevelRef) {
     let a_remplir: Vec<[i32; 3]> = match &*verrou(&MONDE) {
         Some(m) if !m.mares.is_empty() => m.mares.clone(),
         _ => return,
     };
-    let (faites, _): (Vec<_>, Vec<_>) = a_remplir.into_iter().partition(|p| ici.is_loaded(h, *p));
-    let faites: Vec<[i32; 3]> = faites.into_iter().take(64).collect();
-    for p in &faites {
-        if bloc_a(h, ici, *p).is_some_and(|b| b.air) {
-            poser(h, ici, *p, "minecraft:water");
+    // Le creux et son bord chargés ; sinon, la mare attend.
+    let chargee = |m: &Vec<[i32; 3]>| m.iter().all(|p| VOISINS[..4].iter().all(|d| ici.is_loaded(h, voisin(*p, *d))));
+    let proches = regles::mares_distinctes(&a_remplir).into_iter().filter(chargee);
+    let choisies: Vec<Vec<[i32; 3]>> = proches.take(MARES_PAR_SECONDE).collect();
+    for mare in choisies {
+        let colonnes: Vec<(i32, i32)> = mare.iter().map(|p| (p[0], p[2])).collect();
+        let Ok(hauteurs) = h.surface_heights(OVERWORLD, &colonnes, Heightmap::MotionBlockingNoLeaves) else { return };
+        let libre = |x, z| colonnes.iter().position(|c| *c == (x, z)).and_then(|i| hauteurs.get(i).copied().flatten());
+        let intacte = regles::mare_intacte(&mare, &mut |p| nom_du_bloc(h, ici, p), &mut { libre });
+        let Some(intacte) = intacte else { continue };
+        if intacte {
+            for p in &mare {
+                if bloc_a(h, ici, *p).is_some_and(|b| b.air) {
+                    poser(h, ici, *p, "minecraft:water");
+                }
+            }
         }
+        monde(|m| m.mares.retain(|p| !mare.contains(p)));
     }
-    monde(|m| m.mares.retain(|p| !faites.contains(p)));
 }
 
 /// Les glaces bleues posées dans la rivière fondent ; chacune compte pour « L'iceberg ».
@@ -666,11 +670,11 @@ fn feux_des_collines(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
     })
     .flatten();
     if deja.is_none() {
-        compter(h, joueur, "vents", Voie::B, 0);
+        cartes::poser_le_progres(h, joueur, "vents", Voie::B, 0);
     }
     let Some(p) = feu_au_sommet(h, ici) else { return };
     let Some(Some(n)) = monde(|m| m.feux.allumer(jour, p).then_some(m.feux.collines.len() as u32)) else { return };
-    compter(h, joueur, "vents", Voie::B, n);
+    cartes::poser_le_progres(h, joueur, "vents", Voie::B, n);
     let o = objectif("vents", Voie::B).unwrap_or(3);
     if n < o {
         ecrire(h, joueur, "ete_feu_de_colline", vec![nombre(n), nombre(o)]);
@@ -874,7 +878,8 @@ fn eteindre_les_feux(h: &mut dyn ServerHost, ici: LevelRef) {
     }
     let maintenant = etat::game_time();
     let r = regles::RAYON_DU_FEU;
-    let Some(f) = verrou(&FEUX).iter().find(|f| maintenant >= f.fin && ici.is_loaded(h, f.centre)).copied() else { return };
+    let finis: Vec<FeuDePierre> = verrou(&FEUX).iter().filter(|f| maintenant >= f.fin).copied().collect();
+    let Some(f) = finis.into_iter().find(|f| ici.is_loaded(h, f.centre)) else { return };
     let Some(air) = h.block_state_id("minecraft:air") else { return };
     let tranche = passager(|p| *p.tranches.get(&f.centre).unwrap_or(&-r));
     for dx in tranche..(tranche + 7).min(r + 1) {
@@ -1062,17 +1067,20 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
 
 // ---------------------------------------------------------------- les mouches
 
-/// Hook de la fraîcheur, des deux côtés : l'âge d'un aliment, mouches comprises.
-pub fn avec_les_mouches(id: &str, avant: f32, apres: Vieilli, t: f32) -> Vieilli {
+/// Hook de la fraîcheur, des deux côtés : l'âge d'un aliment, mouches comprises. `avant` : ce qu'il était en `vu`.
+pub fn avec_les_mouches(id: &str, avant: Vieilli, vu: i64, maintenant: i64, apres: Vieilli, lieu: Lieu) -> Vieilli {
     // En solo, le serveur et le client sont ici tous les deux ; à distance, chacun a sa réponse.
-    let force = if cartes::active("mouches") {
-        cartes::force("mouches")
+    let (force, debut) = if cartes::active("mouches") {
+        (cartes::force("mouches"), cartes::monde().and_then(|m| m.trouver("mouches").map(|c| c.debut)))
     } else if cartes::active_client("mouches") {
-        cartes::vue_client().0.trouver("mouches").map_or(1.0, |c| crate::domaine::cartes::Rang::de(c.conjurations).force())
+        let vue = cartes::vue_client();
+        let c = vue.0.trouver("mouches");
+        (c.map_or(1.0, |c| crate::domaine::cartes::Rang::de(c.conjurations).force()), c.map(|c| c.debut))
     } else {
         return apres;
     };
-    Vieilli { age: regles::age_avec_les_mouches(id, avant, apres.age, t, force), ..apres }
+    let au_debut = conservation::age_au_debut(id, avant, vu, maintenant, debut.unwrap_or(0).saturating_mul(JOUR), lieu);
+    Vieilli { age: regles::age_avec_les_mouches(id, au_debut, apres.age, lieu.t, force), ..apres }
 }
 
 /// Toutes les dix secondes : la pièce des quatre glaces tient-elle sous 8 °C ?
@@ -1109,9 +1117,9 @@ fn relever_la_glaciere(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
     let Some(jours) = monde(|m| m.glaciere.relever(maintenant, t)) else { return };
     let Some(j) = present else { return };
     match jours {
-        Some(n) => compter(h, j, "mouches", Voie::A, n),
+        Some(n) => cartes::poser_le_progres(h, j, "mouches", Voie::A, n),
         None => {
-            compter(h, j, "mouches", Voie::A, 0);
+            cartes::poser_le_progres(h, j, "mouches", Voie::A, 0);
             ecrire(h, j, "ete_glaciere_perdue", vec![]);
         }
     }
@@ -1157,12 +1165,6 @@ fn proches(a: &Bete, b: &Bete, portee: f64) -> bool {
     d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= portee * portee
 }
 
-fn nom_de_la_bete(h: &dyn Host, b: &Bete) -> Text {
-    b.ent.name(h).map(Text::literal).unwrap_or_else(|| {
-        let (ns, chemin) = b.kind.split_once(':').unwrap_or(("minecraft", &b.kind));
-        Text::translate(format!("entity.{ns}.{chemin}"), vec![])
-    })
-}
 
 /// Dit quelque chose d'une bête à ceux qui sont à 48 blocs d'elle.
 fn dire_aux_voisins(h: &mut dyn ServerHost, ici: LevelRef, b: &Bete, cle: &str, args: Vec<Text>) {
@@ -1217,7 +1219,7 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
         }
     }
     for i in nouvelles {
-        let nom = nom_de_la_bete(h, &betes[i]);
+        let nom = betes::nom(h, betes[i].ent);
         dire_aux_voisins(h, ici, &betes[i], "ete_bete_malade", vec![nom]);
     }
     for (b, avant) in betes.iter_mut().zip(avant) {
@@ -1234,11 +1236,11 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
             }
             Sort::Guerie => {
                 b.mal = MalDeBete::default();
-                let nom = nom_de_la_bete(h, b);
+                let nom = betes::nom(h, b.ent);
                 dire_aux_voisins(h, ici, b, "ete_bete_guerie", vec![nom]);
             }
             Sort::Morte => {
-                let nom = nom_de_la_bete(h, b);
+                let nom = betes::nom(h, b.ent);
                 dire_aux_voisins(h, ici, b, "ete_bete_morte", vec![nom]);
                 if b.ent.hurt(h, "minecraft:generic", 1_000.0, None, None) == Some(true) {
                     cartes::bete_perdue();
@@ -1322,7 +1324,7 @@ fn sang_neuf(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
         }
     }
     if !loin {
-        compter(h, joueur, "troupeau", Voie::A, regles::meme_espece(&ramenees));
+        cartes::poser_le_progres(h, joueur, "troupeau", Voie::A, regles::meme_espece(&ramenees));
     }
 }
 
@@ -1446,7 +1448,7 @@ fn traverser(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici, avant: Option
         (perdue, ((n / 10.0) as u32 != deja).then_some(n as u32))
     });
     if let Some(n) = a_dire {
-        compter(h, joueur, "insolation", Voie::A, n);
+        cartes::poser_le_progres(h, joueur, "insolation", Voie::A, n);
     }
     let (nether, rompue) = instants(ici.uuid, |i| {
         let deja = i.nether;
@@ -1454,7 +1456,7 @@ fn traverser(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici, avant: Option
         (i.nether, deja > 0 && i.nether == 0)
     });
     if rompue || (nether > 0 && nether % 5 == 0) {
-        compter(h, joueur, "insolation", Voie::B, nether);
+        cartes::poser_le_progres(h, joueur, "insolation", Voie::B, nether);
     }
     if perdue || (rompue && coup) {
         ecrire(h, joueur, "ete_traversee_perdue", vec![]);
@@ -1665,7 +1667,8 @@ fn dehors(h: &dyn Host, level: LevelRef, lit: [i32; 3]) -> bool {
 
 /// `sleep_finished_time` : note la chambre de chaque dormeur, et rend l'heure du jeu où un mauvais rêve
 /// réveille le premier (minuit). Une seule horloge pour tous : le rêve d'un joueur coupe la nuit des autres.
-pub fn mauvais_reve(h: &mut dyn ServerHost, dimension: &str, maintenant: i64, matin: i64) -> Option<i64> {
+/// `froid` : l'heure où le froid réveille déjà quelqu'un ; avant minuit, il n'y a pas eu de rêve.
+pub fn mauvais_reve(h: &mut dyn ServerHost, dimension: &str, maintenant: i64, matin: i64, froid: Option<i64>) -> Option<i64> {
     if dimension != OVERWORLD || !cartes::active("reves") {
         return None;
     }
@@ -1690,6 +1693,7 @@ pub fn mauvais_reve(h: &mut dyn ServerHost, dimension: &str, maintenant: i64, ma
             && maintenant < minuit
             && minuit < matin
             && cartes::active_pour(uuid, "reves")
+            && regles::reve_retenu(minuit, froid)
             && regles::mauvais_reve(m.graine, jour, uuid, force)
         {
             instants(uuid, |i| i.nuit_volee = true);
@@ -1697,6 +1701,11 @@ pub fn mauvais_reve(h: &mut dyn ServerHost, dimension: &str, maintenant: i64, ma
         }
     }
     reveil
+}
+
+/// Le mauvais rêve noté ne se dira pas : le froid a réveillé ce joueur.
+pub fn oublier_le_reve(uuid: u128) {
+    instants(uuid, |i| i.nuit_volee = false);
 }
 
 /// Ce qu'une nuit vaut pour les cartes de l'été.
@@ -1847,7 +1856,7 @@ mod tests {
         assert_eq!(alourdir(0xE7E, 0, s), s);
         assert_eq!(risque_de_l_eau(Provenance::Lac, 0.3), 0.3);
         let v = Vieilli { age: 2.0, gel: 0.0, degel: 0.0 };
-        assert_eq!(avec_les_mouches("minecraft:beef", 1.0, v, 25.0), v);
+        assert_eq!(avec_les_mouches("minecraft:beef", Vieilli { age: 1.0, ..v }, 0, JOUR, v, Lieu::conteneur(25.0)), v);
         assert!(!chaudron_reste_vide(0, 1, "RAIN"));
         let (mut a, mut b) = (MeteoJour::default(), MeteoJour::default());
         regler_le_ciel(&mut a, &mut b);

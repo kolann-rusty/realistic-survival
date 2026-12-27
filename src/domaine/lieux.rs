@@ -81,11 +81,7 @@ pub fn bornes(saison: Saison, hiver: i32, voulu: i32) -> (i32, i32) {
     (DISTANCE_MIN.min(max / 2).max(voulu), max)
 }
 
-/// Distance à plat, en blocs.
-pub fn distance(a: [i32; 3], b: [i32; 3]) -> f32 {
-    let (dx, dz) = ((a[0] as f64 - b[0] as f64), (a[2] as f64 - b[2] as f64));
-    dx.hypot(dz) as f32
-}
+pub use super::retour::distance;
 
 // ---------------------------------------------------------------- balayage
 
@@ -148,15 +144,10 @@ pub fn meilleur(origine: [i32; 3], min: i32, max: i32, avant: Option<Lieu>, trou
 /// Les huit directions, dans l'ordre des clés `cartes_dir_*`.
 pub const DIRECTIONS: [&str; 8] = ["nord", "nord_est", "est", "sud_est", "sud", "sud_ouest", "ouest", "nord_ouest"];
 
-/// La direction de `vers` vue de `de` : 0 au nord (z qui décroît), puis dans le sens de l'horloge.
-/// Le lot « retour » a la sienne (`domaine::retour::cap`) : n'en garder qu'une à l'assemblage.
+/// La direction de `vers` vue de `de` (`retour::cap`), en rang de `DIRECTIONS` : 0 au nord, puis dans le sens de
+/// l'horloge.
 pub fn direction(de: [i32; 3], vers: [i32; 3]) -> u8 {
-    let (dx, dz) = (vers[0] as f64 - de[0] as f64, vers[2] as f64 - de[2] as f64);
-    if dx == 0.0 && dz == 0.0 {
-        return 0;
-    }
-    let tour = dx.atan2(-dz).rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU;
-    ((tour * 8.0).round() as i64).rem_euclid(8) as u8
+    super::retour::cap(de, vers) as u8
 }
 
 /// Ce qu'on parcourt à pied en une minute de jour clair, sans courir.

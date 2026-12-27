@@ -2577,6 +2577,8 @@ pub struct ContexteMonde {
     pub ciel: crate::domaine::jour::CielDuJour,
     pub reglage_ciel: crate::domaine::jour::ReglageJour,
     pub jour_du_ciel: i64,
+    /// Le jour où l'arrivée de la mousson a été annoncée : la météo d'un jour peut se retirer plusieurs fois.
+    pub mousson_dite: i64,
 }
 
 impl Default for ContexteMonde {
@@ -2595,11 +2597,17 @@ impl Default for ContexteMonde {
             ciel: crate::domaine::jour::CielDuJour::DU_JEU,
             reglage_ciel: crate::domaine::jour::ReglageJour::DU_JEU,
             jour_du_ciel: i64::MIN,
+            mousson_dite: i64::MIN,
         }
     }
 }
 
 impl ContexteMonde {
+    /// Faut-il annoncer la mousson ce jour-là ? Une seule fois par jour.
+    pub fn mousson_a_dire(&mut self, jour: i64, demain: bool) -> bool {
+        demain && std::mem::replace(&mut self.mousson_dite, jour) != jour
+    }
+
     /// Jour du calendrier (jour du monde + décalage).
     pub fn jour(&self) -> i64 {
         self.jour_a(self.day_time)
@@ -3811,5 +3819,111 @@ mod tests {
         let mut m = Compound::new();
         m.insert("grain".into(), Tag::List(vec![Tag::IntArray(vec![1])]));
         assert_eq!((c.decode)(&m).unwrap(), PrintempsMonde::default());
+    }
+
+    #[test]
+    fn la_mousson_s_annonce_une_fois() {
+        let mut m = ContexteMonde::default();
+        assert!(!m.mousson_a_dire(27, false));
+        // La météo se retire au lever et au coucher : une annonce, pas deux.
+        assert!(m.mousson_a_dire(27, true) && !m.mousson_a_dire(27, true));
+        assert!(m.mousson_a_dire(139, true), "l'année d'après");
+    }
+
+    /// Le texte sans ses commentaires ni ses chaînes, lignes gardées.
+    fn code_nu(texte: &str) -> String {
+        let mut nu = String::with_capacity(texte.len());
+        for ligne in texte.lines() {
+            // Les caractères seuls qui tromperaient le compte : guillemet, accolades, parenthèses, barre.
+            let mut ligne = ligne.replace("\\\"", "");
+            for c in ['"', '{', '}', '(', ')', '[', ']', '/'] {
+                ligne = ligne.replace(&format!("'{c}'"), "' '");
+            }
+            let (mut dedans, mut barre) = (false, false);
+            for c in ligne.chars() {
+                match c {
+                    '"' => dedans = !dedans,
+                    '/' if !dedans && barre => break,
+                    _ if !dedans => nu.push(c),
+                    _ => {}
+                }
+                barre = c == '/' && !dedans;
+            }
+            nu.push('\n');
+        }
+        nu
+    }
+
+    /// Les blocs qui tiennent un verrou pris dans leur condition et qui reprennent un verrou ou appellent
+    /// le jeu.
+    fn verrous_tenus(nom: &str, texte: &str) -> Vec<String> {
+        const PRISES: [&str; 8] =
+            ["verrou(&", ".lock()", ".read()", ".write()", "suivis()", "etat_sol()", "infos_lecture()", "infos_ecriture()"];
+        const JEU: [&str; 8] = ["(h,", "(h)", "(host,", "(host)", "&mut *h", " h.", "(h.", " host."];
+        // `lire_verrou` rend une copie : rien ne reste pris.
+        let code = code_nu(texte).replace("lire_verrou(", "copie(");
+        let mut fautes = Vec::new();
+        let mots = ["if let ", "&& let ", "while let ", "match ", "for "];
+        for (i, _) in code.char_indices().filter(|&(i, _)| mots.iter().any(|m| code[i..].starts_with(m))) {
+            let avant = code[..i].chars().next_back().unwrap_or(' ');
+            if avant.is_alphanumeric() || avant == '_' {
+                continue;
+            }
+            // La condition va jusqu'à l'accolade du bloc, hors parenthèses.
+            let (mut prof, mut debut) = (0, None);
+            for (k, c) in code[i..].char_indices() {
+                match c {
+                    '(' | '[' => prof += 1,
+                    ')' | ']' => prof -= 1,
+                    '{' if prof == 0 => debut = Some(i + k),
+                    ';' if prof == 0 => break,
+                    _ => {}
+                }
+                if prof < 0 || debut.is_some() {
+                    break;
+                }
+            }
+            let Some(d) = debut.filter(|&d| PRISES.iter().any(|p| code[i..d].contains(p))) else { continue };
+            let mut prof = 0;
+            let fin = code[d..]
+                .char_indices()
+                .find(|(_, c)| {
+                    prof += i32::from(*c == '{') - i32::from(*c == '}');
+                    prof == 0
+                })
+                .map_or(code.len(), |(k, _)| d + k);
+            if PRISES.iter().chain(&JEU).any(|p| code[d..fin].contains(p)) {
+                fautes.push(format!("{nom}:{}", code[..i].matches('\n').count() + 1));
+            }
+        }
+        fautes
+    }
+
+    /// Un verrou pris dans la condition d'un `if let`, `match`, `while let` ou `for` vit jusqu'à la fin du
+    /// bloc : le reprendre dedans fige le serveur, et un appel au jeu peut rappeler le mod.
+    #[test]
+    fn aucun_verrou_ne_vit_pendant_un_bloc_qui_appelle_le_jeu() {
+        let faute = "fn f() {\n    if let Some(x) = *verrou(&A) {\n        *verrou(&A) = None;\n    }\n}\n";
+        assert_eq!(verrous_tenus("x.rs", faute), ["x.rs:2"]);
+        assert_eq!(verrous_tenus("x.rs", "match a.lock().get() {\n    Some(e) => e.discard(h),\n    _ => {}\n}\n"), ["x.rs:1"]);
+        assert!(verrous_tenus("x.rs", "let v = *verrou(&A);\nif let Some(x) = v {\n    *verrou(&A) = None;\n}\n").is_empty());
+        let mut dossiers = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/jeu")];
+        let (mut fautes, mut lus) = (Vec::new(), 0);
+        while let Some(d) = dossiers.pop() {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    dossiers.push(p);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    let texte = std::fs::read_to_string(&p).unwrap();
+                    let code = texte.split("#[cfg(test)]\r\nmod").next().unwrap_or_default();
+                    let code = code.split("#[cfg(test)]\nmod").next().unwrap_or_default();
+                    fautes.extend(verrous_tenus(&p.file_name().unwrap().to_string_lossy(), code));
+                    lus += 1;
+                }
+            }
+        }
+        assert!(lus > 30, "les sources se lisent : {lus}");
+        assert_eq!(fautes, Vec::<String>::new());
     }
 }
