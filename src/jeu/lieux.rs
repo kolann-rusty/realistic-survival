@@ -294,8 +294,14 @@ fn coffre_a_ouvrir(h: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bo
     })
 }
 
-/// Un sol libre près du joueur, pour un coffre : de l'air ou de l'eau sur un appui plein, à deux blocs
-/// au moins. Rend la position et si elle est sous l'eau.
+/// Ce qu'un coffre remplace en se posant : la neige des plaines d'un igloo, l'herbe, la litière.
+const REMPLACABLES: [&str; 9] = [
+    "minecraft:snow", "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern",
+    "minecraft:dead_bush", "minecraft:leaf_litter", "minecraft:short_dry_grass", "minecraft:tall_dry_grass",
+];
+
+/// Un sol libre près du joueur, pour un coffre : de l'air, une herbe ou de l'eau sur un appui plein, à
+/// deux blocs au moins. Rend la position et si elle est sous l'eau.
 fn place_du_coffre(h: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<([i32; 3], bool)> {
     let libre = |p: [i32; 3]| -> Option<bool> {
         let nom = level.block(h, p).map(|b| b.id(h));
@@ -303,6 +309,7 @@ fn place_du_coffre(h: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<([i32
             None => level.is_loaded(h, p).then_some(false),
             Some("minecraft:air" | "minecraft:cave_air") => Some(false),
             Some("minecraft:water") => Some(true),
+            Some(n) if REMPLACABLES.contains(&n) => Some(false),
             _ => None,
         }
     };

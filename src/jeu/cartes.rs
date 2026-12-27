@@ -10,7 +10,7 @@
 //! - s'abonnent aux évènements en ajoutant leur fonction à `ABONNES`.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
 use mod_api::{ClientHost, Compound, Hand, Holder, Host, HurtSource, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost, Tag, Text};
@@ -79,8 +79,8 @@ static ILLISIBLE: AtomicBool = AtomicBool::new(false);
 static JOUEURS: LazyLock<RwLock<HashMap<u128, Arc<CartesJoueur>>>> = LazyLock::new(|| RwLock::new(HashMap::new()));
 /// Ce que chaque client a déjà reçu : rien ne repart sans changement.
 static ENVOYE: LazyLock<Mutex<HashMap<u128, (VueCartes, Collection)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-/// Les approches déjà dites : joueur, carte, voie.
-static APPROCHES: LazyLock<Mutex<HashSet<(u128, String, Voie)>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+/// Les approches déjà dites : joueur, carte, saison, voie.
+static APPROCHES: LazyLock<Mutex<HashSet<(u128, String, i64, Voie)>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 static TIRAGE: Mutex<Option<Tirage>> = Mutex::new(None);
 
 fn lire_verrou<T: Clone>(v: &RwLock<T>) -> T {
@@ -145,7 +145,9 @@ fn modifier_joueur<T>(h: &mut dyn ServerHost, uuid: u128, f: impl FnOnce(&mut Ca
 
 /// Les joueurs connectés que les cartes suivent.
 fn joueurs(h: &dyn Host) -> Vec<PlayerRef> {
-    let uuids: Vec<u128> = JOUEURS.read().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
+    let mut uuids: Vec<u128> = JOUEURS.read().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
+    // Toujours le même premier : c'est de sa maison que se mesurent les lieux d'une main.
+    uuids.sort_unstable();
     uuids.into_iter().filter_map(|u| h.player(u)).collect()
 }
 
@@ -468,7 +470,7 @@ fn avancer_le_tirage(h: &mut dyn ServerHost, level: LevelRef) {
         match t.pas(&rang, &mut |r| r.pas(hote, level)) {
             Some(p) => depense += p,
             None => {
-                finir_le_tirage(h, t);
+                finir_le_tirage(h, level, t);
                 return;
             }
         }
@@ -476,7 +478,7 @@ fn avancer_le_tirage(h: &mut dyn ServerHost, level: LevelRef) {
     *etat::verrou(&TIRAGE) = Some(t);
 }
 
-fn finir_le_tirage(h: &mut dyn ServerHost, t: Tirage) {
+fn finir_le_tirage(h: &mut dyn ServerHost, level: LevelRef, t: Tirage) {
     if let Usage::Lieu(uuid) = t.usage {
         if let Some(j) = h.player(uuid) {
             for c in &t.main {
@@ -489,7 +491,16 @@ fn finir_le_tirage(h: &mut dyn ServerHost, t: Tirage) {
     }
     let ids: Vec<&str> = t.main.iter().map(|c| c.id.as_str()).collect();
     serveur::journal(&format!("cartes : main de la saison {} : {}", t.saison, ids.join(", ")));
-    modifier_monde(|m| m.ranger(t.saison, t.main));
+    let saison = t.saison;
+    modifier_monde(|m| m.ranger(saison, t.main));
+    // Une main qui en remplace une autre (commande, calendrier déplacé) s'annonce aussi ; `journee`
+    // l'expose d'abord si son présage est passé. Sinon, elle attend son jour sans rien redire.
+    journee(h, level);
+    if monde().is_some_and(|m| m.en_jeu.iter().any(|c| c.saison == saison && c.exposee)) {
+        for j in joueurs(h) {
+            modifier_joueur(h, j.uuid(), |j| j.presage_dit = None);
+        }
+    }
 }
 
 /// Lance le tirage de la main d'une saison absolue. `essai` change la main (`/survie cartes tirer`).
@@ -786,7 +797,7 @@ fn suivre_les_defis(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) 
 fn approcher(h: &mut dyn ServerHost, joueur: PlayerRef, c: &CarteEnJeu, voie: Voie, distance: f32) {
     if distance <= RAYON_D_APPROCHE
         && retour_garanti(h, joueur)
-        && etat::verrou(&APPROCHES).insert((joueur.uuid(), c.id.clone(), voie))
+        && etat::verrou(&APPROCHES).insert((joueur.uuid(), c.id.clone(), c.saison, voie))
     {
         let lieu = c.lieu(voie, false).map(|l| lieux::nom_du_lieu(&l.id, l.construction)).unwrap_or_else(|| nom(&c.id));
         eau::dire(h, joueur, "cartes_approche", vec![lieu]);
@@ -960,8 +971,13 @@ pub fn arrivee(h: &mut dyn ServerHost, uuid: u128) {
 
 static CLIENT: LazyLock<RwLock<Arc<(VueCartes, Collection)>>> = LazyLock::new(|| RwLock::new(Arc::default()));
 
-/// Chaque tic client : la main et la collection reçues du serveur, pour les hooks de dessin.
+/// Deux fois par seconde, au tic client : la main et la collection reçues du serveur, pour les hooks
+/// de dessin.
 pub fn tic_client(h: &mut dyn ClientHost) {
+    static TICS: AtomicU32 = AtomicU32::new(0);
+    if !TICS.fetch_add(1, Ordering::Relaxed).is_multiple_of(10) || !etat::reglages().modules.cartes_des_saisons() {
+        return;
+    }
     let Some(j) = h.local_player() else { return };
     let holder = Holder::Player(j.uuid());
     let store = h.attachments();
@@ -993,7 +1009,7 @@ pub fn oublier_client() {
 pub fn oublier(uuid: u128) {
     JOUEURS.write().unwrap_or_else(|e| e.into_inner()).remove(&uuid);
     etat::verrou(&ENVOYE).remove(&uuid);
-    etat::verrou(&APPROCHES).retain(|(u, _, _)| *u != uuid);
+    etat::verrou(&APPROCHES).retain(|(u, ..)| *u != uuid);
 }
 
 /// Le joueur renaît : ses pièces jointes le suivent (`copy_on_death`), sa vue repart au client.
@@ -1134,7 +1150,7 @@ pub fn commande_commencer() -> Vec<Text> {
     let (jour, _) = aujourd_hui();
     let n = modifier_monde(|m| {
         let mut n = 0;
-        for c in m.en_jeu.iter_mut().filter(|c| !c.commencee) {
+        for c in m.en_jeu.iter_mut().filter(|c| c.exposee && !c.commencee) {
             c.debut = c.debut.min(jour);
             n += 1;
         }
