@@ -3121,7 +3121,7 @@ pub static POSES: AttachmentType<Vec<[i32; 3]>> = AttachmentType {
     sync: false,
 };
 
-/// La lumière du jour reçue par un joueur (« Le mal du noir »).
+/// La lumière du jour reçue par un joueur (« Le mal du noir »), sa dernière aube et son dernier mât.
 pub static NOIR: AttachmentType<crate::domaine::cartes_automne::Noir> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_noir",
@@ -3134,6 +3134,8 @@ pub static NOIR: AttachmentType<crate::domaine::cartes_automne::Noir> = Attachme
             for (cle, v) in [("lumiere", n.lumiere), ("presence", n.presence), ("sombres", n.sombres)] {
                 ecrire_i64(&mut m, cle, i64::from(v));
             }
+            ecrire_date(&mut m, "aube", n.aube);
+            ecrire_date(&mut m, "mat", n.mat);
             Ok(m)
         },
         decode: |m| {
@@ -3142,6 +3144,8 @@ pub static NOIR: AttachmentType<crate::domaine::cartes_automne::Noir> = Attachme
                 lumiere: lire_u32(m, "lumiere"),
                 presence: lire_u32(m, "presence"),
                 sombres: lire_u32(m, "sombres"),
+                aube: lire_jour(m, "aube"),
+                mat: lire_jour(m, "mat"),
             })
         },
     }),

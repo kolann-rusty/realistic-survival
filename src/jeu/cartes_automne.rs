@@ -100,7 +100,6 @@ struct Memoire {
     dans_le_noir: HashSet<u128>,
     /// Secondes passées en haut pendant ce lever : jour, compte.
     aubes: HashMap<u128, (i64, u32)>,
-    mats: HashMap<u128, i64>,
     /// Ce qui a déjà été dit : joueur, sujet, date.
     dits: HashSet<(u128, &'static str, i64)>,
     /// Les bûches malades coupées il y a peu, pour reconnaître le reste du tronc.
@@ -318,7 +317,6 @@ pub fn oublier(uuid: u128) {
         m.noirs.remove(&uuid);
         m.dans_le_noir.remove(&uuid);
         m.aubes.remove(&uuid);
-        m.mats.remove(&uuid);
     });
 }
 
@@ -407,6 +405,22 @@ fn conjuree_pour(m: &CartesMonde, uuid: u128, id: &str) -> bool {
 
 // ---------------------------------------------------------------- le mal du noir
 
+/// Ce que le jour a donné à un joueur, lu une fois ; `None` si sa pièce jointe ne se lit pas.
+fn noir_de(h: &mut dyn ServerHost, uuid: u128) -> Option<Noir> {
+    mem(|m| m.noirs.get(&uuid).copied()).or_else(|| serveur::lire(h, &NOIR, Holder::Player(uuid)))
+}
+
+/// Une aube ou un mât compte une fois par jour : la date s'écrit aussitôt, pour qu'une reconnexion ne l'efface pas.
+fn compter_ce_jour(h: &mut dyn ServerHost, uuid: u128, compter: fn(&mut Noir, i64) -> bool) -> bool {
+    let Some(mut n) = noir_de(h, uuid) else { return false };
+    if !compter(&mut n, jour()) {
+        return false;
+    }
+    mem(|m| m.noirs.insert(uuid, n));
+    serveur::ecrire(h, &NOIR, Holder::Player(uuid), n);
+    true
+}
+
 /// Compte la lumière du jour reçue ; deux jours sombres de suite fatiguent.
 fn noir(h: &mut dyn ServerHost, joueur: PlayerRef) {
     let uuid = joueur.uuid();
@@ -416,13 +430,7 @@ fn noir(h: &mut dyn ServerHost, joueur: PlayerRef) {
     }
     let voulue = regles::lumiere_voulue(cartes::force("noir"));
     let a_la_lumiere = regles::plein_jour(heure()) && a_la_surface(h, joueur) && lumiere_a_la_tete(h, joueur) >= regles::LUMIERE_DU_JOUR;
-    let mut n = match mem(|m| m.noirs.get(&uuid).copied()) {
-        Some(n) => n,
-        None => match serveur::lire(h, &NOIR, Holder::Player(uuid)) {
-            Some(n) => n,
-            None => return,
-        },
-    };
+    let Some(mut n) = noir_de(h, uuid) else { return };
     let avant = n;
     n.seconde(jour(), a_la_lumiere, voulue);
     mem(|m| m.noirs.insert(uuid, n));
@@ -471,7 +479,7 @@ fn voir_l_aube(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
         *a = if a.0 == jour { (jour, a.1.saturating_add(1)) } else { (jour, 1) };
         a.1
     });
-    if s == regles::SECONDES_D_AUBE {
+    if s == regles::SECONDES_D_AUBE && compter_ce_jour(h, uuid, Noir::compter_l_aube) {
         cartes::avancer(h, joueur, "noir", Voie::A, 1);
     }
 }
@@ -721,8 +729,7 @@ fn planter_le_mat(h: &mut dyn ServerHost, joueur: PlayerRef, pos: [i32; 3]) {
         eau::dire(h, joueur, "automne_mat_calme", vec![crate::jeu::format::nombre_texte(kmh, 0)]);
         return;
     }
-    let jour = jour();
-    if mem(|m| m.mats.insert(joueur.uuid(), jour)) == Some(jour) {
+    if !compter_ce_jour(h, joueur.uuid(), Noir::compter_le_mat) {
         eau::dire(h, joueur, "automne_mat_demain", vec![]);
         return;
     }

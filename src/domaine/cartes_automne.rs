@@ -66,9 +66,23 @@ pub struct Noir {
     pub presence: u32,
     /// Jours sombres de suite, celui-ci non compris.
     pub sombres: u32,
+    /// Le jour de la dernière aube vue de haut, et du dernier mât planté : une fois par jour, même après une
+    /// reconnexion.
+    pub aube: Option<i64>,
+    pub mat: Option<i64>,
 }
 
 impl Noir {
+    /// L'aube de ce jour compte-t-elle ? Une seule fois.
+    pub fn compter_l_aube(&mut self, jour: i64) -> bool {
+        self.aube.replace(jour) != Some(jour)
+    }
+
+    /// Le mât de ce jour, de même.
+    pub fn compter_le_mat(&mut self, jour: i64) -> bool {
+        self.mat.replace(jour) != Some(jour)
+    }
+
     /// Une seconde de plus, le jour `jour`, à la lumière ou non.
     pub fn seconde(&mut self, jour: i64, a_la_lumiere: bool, voulue: u32) {
         if jour != self.jour {
@@ -79,7 +93,7 @@ impl Noir {
             if !(1..=2).contains(&jour.saturating_sub(self.jour)) {
                 self.sombres = 0;
             }
-            *self = Noir { jour, sombres: self.sombres, ..Noir::default() };
+            *self = Noir { jour, lumiere: 0, presence: 0, ..*self };
         }
         self.presence = self.presence.saturating_add(1);
         self.lumiere = self.lumiere.saturating_add(u32::from(a_la_lumiere));
@@ -595,6 +609,18 @@ pub fn ordre_des_constructions(graine: u64, saison: i64) -> Vec<usize> {
 mod tests {
     use super::*;
     use crate::domaine::vent;
+
+    #[test]
+    fn une_aube_et_un_mat_ne_comptent_qu_une_fois_par_jour() {
+        let mut n = Noir::default();
+        assert!(n.compter_l_aube(40) && !n.compter_l_aube(40));
+        assert!(n.compter_le_mat(40) && !n.compter_le_mat(40));
+        // Le jour suivant s'ouvre sans oublier la date.
+        n.seconde(40, true, 60);
+        n.seconde(41, true, 60);
+        assert_eq!((n.aube, n.mat), (Some(40), Some(40)));
+        assert!(n.compter_l_aube(41) && n.compter_le_mat(41));
+    }
 
     #[test]
     fn mouille_au_dela_de_quarante_pour_cent_on_mine_moins_vite() {
