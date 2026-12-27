@@ -100,6 +100,8 @@ pub struct MeteoJour {
     pub vague: f32,
     /// Vrai si une vague commence demain (annonce de la veille).
     pub vague_demain: bool,
+    /// Ce que les cartes des saisons ajoutent à l'air, partout et à toute heure (« La canicule »).
+    pub cartes: f32,
 }
 
 impl Default for MeteoJour {
@@ -110,6 +112,7 @@ impl Default for MeteoJour {
             direction: 0.0,
             vague: 0.0,
             vague_demain: false,
+            cartes: 0.0,
         }
     }
 }
@@ -206,6 +209,7 @@ pub fn du_jour(graine: u64, date: &Date, demain: &Date) -> MeteoJour {
         direction,
         vague,
         vague_demain,
+        cartes: 0.0,
     }
 }
 

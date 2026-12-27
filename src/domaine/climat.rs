@@ -369,6 +369,8 @@ fn ambiante_surface(env: &Environnement, date: &Date, meteo: &MeteoJour, r: &Reg
         let part = if env.famille.chaleur_tropicale() { PART_VAGUE_TROPIQUES } else { 1.0 };
         temps += meteo.vague * part;
     }
+    // Les cartes des saisons ne ménagent aucun climat ; elles agissent aussi sans le module Météo.
+    temps += meteo.cartes;
     base + saison + horaire - compense + altitude + temps
 }
 

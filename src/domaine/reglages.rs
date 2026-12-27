@@ -195,6 +195,8 @@ pub struct Reglages {
     pub cartes_retour_garanti: bool,
     /// Distance maximale d'un défi d'hiver, en blocs ; les autres saisons suivent en proportion.
     pub cartes_distance_max: i32,
+    /// Le feu des pierres tombées du ciel gagne-t-il l'herbe et les arbres autour (« La pluie d'étoiles ») ?
+    pub cartes_feu_des_meteores: bool,
 }
 
 /// La date où commence un monde neuf.
@@ -295,6 +297,7 @@ impl Default for Reglages {
             cartes_fleaux: true,
             cartes_retour_garanti: true,
             cartes_distance_max: super::lieux::DISTANCE_MAX_HIVER,
+            cartes_feu_des_meteores: true,
         }
     }
 }
@@ -783,6 +786,7 @@ impl Reglages {
             ("cartes", "epreuves", _) => return Err("cartes.epreuves : attendu \"auto\" ou un nombre de 0 à 2".into()),
             ("cartes", "fleaux", Booleen(b)) => self.cartes_fleaux = b,
             ("cartes", "retour_garanti", Booleen(b)) => self.cartes_retour_garanti = b,
+            ("cartes", "feu_des_meteores", Booleen(b)) => self.cartes_feu_des_meteores = b,
             ("cartes", "distance_max", Nombre(n)) => {
                 let (min, max) = super::lieux::DISTANCE_REGLABLE;
                 self.cartes_distance_max = entier(n, min as u32, max as u32)? as i32
@@ -969,6 +973,7 @@ epreuves = "auto"             # "auto" (1 en accessible, 2 sinon) ou 0..2 / "aut
 fleaux = true                 # fléaux, un par an au plus, jamais en accessible / plagues, one a year at most, never on easy
 retour_garanti = true         # donne magnétite et boussole avant un départ / gives lodestone and compass before a trip
 distance_max = 1600           # blocs (500..8000) en hiver ; ×1,6 à ×1,9 ailleurs / blocks in winter; ×1.6 to ×1.9 otherwise
+feu_des_meteores = true       # le feu des pierres tombées du ciel se propage un peu / fires from fallen stones spread a little
 
 [musique]
 # FR : musique d'ambiance en partie (client ; suit aussi [modules] ambiance).

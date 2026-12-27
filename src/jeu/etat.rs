@@ -2097,6 +2097,179 @@ pub static COLLECTION: AttachmentType<crate::domaine::cartes::Collection> = Atta
     sync: true,
 };
 
+// ---------------------------------------------------------------- cartes de l'été
+
+const VERSION_ETE: i64 = 1;
+/// Bornes des listes lues d'une sauvegarde.
+const MAX_FEUX_LUS: usize = 64;
+
+fn ecrire_positions<'a>(m: &mut Compound, cle: &str, l: impl IntoIterator<Item = &'a [i32; 3]>) {
+    m.insert(cle.into(), Tag::LongArray(l.into_iter().flatten().map(|v| i64::from(*v)).collect()));
+}
+
+/// Des nombres rangés par paquets de `n`, au plus `max` paquets ; un reste incomplet est ignoré.
+fn lire_paquets(c: &Compound, cle: &str, n: usize, max: usize) -> Vec<Vec<i64>> {
+    match c.get(&cle.into()) {
+        Some(Tag::LongArray(v)) => v.chunks_exact(n).take(max).map(<[i64]>::to_vec).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn date(c: &Compound, cle: &str) -> Option<i64> {
+    c.contains_key(&cle.into()).then(|| lire_i64(c, cle, 0))
+}
+
+fn ecrire_date(c: &mut Compound, cle: &str, d: Option<i64>) {
+    if let Some(d) = d {
+        ecrire_i64(c, cle, d);
+    }
+}
+
+/// Ce que les cartes de l'été gardent d'un joueur : soleil, fièvre, traversée, chambre. Une version plus
+/// récente du mod se lit comme un joueur sain.
+pub static ETE_JOUEUR: AttachmentType<crate::domaine::cartes_ete::EteJoueur> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_ete_joueur",
+    default: Default::default,
+    codec: Some(AttachmentCodec {
+        encode: |e| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_ETE);
+            ecrire_f32(&mut m, "expose", e.soleil.expose);
+            ecrire_f32(&mut m, "ombre", e.soleil.ombre);
+            ecrire_i64(&mut m, "soleil", bits([e.soleil.malade, e.soleil.bu]));
+            ecrire_i64(&mut m, "traversee_jour", e.traversee.jour);
+            ecrire_f32(&mut m, "traversee", e.traversee.blocs);
+            ecrire_date(&mut m, "fievre", e.fievre);
+            ecrire_i64(&mut m, "fievre_coupee", e.fievre_coupee);
+            if let Some((p, jour)) = &e.chambre {
+                ecrire_positions(&mut m, "chambre", [p]);
+                ecrire_i64(&mut m, "chambre_jour", *jour);
+            }
+            ecrire_i64(&mut m, "pierres_nuit", e.pierres.0);
+            ecrire_i64(&mut m, "pierres", i64::from(e.pierres.1));
+            Ok(m)
+        },
+        decode: |m| {
+            use crate::domaine::cartes_ete::{EteJoueur, Soleil, Traversee};
+            if lire_i64(m, "v", 0) > VERSION_ETE {
+                return Ok(EteJoueur::default());
+            }
+            let [malade, bu] = lire_bits(m, "soleil");
+            let jour = lire_i64(m, "chambre_jour", 0);
+            Ok(EteJoueur {
+                soleil: Soleil {
+                    expose: lire_borne(m, "expose", 0.0, 0.0, 600.0),
+                    ombre: lire_borne(m, "ombre", 0.0, 0.0, 3_600.0),
+                    malade,
+                    bu,
+                },
+                traversee: Traversee { jour: lire_i64(m, "traversee_jour", 0), blocs: lire_borne(m, "traversee", 0.0, 0.0, 1e6) },
+                fievre: date(m, "fievre"),
+                fievre_coupee: lire_i64(m, "fievre_coupee", 0),
+                chambre: lire_paquets(m, "chambre", 3, 1).first().map(|p| (position(p), jour)),
+                pierres: (lire_i64(m, "pierres_nuit", 0), lire_u32(m, "pierres")),
+            })
+        },
+    }),
+    copy_on_death: true,
+    sync: false,
+};
+
+/// Ce que les cartes de l'été gardent du monde, sur le niveau principal.
+pub static ETE_MONDE: AttachmentType<crate::domaine::cartes_ete::EteMonde> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_ete_monde",
+    default: Default::default,
+    codec: Some(AttachmentCodec {
+        encode: |e| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_ETE);
+            ecrire_date(&mut m, "chaleur_debut", e.chaleur.debut);
+            ecrire_date(&mut m, "chaleur_fin", e.chaleur.fin);
+            ecrire_f32(&mut m, "chaleur", e.chaleur.ecart);
+            ecrire_positions(&mut m, "mares", &e.mares);
+            let feux = e.feux_de_pierre.iter().flat_map(|f| f.centre.map(i64::from).into_iter().chain([f.fin]));
+            m.insert("feux_de_pierre".into(), Tag::LongArray(feux.collect()));
+            ecrire_i64(&mut m, "eclats", i64::from(e.eclats));
+            ecrire_i64(&mut m, "breeze", i64::from(e.breeze));
+            ecrire_i64(&mut m, "feux_jour", e.feux.jour);
+            ecrire_positions(&mut m, "feux", &e.feux.collines);
+            let fontes = e.fontes.iter().flat_map(|f| {
+                f.pos.map(i64::from).into_iter().chain([(f.joueur >> 64) as i64, f.joueur as i64, f.quand])
+            });
+            m.insert("fontes".into(), Tag::LongArray(fontes.collect()));
+            ecrire_positions(&mut m, "glaces", &e.glaciere.glaces);
+            ecrire_i64(&mut m, "glaciere_froid", e.glaciere.froid);
+            ecrire_date(&mut m, "glaciere_vu", e.glaciere.vu);
+            ecrire_date(&mut m, "derniere_malade", e.derniere_malade);
+            ecrire_date(&mut m, "pluie", e.pluie);
+            Ok(m)
+        },
+        decode: |m| {
+            use crate::domaine::cartes_ete::{self as ete, Chaleur, EteMonde, FeuDePierre, Feux, Fonte, Glaciere};
+            if lire_i64(m, "v", 0) > VERSION_ETE {
+                return Ok(EteMonde::default());
+            }
+            let positions = |cle: &str, max: usize| -> Vec<[i32; 3]> { lire_paquets(m, cle, 3, max).iter().map(|v| position(v)).collect() };
+            Ok(EteMonde {
+                chaleur: Chaleur {
+                    debut: date(m, "chaleur_debut"),
+                    fin: date(m, "chaleur_fin"),
+                    ecart: lire_borne(m, "chaleur", 0.0, 0.0, ete::CANICULE_MAX),
+                },
+                mares: positions("mares", ete::MARES_RETENUES),
+                feux_de_pierre: lire_paquets(m, "feux_de_pierre", 4, MAX_FEUX_LUS)
+                    .iter()
+                    .map(|v| FeuDePierre { centre: position(v), fin: v[3] })
+                    .collect(),
+                eclats: lire_u32(m, "eclats"),
+                breeze: lire_i64(m, "breeze", 0) != 0,
+                feux: Feux { jour: lire_i64(m, "feux_jour", 0), collines: positions("feux", 8) },
+                fontes: lire_paquets(m, "fontes", 6, MAX_FEUX_LUS)
+                    .iter()
+                    .map(|v| Fonte { pos: position(v), joueur: (u128::from(v[3] as u64) << 64) | u128::from(v[4] as u64), quand: v[5] })
+                    .collect(),
+                glaciere: Glaciere {
+                    glaces: positions("glaces", ete::GLACES_DE_LA_GLACIERE),
+                    froid: lire_i64(m, "glaciere_froid", 0).max(0),
+                    vu: date(m, "glaciere_vu"),
+                },
+                derniere_malade: date(m, "derniere_malade"),
+                pluie: date(m, "pluie"),
+            })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
+/// « Le mal du troupeau » : la maladie d'une bête.
+pub static ETE_BETE: AttachmentType<crate::domaine::cartes_ete::MalDeBete> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_ete_bete",
+    default: Default::default,
+    codec: Some(AttachmentCodec {
+        encode: |b| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_ETE);
+            ecrire_date(&mut m, "depuis", b.depuis);
+            ecrire_i64(&mut m, "soins", i64::from(b.soins));
+            ecrire_i64(&mut m, "soignee", b.soignee_jusqua);
+            Ok(m)
+        },
+        decode: |m| {
+            use crate::domaine::cartes_ete::MalDeBete;
+            if lire_i64(m, "v", 0) > VERSION_ETE {
+                return Ok(MalDeBete::default());
+            }
+            Ok(MalDeBete { depuis: date(m, "depuis"), soins: lire_u32(m, "soins"), soignee_jusqua: lire_i64(m, "soignee", 0) })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
 // ---------------------------------------------------------------- état partagé en mémoire
 
 /// Ce que le serveur sait du monde à cet instant, pour les hooks qui ne lisent pas le temps.
