@@ -123,11 +123,16 @@ fn coeur_de_l_hiver(d: &Date) -> i64 {
     d.jour - d.jour.rem_euclid(4 * jps) + 3 * jps + jps / 2
 }
 
-/// Calcule les aubes d'un lieu (`climat::aube`, la seule règle) : la prochaine aube est celle de
-/// demain passé 5 h.
+/// La nuit qui vient finit-elle au jour d'après ? Un jour du calendrier va du lever au lever : son aube est
+/// à sa fin, et ce n'est qu'entre 5 h et 6 h que la prochaine est celle du lendemain.
+fn aube_de_demain(heure: f32) -> bool {
+    (climat::HEURE_AUBE..6.0).contains(&heure)
+}
+
+/// Calcule les aubes d'un lieu (`climat::aube`, la seule règle), avec la météo du jour de chacune.
 fn aubes_du_lieu(env: &Environnement, d: &Date, heure: f32, aujourd_hui: &meteo::MeteoJour, demain: &meteo::MeteoJour, r: &Reglages) -> Aubes {
     let date_du = |jour: i64| crate::domaine::saisons::date_effective(jour, 0.2, d.jours_par_saison, r.modules.saisons);
-    let (jour, meteo_aube) = if heure < climat::HEURE_AUBE { (d.jour, aujourd_hui) } else { (d.jour.saturating_add(1), demain) };
+    let (jour, meteo_aube) = if aube_de_demain(heure) { (d.jour.saturating_add(1), demain) } else { (d.jour, aujourd_hui) };
     Aubes {
         cette_nuit: climat::aube(env, &date_du(jour), meteo_aube, r),
         hiver: climat::aube(env, &date_du(coeur_de_l_hiver(d)), &meteo::MeteoJour::default(), r),
@@ -2374,6 +2379,11 @@ mod tests {
         assert!(meme_forme(codec, &a, &a.clone()));
         let b = EtatJoueur { t_corps: a.t_corps + 0.01, ..a.clone() };
         assert!(!meme_forme(codec, &a, &b));
+    }
+
+    #[test]
+    fn la_nuit_qui_vient_est_celle_du_jour() {
+        assert_eq!([6.0, 14.0, 22.0, 4.9, 5.5].map(aube_de_demain), [false, false, false, false, true]);
     }
 
     #[test]
