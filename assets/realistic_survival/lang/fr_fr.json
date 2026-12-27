@@ -1077,7 +1077,7 @@
   "message.realistic_survival.cmd_cartes_tire": "Nouvelle main en cours de tirage : elle s'annonce dès que ses lieux sont trouvés.",
   "message.realistic_survival.cmd_cartes_posees": "Cartes posées : elles s'annoncent dès que leurs lieux sont trouvés.",
   "message.realistic_survival.cmd_cartes_inconnue": "Carte inconnue : %s. Les identifiants sont ceux du cahier (grippe, gel, toux…).",
-  "message.realistic_survival.cmd_cartes_rien_a_commencer": "Toutes les cartes en jeu ont déjà commencé.",
+  "message.realistic_survival.cmd_cartes_rien_a_commencer": "Toutes les cartes annoncées ont déjà commencé.",
   "message.realistic_survival.cmd_cartes_commencent": "Cartes qui commencent aujourd'hui : %s",
   "message.realistic_survival.cmd_cartes_pas_en_jeu": "« %s » n'est pas en jeu, ou n'a pas de défi à relever.",
   "message.realistic_survival.cmd_cartes_conjurer_fait": "« %s » : conjurée par commande.",
@@ -1781,5 +1781,6 @@
   "message.realistic_survival.automne_pillards_coffre_voisin": "Les pillards ont forcé un coffre de la maison : %s vivres de moins.",
   "message.realistic_survival.printemps_feu_quitte": "Vous avez quitté le feu de veille : la nuit ne compte pas.",
   "message.realistic_survival.hiver_bucher_noye": "L'eau a éteint le bûcher. Retirez-la, puis rallumez-le : il doit brûler du soir à l'aube.",
-  "message.realistic_survival.hiver_bucher_court": "C'est l'aube, et le bûcher n'a pas brûlé toute la nuit auprès de vous : allumé trop tard, ou laissé seul. Il brûle encore : restez ce soir à moins de 128 blocs."
+  "message.realistic_survival.hiver_bucher_court": "C'est l'aube, et le bûcher n'a pas brûlé toute la nuit auprès de vous : allumé trop tard, ou laissé seul. Il brûle encore : restez ce soir à moins de 128 blocs.",
+  "message.realistic_survival.cmd_cartes_pas_encore": "Les lieux des nouvelles cartes se cherchent encore : recommencez une fois qu'elles sont annoncées."
 }

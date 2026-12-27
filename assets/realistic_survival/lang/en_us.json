@@ -1077,7 +1077,7 @@
   "message.realistic_survival.cmd_cartes_tire": "Drawing a new hand: it is announced as soon as its places are found.",
   "message.realistic_survival.cmd_cartes_posees": "Cards placed: they are announced as soon as their places are found.",
   "message.realistic_survival.cmd_cartes_inconnue": "Unknown card: %s. Use the ids of the design notes (grippe, gel, toux…).",
-  "message.realistic_survival.cmd_cartes_rien_a_commencer": "Every card in play has already begun.",
+  "message.realistic_survival.cmd_cartes_rien_a_commencer": "Every announced card has already begun.",
   "message.realistic_survival.cmd_cartes_commencent": "Cards starting today: %s",
   "message.realistic_survival.cmd_cartes_pas_en_jeu": "“%s” is not in play, or has no quest to take on.",
   "message.realistic_survival.cmd_cartes_conjurer_fait": "“%s”: lifted by command.",
@@ -1781,5 +1781,6 @@
   "message.realistic_survival.automne_pillards_coffre_voisin": "The pillagers forced a chest of the house: %s food items gone.",
   "message.realistic_survival.printemps_feu_quitte": "You left the watch fire: this night does not count.",
   "message.realistic_survival.hiver_bucher_noye": "Water has put the bonfire out. Remove it, then light it again: it must burn from dusk to dawn.",
-  "message.realistic_survival.hiver_bucher_court": "It is dawn, and the bonfire did not burn all night with you beside it: lit too late, or left alone. It is still burning: stay within 128 blocks tonight."
+  "message.realistic_survival.hiver_bucher_court": "It is dawn, and the bonfire did not burn all night with you beside it: lit too late, or left alone. It is still burning: stay within 128 blocks tonight.",
+  "message.realistic_survival.cmd_cartes_pas_encore": "The places of the new cards are still being searched for: try again once they are announced."
 }

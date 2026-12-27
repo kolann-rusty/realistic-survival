@@ -437,6 +437,11 @@ impl Tirage {
         }
     }
 
+    /// Pose-t-il des cartes au bout, ou répond-il seulement à « où est ce lieu ? » ?
+    fn remplace_la_main(&self) -> bool {
+        !matches!(self.usage, Usage::Lieu(_))
+    }
+
     fn suivante(&mut self) {
         self.choix += 1;
         self.recommencer();
@@ -1251,6 +1256,10 @@ pub fn commande_poser(h: &dyn Host, joueur: Option<PlayerRef>, ids: &[String]) -
 
 /// `/survie cartes commencer` : les effets de la main commencent aujourd'hui.
 pub fn commande_commencer() -> Vec<Text> {
+    // La main demandée n'est pas encore là : commencer celle qu'elle remplace n'aurait pas de sens.
+    if etat::verrou(&TIRAGE).as_ref().is_some_and(Tirage::remplace_la_main) {
+        return reponse("cmd_cartes_pas_encore", vec![]);
+    }
     let (jour, _) = aujourd_hui();
     let n = modifier_monde(|m| {
         let mut n = 0;
@@ -1360,6 +1369,8 @@ mod tests {
 
     #[test]
     fn les_cartes_incompatibles_et_les_cartes_posees() {
+        assert!(tirage(Usage::Main, &[]).remplace_la_main() && tirage(Usage::Pose, &[]).remplace_la_main());
+        assert!(!tirage(Usage::Lieu(1), &[]).remplace_la_main());
         let (main, _) = mener(tirage(Usage::Main, &[&["gel"], &["engelures", "scorbut"]]), Rang::I, |_| true);
         assert_eq!(main, ["gel", "scorbut"]);
         // Un opérateur pose ce qu'il veut, même sans lieu.
