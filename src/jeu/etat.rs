@@ -2076,6 +2076,7 @@ pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJou
                 ecrire_i64(&mut m, "saison", s.saison);
                 ecrire_progres(&mut m, &s.progres);
                 ecrire_i64(&mut m, "visite", bits(s.visite));
+                ecrire_i64(&mut m, "reliques", bits(s.reliques));
                 ecrire_i64(&mut m, "sort", bits([s.conjuree, s.subie]));
                 Tag::Compound(m)
             });
@@ -2099,6 +2100,7 @@ pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJou
                     saison: lire_jour(s, "saison")?,
                     progres: lire_progres(s),
                     visite: lire_bits(s, "visite"),
+                    reliques: lire_bits(s, "reliques"),
                     conjuree,
                     subie,
                 })
@@ -3955,6 +3957,7 @@ mod tests {
             saison: 3,
             progres: Progres { fait: [0, 1], voies: [false, true] },
             visite: [false, true],
+            reliques: [true, false],
             conjuree: true,
             subie: true,
         });

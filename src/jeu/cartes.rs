@@ -226,10 +226,18 @@ pub fn tic(h: &mut dyn ServerHost, level: LevelRef) {
         return;
     }
     avancer_le_tirage(h, level);
-    for (id, saison, voie) in lieux::sorties() {
+    for s in lieux::sorties() {
+        if let Some(uuid) = s.joueur {
+            modifier_joueur(h, uuid, |j| {
+                if let Some(x) = j.suivi_mut(&s.carte).filter(|x| x.saison == s.saison) {
+                    x.reliques[s.voie.index()] = true;
+                }
+            });
+            continue;
+        }
         modifier_monde(|m| {
-            if let Some(c) = m.en_jeu.iter_mut().find(|c| c.id == id && c.saison == saison) {
-                c.reliques[voie.index()] = true;
+            if let Some(c) = m.en_jeu.iter_mut().find(|c| c.id == s.carte && c.saison == s.saison) {
+                c.reliques[s.voie.index()] = true;
             }
         });
     }
@@ -938,7 +946,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
     // « Le bon cap » donne la distance exacte.
     let exacte = m.faveur("boncap").is_some();
     let lieu_vu = |c: &CarteEnJeu, voie: Voie, suivi: &regles::SuiviJoueur| {
-        let suite = c.reliques[voie.index()] && suivi.visite[voie.index()] && c.lieu(voie, true).is_some();
+        let suite = c.relique_sortie(voie, Some(suivi)) && suivi.visite[voie.index()] && c.lieu(voie, true).is_some();
         let (l, chez) = (c.lieu(voie, suite)?, chez?);
         let d = geo::distance(chez, l.pos);
         Some(LieuVu {
