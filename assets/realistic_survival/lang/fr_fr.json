@@ -1374,7 +1374,7 @@
   "carte.realistic_survival.neigeaveugle.lien": "Les gens des neiges taillent des lunettes à fente étroite.",
   "carte.realistic_survival.neigeaveugle.defi": "Les lunettes d'os",
   "carte.realistic_survival.neigeaveugle.voie_a": "Trouver un igloo et prendre les lunettes d'os dans son coffre.",
-  "carte.realistic_survival.neigeaveugle.voie_b": "Vaincre un vagabond gelé sur une plaine enneigée et prendre son bandeau.",
+  "carte.realistic_survival.neigeaveugle.voie_b": "Vaincre un vagabond gelé sur une plaine enneigée : il laisse son bandeau.",
   "carte.realistic_survival.toux.nom": "La toux des étables",
   "carte.realistic_survival.toux.effet": "Une bête malade prend 6 points de stress par jour et ne donne plus rien. Elle en contamine une autre chaque jour.",
   "carte.realistic_survival.toux.declencheur": "Étable où l'air passe sous 80 %%, ou plus de 12 bêtes dans la même pièce.",

@@ -1374,7 +1374,7 @@
   "carte.realistic_survival.neigeaveugle.lien": "The snow people carve goggles with a narrow slit.",
   "carte.realistic_survival.neigeaveugle.defi": "The Bone Goggles",
   "carte.realistic_survival.neigeaveugle.voie_a": "Find an igloo and take the bone goggles from its chest.",
-  "carte.realistic_survival.neigeaveugle.voie_b": "Defeat a stray on a snowy plain and take its headband.",
+  "carte.realistic_survival.neigeaveugle.voie_b": "Defeat a stray on a snowy plain: it drops its headband.",
   "carte.realistic_survival.toux.nom": "Stable Cough",
   "carte.realistic_survival.toux.effet": "A sick animal takes 6 points of stress a day and yields nothing. It infects another one each day.",
   "carte.realistic_survival.toux.declencheur": "A stable where the air drops below 80%%, or more than 12 animals in the same room.",

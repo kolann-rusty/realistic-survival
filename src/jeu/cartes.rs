@@ -840,8 +840,8 @@ fn approcher(h: &mut dyn ServerHost, joueur: PlayerRef, c: &CarteEnJeu, voie: Vo
     }
 }
 
-/// Hook `living_death` : un monstre vaincu près du lieu d'un défi.
-pub fn mort(h: &mut dyn ServerHost, kind: &str, source: &HurtSource<'_>) {
+/// Hook `living_death` : un monstre vaincu près du lieu d'un défi ; il laisse la relique de cette voie.
+pub fn mort(h: &mut dyn ServerHost, entite: u32, kind: &str, source: &HurtSource<'_>) {
     let Some(m) = monde() else { return };
     let voulus: Vec<(String, Voie)> = m
         .en_jeu
@@ -857,8 +857,24 @@ pub fn mort(h: &mut dyn ServerHost, kind: &str, source: &HurtSource<'_>) {
     let Some(joueur) = joueurs(h).into_iter().find(|j| i64::from(j.entity().id()) == i64::from(source.causing)) else { return };
     for (id, voie) in voulus {
         if lieux::pres_du_lieu(h, joueur, &id, voie).is_some_and(|d| d <= RAYON_DE_CHASSE) {
+            // Avant le progrès, qui peut finir le défi.
+            laisser_la_relique(h, joueur, entite, &m, &id, voie);
             avancer(h, joueur, &id, voie, 1);
         }
+    }
+}
+
+/// La relique d'un monstre vaincu tombe à sa place, pour un joueur dont le défi est encore à relever.
+fn laisser_la_relique(h: &mut dyn ServerHost, joueur: PlayerRef, entite: u32, m: &CartesMonde, id: &str, voie: Voie) {
+    if joueur_connu(joueur.uuid()).is_some_and(|j| j.conjuree(id)) {
+        return;
+    }
+    let Some(c) = m.trouver(id) else { return };
+    let relique = c.carte().and_then(|x| x.defi(voie)).and_then(|d| d.relique);
+    let Some(pile) = relique.and_then(|r| lieux::pile_relique(r, c.saison)) else { return };
+    let place = h.entity(entite).or(Some(joueur.entity())).and_then(|e| e.position(h));
+    if let (Some(level), Some(p)) = (joueur.level(h), place) {
+        let _ = level.spawn_item(h, p[0], p[1] + 0.3, p[2], pile, 10);
     }
 }
 

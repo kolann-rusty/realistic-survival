@@ -618,7 +618,7 @@ impl Hooks for RealisticSurvival {
     /// Lot « cartes » : un monstre vaincu près du lieu d'un défi.
     #[listener(priority = i32::MIN)]
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> Flow {
-        jeu::cartes::mort(host, event.kind, event.source);
+        jeu::cartes::mort(host, event.entity, event.kind, event.source);
         jeu::cartes_hiver::mort(host, event.entity, event.kind, event.source);
         jeu::cartes_ete::mort(host, event.kind, event.source);
         Flow::Continue

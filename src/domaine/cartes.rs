@@ -116,7 +116,8 @@ pub struct Defi {
     pub n: [u32; 2],
     /// La clé de l'unité du progrès (`cartes_unite_<mot>`).
     pub unite: &'static str,
-    /// L'objet que le mod met dans un coffre du lieu, tant que la carte est en jeu.
+    /// L'objet que le mod met dans un coffre du lieu, tant que la carte est en jeu ; pour `Vaincre`, ce que
+    /// laisse chaque monstre vaincu au bon endroit.
     pub relique: Option<&'static str>,
 }
 
@@ -542,7 +543,7 @@ pub static CARTES: [Carte; 50] = [
         Hiver,
         Corps,
         defi(IGLOO, Prendre(LUNETTES), [1, 1], "lunettes").relique(LUNETTES),
-        defi(But::Biome(&["minecraft:snowy_plains", "minecraft:ice_spikes"]), Vaincre("minecraft:stray"), [1, 3], "vagabond"),
+        defi(But::Biome(&["minecraft:snowy_plains", "minecraft:ice_spikes"]), Vaincre("minecraft:stray"), [1, 3], "vagabond").relique(BANDEAU),
     )
     .sauf(CHAUDS_ET_SECS),
     mal("toux", Hiver, Domaine, defi(SOUFRE, Action, [8, 16], "soufre"), defi(But::Nether, Action, [4, 8], "poudre")),
@@ -1304,10 +1305,10 @@ mod tests {
     }
 
     #[test]
-    fn une_relique_ne_sort_que_d_une_construction() {
+    fn une_relique_ne_sort_que_d_une_construction_ou_d_un_monstre() {
         for c in &CARTES {
             for d in c.defis.iter().flatten() {
-                assert!(d.relique.is_none() || matches!(d.but, But::Construction(_)), "{}", c.id);
+                assert!(d.relique.is_none() || matches!(d.but, But::Construction(_)) || matches!(d.sorte, Vaincre(_)), "{}", c.id);
                 assert!(d.n[0] >= 1 && d.n[1] >= d.n[0], "{}", c.id);
                 // Un objet du mod à prendre ou à servir vient bien d'un coffre du défi.
                 if let Prendre(o) | Utiliser(o, _, _) | Rapporter(o) = d.sorte

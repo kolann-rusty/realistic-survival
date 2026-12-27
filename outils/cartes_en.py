@@ -386,7 +386,7 @@ CARTES_EN = {
         "lien": "The snow people carve goggles with a narrow slit.",
         "defi": "The Bone Goggles",
         "voie_a": "Find an igloo and take the bone goggles from its chest.",
-        "voie_b": "Defeat a stray on a snowy plain and take its headband.",
+        "voie_b": "Defeat a stray on a snowy plain: it drops its headband.",
     },
     "toux": {
         "nom": "Stable Cough",
