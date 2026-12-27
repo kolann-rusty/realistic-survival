@@ -1685,7 +1685,8 @@ fn dehors(h: &dyn Host, level: LevelRef, lit: [i32; 3]) -> bool {
 
 /// `sleep_finished_time` : note la chambre de chaque dormeur, et rend l'heure du jeu où un mauvais rêve
 /// réveille le premier (minuit). Une seule horloge pour tous : le rêve d'un joueur coupe la nuit des autres.
-pub fn mauvais_reve(h: &mut dyn ServerHost, dimension: &str, maintenant: i64, matin: i64) -> Option<i64> {
+/// `froid` : l'heure où le froid réveille déjà quelqu'un ; avant minuit, il n'y a pas eu de rêve.
+pub fn mauvais_reve(h: &mut dyn ServerHost, dimension: &str, maintenant: i64, matin: i64, froid: Option<i64>) -> Option<i64> {
     if dimension != OVERWORLD || !cartes::active("reves") {
         return None;
     }
@@ -1710,6 +1711,7 @@ pub fn mauvais_reve(h: &mut dyn ServerHost, dimension: &str, maintenant: i64, ma
             && maintenant < minuit
             && minuit < matin
             && cartes::active_pour(uuid, "reves")
+            && regles::reve_retenu(minuit, froid)
             && regles::mauvais_reve(m.graine, jour, uuid, force)
         {
             instants(uuid, |i| i.nuit_volee = true);
@@ -1717,6 +1719,11 @@ pub fn mauvais_reve(h: &mut dyn ServerHost, dimension: &str, maintenant: i64, ma
         }
     }
     reveil
+}
+
+/// Le mauvais rêve noté ne se dira pas : le froid a réveillé ce joueur.
+pub fn oublier_le_reve(uuid: u128) {
+    instants(uuid, |i| i.nuit_volee = false);
 }
 
 /// Ce qu'une nuit vaut pour les cartes de l'été.

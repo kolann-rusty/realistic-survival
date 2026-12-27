@@ -687,7 +687,7 @@ impl Hooks for RealisticSurvival {
             // Le froid réveille avant l'aube : l'horloge ne saute que jusque-là (lot « partir et revenir »).
             // Un mauvais rêve aussi (cartes de l'été) : le premier des deux.
             let froid = jeu::nuit::reveil_anticipe(host, event.dimension, event.current, event.new_time);
-            let reve = jeu::cartes_ete::mauvais_reve(host, event.dimension, event.current, event.new_time);
+            let reve = jeu::cartes_ete::mauvais_reve(host, event.dimension, event.current, event.new_time, froid);
             if let Some(t) = froid.into_iter().chain(reve).min() {
                 *event.adjustment = mod_api::ClockAdjustment::Absolute(t);
             }

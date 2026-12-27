@@ -92,6 +92,12 @@ pub fn asseche_les_mares(part: f32, horloge: f32) -> bool {
     part >= PART_POUR_ASSECHER && entre_heures(horloge, HEURES_SECHES)
 }
 
+/// Le rêve de `minuit` réveille-t-il, quand le froid a déjà réveillé un dormeur à l'heure `froid` ? La première
+/// heure l'emporte : plus tard, personne n'a rêvé.
+pub fn reve_retenu(minuit: i64, froid: Option<i64>) -> bool {
+    froid.is_none_or(|t| minuit <= t)
+}
+
 /// Les cases retenues, rendues mare par mare : celles qui se touchent.
 pub fn mares_distinctes(cases: &[[i32; 3]]) -> Vec<Vec<[i32; 3]>> {
     let mut restantes: std::collections::BTreeSet<[i32; 3]> = cases.iter().copied().collect();
@@ -1095,6 +1101,12 @@ mod tests {
         assert!(!eau_trop_loin(terre, [2, 64, -2], portee_de_l_irrigation(1.0)));
         assert!(eau_trop_loin(terre, [3, 64, 0], portee_de_l_irrigation(1.0)));
         assert!(eau_trop_loin(terre, [2, 64, 0], portee_de_l_irrigation(2.0)));
+    }
+
+    #[test]
+    fn le_froid_qui_reveille_avant_minuit_chasse_le_reve() {
+        assert!(reve_retenu(MINUIT, None) && reve_retenu(MINUIT, Some(MINUIT + 1_000)));
+        assert!(!reve_retenu(MINUIT, Some(MINUIT - 2_000)), "réveil par le froid à 22 h");
     }
 
     #[test]

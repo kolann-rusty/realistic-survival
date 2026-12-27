@@ -273,6 +273,8 @@ fn effet_de_la_chambre(host: &mut dyn ServerHost, player: PlayerRef, v: &Vecue) 
     let corps = || nombre_texte(b.t_corps, 1);
     let air = || nombre_texte(b.chambre, 0);
     if b.reveille {
+        // Une seule cause se dit : le froid a pris le pas sur le mauvais rêve.
+        crate::jeu::cartes_ete::oublier_le_reve(player.uuid());
         ecrire_message(host, player, "nuit_reveil_froid", vec![corps()]);
         return;
     }
