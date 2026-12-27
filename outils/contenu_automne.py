@@ -93,8 +93,8 @@ MESSAGES = {
     "automne_rats_porte": ("Les rats sont passés cette nuit : %s grains et pains mangés, coffres touchés : %s. Celui en %s est dans un lieu ouvert : fermez la porte.",
                            "Rats came last night: %s grain and bread eaten, chests hit: %s. The one at %s is in an open place: shut the door."),
     "automne_rats_chat": ("Votre chat a fait sa ronde cette nuit : le grain est intact.", "Your cat made its rounds last night: the grain is untouched."),
-    "automne_chat_village": ("Ce chat vous suit. Ramenez-le vivant chez vous, à moins de 32 blocs de votre lit.",
-                             "This cat follows you. Bring it home alive, within 32 blocks of your bed."),
+    "automne_chat_village": ("Ce chat vous suit. Ramenez-le vivant chez vous, à moins de 32 blocs de votre magnétite (de votre lit si vous n'en avez pas).",
+                             "This cat follows you. Bring it home alive, within 32 blocks of your lodestone (or your bed if you have none)."),
     # Le mal du bois.
     "automne_vermoulu": ("Ce tronc est vermoulu : plus de planches, à peine de quoi brûler. Les arbres des climats chauds, ceux du Nether et le bois des mines restent sains.",
                          "This trunk is worm-eaten: no more planks, barely enough to burn. Trees of warm climates, those of the Nether and mine timber stay sound."),
