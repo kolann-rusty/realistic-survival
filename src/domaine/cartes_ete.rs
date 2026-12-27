@@ -544,7 +544,7 @@ pub fn attire_les_mouches(id: &str) -> bool {
 }
 
 /// L'âge d'un aliment après un passage, mouches comprises : hors d'une pièce fraîche, il a vieilli deux
-/// fois plus. `avant` et `apres` : son âge sans elles.
+/// fois plus. `avant` et `apres` : son âge sans elles, à leur venue (`conservation::age_au_debut`) et maintenant.
 pub fn age_avec_les_mouches(id: &str, avant: f32, apres: f32, t: f32, force: f32) -> f32 {
     if !t.is_finite() || t <= conservation::CAVE_MAX || !attire_les_mouches(id) {
         return apres;
@@ -1061,6 +1061,25 @@ mod tests {
         assert_eq!(age_avec_les_mouches("minecraft:beef", 1.0, 1.5, f32::NAN, 1.0), 1.5);
         assert_eq!(age_avec_les_mouches("realistic_survival:salted_meat", 1.0, 1.5, 20.0, 1.0), 1.5, "salée");
         assert_eq!(age_avec_les_mouches("minecraft:wheat", 1.0, 1.5, 20.0, 1.0), 1.5, "du grain");
+    }
+
+    #[test]
+    fn les_mouches_ne_comptent_pas_le_temps_d_avant_elles() {
+        use conservation::{Lieu, Vieilli, age_au_debut, vieillir};
+        let (id, lieu) = ("minecraft:carrot", Lieu::conteneur(20.0));
+        // Un coffre fermé douze jours, ouvert `depuis` jours après le début de la carte.
+        let age = |depuis: i64| {
+            let (vu, maintenant) = (JOUR, 13 * JOUR);
+            let apres = vieillir(id, Vieilli::FRAIS, maintenant - vu, lieu).unwrap().age;
+            let au_debut = age_au_debut(id, Vieilli::FRAIS, vu, maintenant, maintenant - depuis * JOUR, lieu);
+            (apres, age_avec_les_mouches(id, au_debut, apres, 20.0, 1.0))
+        };
+        let (seul, premier_jour) = age(0);
+        assert_eq!(premier_jour, seul, "la carte vient de commencer");
+        let par_jour = seul / 12.0;
+        assert!((age(3).1 - (seul + 3.0 * par_jour)).abs() < 1e-3);
+        // Commencée avant la dernière ouverture : tout l'écart double.
+        assert!((age(20).1 - 2.0 * seul).abs() < 1e-3);
     }
 
     #[test]

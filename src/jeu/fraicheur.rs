@@ -303,7 +303,7 @@ fn passe(host: &dyn Host, stack: &ItemStack, maintenant: i64, lieu: Lieu) -> Opt
     let lieu = Lieu { t: temperature_du_passage(m.t, lieu.t), ..lieu };
     let apres = vieillir(&id, m.etat(), maintenant.saturating_sub(m.vu), lieu)?;
     // « Les mouches », des deux côtés : l'infobulle dit le même âge que le serveur.
-    let apres = crate::jeu::cartes_ete::avec_les_mouches(&id, m.age, apres, lieu.t);
+    let apres = crate::jeu::cartes_ete::avec_les_mouches(&id, m.etat(), m.vu, maintenant, apres, lieu);
     // « Le bon sel » : ce qui est salé, séché ou fumé cette saison vieillit moins vite.
     Some(crate::jeu::cartes_automne::ralentir(stack, m.age, apres))
 }

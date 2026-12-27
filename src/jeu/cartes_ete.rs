@@ -17,7 +17,7 @@ use mod_api::{
 
 use crate::domaine::cartes::{CarteEnJeu, Evenement, Voie, objets};
 use crate::domaine::cartes_ete::{self as regles, AvisSoleil, EteJoueur, EteMonde, FeuDePierre, Fonte, JOUR, MalDeBete, Sort};
-use crate::domaine::conservation::Vieilli;
+use crate::domaine::conservation::{self, Lieu, Vieilli};
 use crate::domaine::corps::EtatCorps;
 use crate::domaine::elevage;
 use crate::domaine::lieux as geo;
@@ -1064,17 +1064,20 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
 
 // ---------------------------------------------------------------- les mouches
 
-/// Hook de la fraîcheur, des deux côtés : l'âge d'un aliment, mouches comprises.
-pub fn avec_les_mouches(id: &str, avant: f32, apres: Vieilli, t: f32) -> Vieilli {
+/// Hook de la fraîcheur, des deux côtés : l'âge d'un aliment, mouches comprises. `avant` : ce qu'il était en `vu`.
+pub fn avec_les_mouches(id: &str, avant: Vieilli, vu: i64, maintenant: i64, apres: Vieilli, lieu: Lieu) -> Vieilli {
     // En solo, le serveur et le client sont ici tous les deux ; à distance, chacun a sa réponse.
-    let force = if cartes::active("mouches") {
-        cartes::force("mouches")
+    let (force, debut) = if cartes::active("mouches") {
+        (cartes::force("mouches"), cartes::monde().and_then(|m| m.trouver("mouches").map(|c| c.debut)))
     } else if cartes::active_client("mouches") {
-        cartes::vue_client().0.trouver("mouches").map_or(1.0, |c| crate::domaine::cartes::Rang::de(c.conjurations).force())
+        let vue = cartes::vue_client();
+        let c = vue.0.trouver("mouches");
+        (c.map_or(1.0, |c| crate::domaine::cartes::Rang::de(c.conjurations).force()), c.map(|c| c.debut))
     } else {
         return apres;
     };
-    Vieilli { age: regles::age_avec_les_mouches(id, avant, apres.age, t, force), ..apres }
+    let au_debut = conservation::age_au_debut(id, avant, vu, maintenant, debut.unwrap_or(0).saturating_mul(JOUR), lieu);
+    Vieilli { age: regles::age_avec_les_mouches(id, au_debut, apres.age, lieu.t, force), ..apres }
 }
 
 /// Toutes les dix secondes : la pièce des quatre glaces tient-elle sous 8 °C ?
@@ -1849,7 +1852,7 @@ mod tests {
         assert_eq!(alourdir(0xE7E, 0, s), s);
         assert_eq!(risque_de_l_eau(Provenance::Lac, 0.3), 0.3);
         let v = Vieilli { age: 2.0, gel: 0.0, degel: 0.0 };
-        assert_eq!(avec_les_mouches("minecraft:beef", 1.0, v, 25.0), v);
+        assert_eq!(avec_les_mouches("minecraft:beef", Vieilli { age: 1.0, ..v }, 0, JOUR, v, Lieu::conteneur(25.0)), v);
         assert!(!chaudron_reste_vide(0, 1, "RAIN"));
         let (mut a, mut b) = (MeteoJour::default(), MeteoJour::default());
         regler_le_ciel(&mut a, &mut b);

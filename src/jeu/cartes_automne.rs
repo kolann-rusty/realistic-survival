@@ -773,12 +773,12 @@ pub fn moisir(h: &mut dyn ServerHost, joueur: PlayerRef, level: LevelRef, coffre
     for (i, s, id) in grains {
         let Some(m) = fraicheur::lu(&s) else { continue };
         let lieu = conservation::Lieu::conteneur(conservation::temperature_du_passage(m.t, t));
-        let age_apres = |tics: i64| conservation::vieillir(&id, m.etat(), tics, lieu).map_or(m.age, |v| v.age);
+        let apres = conservation::vieillir(&id, m.etat(), maintenant.saturating_sub(m.vu), lieu).map_or(m.age, |v| v.age);
         // La passe ordinaire ne note rien en deçà : la moisissure se compterait deux fois.
-        if age_apres(maintenant.saturating_sub(m.vu)) - m.age < conservation::ECART_REECRITURE {
+        if apres - m.age < conservation::ECART_REECRITURE {
             continue;
         }
-        let plus = (age_apres(maintenant.saturating_sub(m.vu.max(debut))) - m.age) * (k - 1.0);
+        let plus = (apres - conservation::age_au_debut(&id, m.etat(), m.vu, maintenant, debut, lieu)) * (k - 1.0);
         if plus > 0.0
             && let Some(n) = fraicheur::marque(&s, &fraicheur::Marque { age: conservation::age_lu(m.age + plus), ..m })
         {
