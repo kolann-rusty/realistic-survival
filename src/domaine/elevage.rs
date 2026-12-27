@@ -144,6 +144,22 @@ pub fn espece(kind: &str) -> Option<Espece> {
     Some(Espece { confort_bas, confort_haut, survie_bas, survie_haut, cave: false, fourrage })
 }
 
+/// Une bête que ni les loups ni les pillards ne prennent : apprivoisée, elle porte une selle, une
+/// couverture ou un nom ; ou bien elle est chargée d'un coffre.
+pub fn epargnee(apprivoisee: bool, equipee: bool, nommee: bool, batee: bool) -> bool {
+    batee || (apprivoisee && (equipee || nommee))
+}
+
+/// Ce qui vient de la bête elle-même (viande, cuir, laine…) : la meute l'emporte. Le reste (selle,
+/// longe…) était au joueur, et lui reste.
+pub fn est_sa_chair(objet: &str) -> bool {
+    let court = objet.rsplit(':').next().unwrap_or(objet);
+    let cru = court.strip_prefix("cooked_").unwrap_or(court);
+    matches!(cru, "beef" | "porkchop" | "mutton" | "chicken" | "rabbit" | "goat_meat")
+        || matches!(court, "leather" | "feather" | "rabbit_hide" | "rabbit_foot" | "fur" | "lard")
+        || court.ends_with("_wool")
+}
+
 /// L'espèce avec ou sans les rôles du lot « animaux » (`[elevage] roles`) : coupés, les plages de
 /// confort et le fourrage d'avant reviennent. Les plages de survie sont les mêmes.
 pub fn espece_selon(kind: &str, roles: bool) -> Option<Espece> {
@@ -1101,5 +1117,25 @@ mod tests {
         }
         assert_eq!(reproduction_saison("minecraft:cow", Saison::Hiver, false), 0.0);
         assert_eq!(reproduction_saison("minecraft:cow", Saison::Automne, false), 0.0);
+    }
+
+    #[test]
+    fn une_bete_equipee_chargee_ou_nommee_n_est_pas_une_proie() {
+        // Apprivoisée : la selle ou la couverture, ou le nom, suffit.
+        assert!(epargnee(true, true, false, false) && epargnee(true, false, true, false));
+        assert!(!epargnee(true, false, false, false), "un cheval nu dehors se prend");
+        // Une vache nommée, un cochon sellé : ils se prennent (la selle reste).
+        assert!(!epargnee(false, true, true, false));
+        assert!(epargnee(true, false, false, true) && epargnee(false, false, false, true), "un coffre protège toujours");
+    }
+
+    #[test]
+    fn la_meute_n_emporte_que_la_chair() {
+        for id in ["minecraft:beef", "minecraft:cooked_mutton", "minecraft:white_wool", "minecraft:leather", "realistic_survival:fur", "realistic_survival:lard"] {
+            assert!(est_sa_chair(id), "{id}");
+        }
+        for id in ["minecraft:saddle", "minecraft:lead", "minecraft:chest", "minecraft:diamond_horse_armor", "minecraft:red_carpet", "minecraft:oak_log", "minecraft:bread"] {
+            assert!(!est_sa_chair(id), "{id}");
+        }
     }
 }

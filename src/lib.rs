@@ -712,7 +712,7 @@ impl Hooks for RealisticSurvival {
             jeu::boussole::mort(host, uuid, event.drops);
         }
         // Cartes de l'hiver : la meute emporte sa proie.
-        jeu::cartes_hiver::butin(event.entity, event.source, event.drops);
+        jeu::cartes_hiver::butin(host, event.entity, event.source, event.drops);
         Flow::Continue
     }
 

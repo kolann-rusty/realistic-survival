@@ -33,7 +33,7 @@ use crate::domaine::saisons::Saison;
 use crate::domaine::{air, elevage, meteo, saisons, vent};
 use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, VENT};
 use crate::jeu::lieux::{self, NETHER, Recherche, SURFACE};
-use crate::jeu::{cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
+use crate::jeu::{betes, cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
 
 /// Ce que donne une bûche malade.
 pub const BOIS_VERMOULU: &str = "realistic_survival:worm_eaten_wood";
@@ -1452,6 +1452,8 @@ fn piller(h: &mut dyn ServerHost, ici: LevelRef, p: &Patrouille, maintenant: i64
         if let Some(q) = b.position(h).filter(|_| v.position(h).is_some_and(|q| ecart(q, pres_de) > 6.0)) {
             v.teleport_to(h, q, None);
         }
+        // Sa longe, si elle en avait une, reste sur place.
+        b.detach_leash(h, true);
         b.leash_to(h, v);
         let nom = nom_de_la_bete(h, b);
         prevenir_pres(h, ici, p.maison, "automne_pillards_bete", vec![nom]);
@@ -1475,8 +1477,9 @@ fn nom_de_la_bete(h: &dyn Host, e: EntityRef) -> Text {
     })
 }
 
-/// La bête d'élevage la plus proche de la maison dont l'enclos est ouvert.
-fn bete_a_prendre(h: &dyn Host, ici: LevelRef, maison: [i32; 3]) -> Option<EntityRef> {
+/// La bête d'élevage la plus proche de la maison dont l'enclos est ouvert ; jamais une monture équipée ou
+/// chargée.
+fn bete_a_prendre(h: &mut dyn ServerHost, ici: LevelRef, maison: [i32; 3]) -> Option<EntityRef> {
     let mut l: Vec<(f64, EntityRef, [i32; 3])> = entites_pres(h, ici, maison, 32.0, 12.0)
         .into_iter()
         .filter(|e| elevage::espece(&espece(h, *e)).is_some())
@@ -1491,7 +1494,10 @@ fn bete_a_prendre(h: &dyn Host, ici: LevelRef, maison: [i32; 3]) -> Option<Entit
         })
         .collect();
     l.sort_by(|a, b| a.0.total_cmp(&b.0));
-    l.into_iter().take(8).find(|(_, _, p)| !regles::enclos_ferme(*p, &mut |q| pas_en(h, ici, q))).map(|(_, e, _)| e)
+    l.into_iter()
+        .take(8)
+        .find(|(_, e, p)| !regles::enclos_ferme(*p, &mut |q| pas_en(h, ici, q)) && !betes::epargnee(h, *e))
+        .map(|(_, e, _)| e)
 }
 
 fn pas_en(h: &dyn Host, level: LevelRef, p: [i32; 3]) -> Pas {
@@ -1524,8 +1530,10 @@ fn fuir(h: &mut dyn ServerHost, ici: LevelRef, p: Patrouille, mut f: Fuite, main
     let loin = (f.lieu[0] - centre(p.maison)[0]).hypot(f.lieu[2] - centre(p.maison)[2]);
     if loin >= HORS_D_ATTEINTE || maintenant.saturating_sub(f.depuis) >= FUITE_MAX {
         if let Some(b) = bete {
-            b.discard(h);
-            cartes::bete_perdue();
+            b.detach_leash(h, false);
+            if betes::emmener(h, ici, b) {
+                cartes::bete_perdue();
+            }
         }
         congedier(h, &p.membres);
         if f.bete.is_some() || !f.butin.is_empty() {

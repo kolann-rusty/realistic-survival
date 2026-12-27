@@ -28,7 +28,7 @@ use crate::domaine::nutrition;
 use crate::domaine::retour::cap;
 use crate::jeu::etat::{self, Garde, HIVER_BETE, HIVER_JOUEUR, HIVER_MONDE, HIVER_VOILE, JOUEUR};
 use crate::jeu::lecture::bloc_a;
-use crate::jeu::{cartes, eau, foyer, gourde, lieux, nuit, serveur, thermique};
+use crate::jeu::{betes, cartes, eau, foyer, gourde, lieux, nuit, serveur, thermique};
 
 // ---------------------------------------------------------------- objets
 
@@ -1085,7 +1085,7 @@ fn meute_pendant_le_sommeil(h: &mut dyn ServerHost, joueur: PlayerRef, nuit: i64
         eau::ecrire(h, joueur, "hiver_loups_garde", vec![]);
         return;
     }
-    if victime.discard(h) {
+    if betes::emmener(h, level, victime) {
         prise(h, level, &kind, dehors, joueur.uuid());
     }
 }
@@ -1098,8 +1098,8 @@ fn chien_de_garde(h: &dyn Host, level: LevelRef, joueur: PlayerRef) -> Option<En
         .find(|e| sorte(h, *e) == LOUP && LivingRef::new(*e).is_tamed(h) == Some(true))
 }
 
-/// Une bête d'élevage dehors ou dans le noir, près du joueur.
-fn proie(h: &dyn Host, level: LevelRef, joueur: PlayerRef) -> Option<(EntityRef, String, bool)> {
+/// Une bête d'élevage dehors ou dans le noir, près du joueur ; jamais une monture équipée ou chargée.
+fn proie(h: &mut dyn ServerHost, level: LevelRef, joueur: PlayerRef) -> Option<(EntityRef, String, bool)> {
     let ici = joueur.entity().block_position(h)?;
     autour(h, level, ici, RAYON_DE_LA_MEUTE, 16.0).into_iter().take(256).find_map(|e| {
         let kind = sorte(h, e);
@@ -1107,7 +1107,7 @@ fn proie(h: &dyn Host, level: LevelRef, joueur: PlayerRef) -> Option<(EntityRef,
         let tete = [p[0], p[1] + 1, p[2]];
         let dehors = level.can_see_sky(h, tete).unwrap_or(false);
         let lumiere = level.brightness(h, LightLayer::Block, tete).unwrap_or(15);
-        (regles::a_prendre(dehors, lumiere) && serveur::est_d_elevage(h, e, level, p)).then_some((e, kind, dehors))
+        (regles::a_prendre(dehors, lumiere) && serveur::est_d_elevage(h, e, level, p) && !betes::epargnee(h, e)).then_some((e, kind, dehors))
     })
 }
 
@@ -1163,7 +1163,8 @@ fn conduire(h: &mut dyn ServerHost, level: LevelRef, mut m: Meute) -> Option<Meu
         }
         return None;
     }
-    let proie = m.victime.position(h).filter(|_| m.victime.is_alive(h) == Some(true));
+    // Sellée, chargée ou nommée pendant la chasse, la bête n'est plus à prendre.
+    let proie = m.victime.position(h).filter(|_| m.victime.is_alive(h) == Some(true) && !betes::epargnee(h, m.victime));
     let Some(proie) = proie.filter(|_| ecoule < regles::MEUTE_SECONDES && cartes::active("loups")) else {
         m.depart = Some(maintenant + 200);
         return Some(m);
@@ -1218,10 +1219,10 @@ fn coup_de_la_meute(entite: u32, causant: i32) -> bool {
             .is_some_and(|m| m.victime.id() == entite && m.loups.iter().any(|l| Some(l.id()) == causant))
 }
 
-/// Ce que laisse un mort (hook `living_drops`) : la proie d'une meute part avec elle.
-pub fn butin(entite: u32, source: &HurtSource<'_>, chute: &mut Vec<ItemDrop>) {
+/// Ce que laisse un mort (hook `living_drops`) : la proie d'une meute part avec elle, sauf ce qu'elle portait.
+pub fn butin(h: &dyn Host, entite: u32, source: &HurtSource<'_>, chute: &mut Vec<ItemDrop>) {
     if source.causing != 0 && !chute.is_empty() && cartes::active("loups") && coup_de_la_meute(entite, source.causing) {
-        chute.clear();
+        chute.retain(|d| !elevage::est_sa_chair(&d.stack.item().id(h)));
     }
 }
 

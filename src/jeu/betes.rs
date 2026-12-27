@@ -1,0 +1,40 @@
+//! Ce que plusieurs saisons demandent à une bête : si on peut la prendre, et son départ sans rien perdre de
+//! ce qu'elle portait.
+
+use mod_api::{EntityRef, EquipmentSlot, Host, ItemStack, LevelRef, LivingRef, ServerHost, Tag};
+
+use crate::domaine::elevage;
+
+/// La selle et le dos : armure, tapis ou couverture.
+const PORTES: [EquipmentSlot; 2] = [EquipmentSlot::Saddle, EquipmentSlot::Body];
+
+fn porte(h: &dyn Host, e: EntityRef, place: EquipmentSlot) -> bool {
+    LivingRef::new(e).equipment(h, place).is_some()
+}
+
+/// Un coffre sur le dos (mule, âne, lama). Lit ses données : à ne demander qu'aux bêtes déjà retenues.
+fn batee(h: &mut dyn ServerHost, e: EntityRef) -> bool {
+    e.nbt(h).is_some_and(|n| matches!(n.get(&"ChestedHorse".into()), Some(Tag::Byte(b)) if *b != 0))
+}
+
+/// Ni la meute ni les pillards ne la prennent : le joueur l'a équipée, chargée ou nommée.
+pub fn epargnee(h: &mut dyn ServerHost, e: EntityRef) -> bool {
+    let nommee = e.custom_name(h).is_ok_and(|n| n.is_some());
+    let equipee = PORTES.iter().any(|&p| porte(h, e, p));
+    elevage::epargnee(LivingRef::new(e).is_tamed(h).unwrap_or(false), equipee, nommee, batee(h, e))
+}
+
+/// Retire la bête du monde ; sa selle, ce qu'elle a sur le dos et sa longe tombent où elle était. Une bête
+/// chargée d'un coffre reste : son chargement partirait avec elle. Vrai si elle est partie.
+pub fn emmener(h: &mut dyn ServerHost, level: LevelRef, e: EntityRef) -> bool {
+    let Some(p) = e.position(h).filter(|_| !batee(h, e)) else { return false };
+    let porte: Vec<ItemStack> = PORTES.iter().filter_map(|&s| LivingRef::new(e).equipment(h, s)).collect();
+    e.detach_leash(h, true);
+    if !e.discard(h) {
+        return false;
+    }
+    for s in porte {
+        let _ = level.spawn_item(h, p[0], p[1] + 0.3, p[2], s, 10);
+    }
+    true
+}
