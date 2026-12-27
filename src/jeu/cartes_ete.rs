@@ -28,7 +28,7 @@ use crate::jeu::bouilloire::{niveau_du_chaudron, poser, proprietes};
 use crate::jeu::eau::{self, dire, ecrire};
 use crate::jeu::etat::{self, ContexteMonde, ETE_BETE, ETE_JOUEUR, ETE_MONDE, EtatJoueur, JOUEUR, verrou};
 use crate::jeu::lecture::{OVERWORLD, bloc_a, info};
-use crate::jeu::{cartes, gourde, lieux, reserves, serveur, thermique};
+use crate::jeu::{betes, cartes, gourde, lieux, reserves, serveur, thermique};
 
 /// Le bloc laissé au fond d'un cratère, et le bâton planté au sommet de la maison.
 pub const METEORITE: &str = "realistic_survival:meteorite";
@@ -227,18 +227,6 @@ fn objectif(id: &str, voie: Voie) -> Option<u32> {
     Some(c.carte()?.defi(voie)?.objectif(c.rang()))
 }
 
-/// Pose le progrès que l'été compte lui-même : il peut redescendre ; à l'objectif, la voie est réussie.
-fn compter(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, valeur: u32) {
-    let Some(o) = objectif(id, voie) else { return };
-    if valeur >= o {
-        cartes::avancer(h, joueur, id, voie, o);
-    } else {
-        cartes::progresser(h, joueur, id, voie, |p, o| {
-            p.montrer(voie, valeur, o);
-            false
-        });
-    }
-}
 
 fn nombre(v: impl ToString) -> Text {
     Text::literal(v.to_string())
@@ -682,11 +670,11 @@ fn feux_des_collines(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
     })
     .flatten();
     if deja.is_none() {
-        compter(h, joueur, "vents", Voie::B, 0);
+        cartes::poser_le_progres(h, joueur, "vents", Voie::B, 0);
     }
     let Some(p) = feu_au_sommet(h, ici) else { return };
     let Some(Some(n)) = monde(|m| m.feux.allumer(jour, p).then_some(m.feux.collines.len() as u32)) else { return };
-    compter(h, joueur, "vents", Voie::B, n);
+    cartes::poser_le_progres(h, joueur, "vents", Voie::B, n);
     let o = objectif("vents", Voie::B).unwrap_or(3);
     if n < o {
         ecrire(h, joueur, "ete_feu_de_colline", vec![nombre(n), nombre(o)]);
@@ -1129,9 +1117,9 @@ fn relever_la_glaciere(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
     let Some(jours) = monde(|m| m.glaciere.relever(maintenant, t)) else { return };
     let Some(j) = present else { return };
     match jours {
-        Some(n) => compter(h, j, "mouches", Voie::A, n),
+        Some(n) => cartes::poser_le_progres(h, j, "mouches", Voie::A, n),
         None => {
-            compter(h, j, "mouches", Voie::A, 0);
+            cartes::poser_le_progres(h, j, "mouches", Voie::A, 0);
             ecrire(h, j, "ete_glaciere_perdue", vec![]);
         }
     }
@@ -1177,12 +1165,6 @@ fn proches(a: &Bete, b: &Bete, portee: f64) -> bool {
     d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= portee * portee
 }
 
-fn nom_de_la_bete(h: &dyn Host, b: &Bete) -> Text {
-    b.ent.name(h).map(Text::literal).unwrap_or_else(|| {
-        let (ns, chemin) = b.kind.split_once(':').unwrap_or(("minecraft", &b.kind));
-        Text::translate(format!("entity.{ns}.{chemin}"), vec![])
-    })
-}
 
 /// Dit quelque chose d'une bête à ceux qui sont à 48 blocs d'elle.
 fn dire_aux_voisins(h: &mut dyn ServerHost, ici: LevelRef, b: &Bete, cle: &str, args: Vec<Text>) {
@@ -1237,7 +1219,7 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
         }
     }
     for i in nouvelles {
-        let nom = nom_de_la_bete(h, &betes[i]);
+        let nom = betes::nom(h, betes[i].ent);
         dire_aux_voisins(h, ici, &betes[i], "ete_bete_malade", vec![nom]);
     }
     for (b, avant) in betes.iter_mut().zip(avant) {
@@ -1254,11 +1236,11 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
             }
             Sort::Guerie => {
                 b.mal = MalDeBete::default();
-                let nom = nom_de_la_bete(h, b);
+                let nom = betes::nom(h, b.ent);
                 dire_aux_voisins(h, ici, b, "ete_bete_guerie", vec![nom]);
             }
             Sort::Morte => {
-                let nom = nom_de_la_bete(h, b);
+                let nom = betes::nom(h, b.ent);
                 dire_aux_voisins(h, ici, b, "ete_bete_morte", vec![nom]);
                 if b.ent.hurt(h, "minecraft:generic", 1_000.0, None, None) == Some(true) {
                     cartes::bete_perdue();
@@ -1342,7 +1324,7 @@ fn sang_neuf(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
         }
     }
     if !loin {
-        compter(h, joueur, "troupeau", Voie::A, regles::meme_espece(&ramenees));
+        cartes::poser_le_progres(h, joueur, "troupeau", Voie::A, regles::meme_espece(&ramenees));
     }
 }
 
@@ -1466,7 +1448,7 @@ fn traverser(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici, avant: Option
         (perdue, ((n / 10.0) as u32 != deja).then_some(n as u32))
     });
     if let Some(n) = a_dire {
-        compter(h, joueur, "insolation", Voie::A, n);
+        cartes::poser_le_progres(h, joueur, "insolation", Voie::A, n);
     }
     let (nether, rompue) = instants(ici.uuid, |i| {
         let deja = i.nether;
@@ -1474,7 +1456,7 @@ fn traverser(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici, avant: Option
         (i.nether, deja > 0 && i.nether == 0)
     });
     if rompue || (nether > 0 && nether % 5 == 0) {
-        compter(h, joueur, "insolation", Voie::B, nether);
+        cartes::poser_le_progres(h, joueur, "insolation", Voie::B, nether);
     }
     if perdue || (rompue && coup) {
         ecrire(h, joueur, "ete_traversee_perdue", vec![]);

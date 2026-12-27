@@ -18,6 +18,7 @@ use crate::domaine::cartes::{CarteEnJeu, Evenement, Voie, objets};
 use crate::domaine::cartes_hiver::{
     self as regles, AvisScorbut, Baie, BeteHiver, Bucher, CorpsHiver, EtatGrippe, MondeHiver, NuitBleue, Source, SuiteDuBucher,
 };
+use crate::domaine::chauffage;
 use crate::domaine::climat::{self, DetailRessenti};
 use crate::domaine::couchage::Sorte;
 use crate::domaine::elevage;
@@ -26,6 +27,7 @@ use crate::domaine::maladie::Symptomes;
 use crate::domaine::meteo::{Ciel, Hasard, MeteoJour};
 use crate::domaine::nutrition;
 use crate::domaine::retour::cap;
+use crate::domaine::voyage::RAYON_SANS_FEU;
 use crate::jeu::etat::{self, Garde, HIVER_BETE, HIVER_JOUEUR, HIVER_MONDE, HIVER_VOILE, JOUEUR};
 use crate::jeu::lecture::bloc_a;
 use crate::jeu::{betes, cartes, eau, foyer, gourde, lieux, nuit, serveur, thermique};
@@ -204,10 +206,6 @@ fn a_l_etiquette(h: &dyn Host, e: EntityRef, etiquette: &str) -> bool {
     e.tags(h).is_some_and(|t| t.iter().any(|t| t == etiquette))
 }
 
-fn nom_de_la_bete(kind: &str) -> Text {
-    let (espace, chemin) = kind.split_once(':').unwrap_or(("minecraft", kind));
-    Text::translate(format!("entity.{espace}.{chemin}"), vec![])
-}
 
 fn hasard(sel: u64) -> Hasard {
     let mut r = Hasard::new(etat::monde().graine ^ (etat::game_time() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ sel);
@@ -582,7 +580,7 @@ fn nuit_bleue(h: &mut dyn ServerHost, joueur: PlayerRef, r: &nuit::Reveil) -> bo
         return false;
     };
     let sac = r.couchage.is_some_and(|c| c.sorte == Sorte::Sac);
-    let feu = joueur.level(h).is_some_and(|l| crate::jeu::voyage::feu_proche(h, l, r.lieu, regles::NUIT_BLEUE_FEU));
+    let feu = joueur.level(h).is_some_and(|l| crate::jeu::voyage::feu_proche(h, l, r.lieu, RAYON_SANS_FEU));
     let corps = crate::jeu::format::nombre_texte(r.t_corps, 1);
     let (cle, args) = match regles::nuit_bleue(sac, r.anticipe, r.secondes, r.t_corps, feu) {
         NuitBleue::Reussie => {
@@ -957,7 +955,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
                 && let Some(e) = saines.next()
             {
                 tomber_malade(h, e, saison, t + repos);
-                let nom = nom_de_la_bete(&sorte(h, e));
+                let nom = betes::nom(h, e);
                 match air.filter(|a| regles::etable_malsaine(Some(*a), 1)) {
                     Some(a) => eau::ecrire(h, joueur, "hiver_toux_air", vec![nom, nombre(a.round() as i32)]),
                     None => eau::ecrire(h, joueur, "hiver_toux_nombre", vec![nom, nombre(betes.len())]),
@@ -978,7 +976,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
             serveur::ecrire(h, &HIVER_BETE, Holder::Entity(m.id()), b);
             if let Some(e) = saines.next() {
                 tomber_malade(h, e, saison, t + repos);
-                let nom = nom_de_la_bete(&sorte(h, e));
+                let nom = betes::nom(h, e);
                 eau::ecrire(h, joueur, "hiver_toux_contagion", vec![nom]);
             }
         }
@@ -1199,7 +1197,7 @@ fn prise(h: &mut dyn ServerHost, level: LevelRef, kind: &str, dehors: bool, joue
     let cle = if dehors { "hiver_loups_dehors" } else { "hiver_loups_noir" };
     let joueur = h.player(joueur).or_else(|| level.online_players(h).and_then(|l| l.first().copied()));
     if let Some(j) = joueur {
-        eau::ecrire(h, j, cle, vec![nom_de_la_bete(kind)]);
+        eau::ecrire(h, j, cle, vec![betes::nom_de_l_espece(kind)]);
     }
 }
 
@@ -1573,7 +1571,7 @@ fn tas(h: &dyn Host, level: LevelRef, depart: [i32; 3]) -> HashSet<[i32; 3]> {
     let mut vues = HashSet::new();
     let mut file = vec![depart];
     while let Some(p) = file.pop() {
-        if vues.len() >= regles::BUCHER_LU || vues.contains(&p) || !bloc_a(h, level, p).is_some_and(|b| regles::est_une_buche(&b.nom)) {
+        if vues.len() >= regles::BUCHER_LU || vues.contains(&p) || !bloc_a(h, level, p).is_some_and(|b| chauffage::est_une_buche(&b.nom)) {
             continue;
         }
         vues.insert(p);
@@ -1590,7 +1588,7 @@ fn tas(h: &dyn Host, level: LevelRef, depart: [i32; 3]) -> HashSet<[i32; 3]> {
 
 /// Un briquet sur une bûche, en forêt noire : est-ce un bûcher ?
 fn dresser_le_bucher(h: &mut dyn ServerHost, joueur: PlayerRef, level: LevelRef, pos: [i32; 3], bloc: &str) {
-    if !regles::est_une_buche(bloc) || !ouverte("gel") || !au_lieu(h, joueur, "gel", Voie::A) {
+    if !chauffage::est_une_buche(bloc) || !ouverte("gel") || !au_lieu(h, joueur, "gel", Voie::A) {
         return;
     }
     let buches = tas(h, level, pos);

@@ -2103,7 +2103,7 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
         let _ = level.send_particles(host, &options, None, [yeux[0], yeux[1] + 0.5, yeux[2]], [0.3, 0.2, 0.3], 0.0, 2);
     }
     if prevenir {
-        prevenir_l_eleveur(host, ent, level, kind, b.causes);
+        prevenir_l_eleveur(host, ent, level, b.causes);
     }
     if coup > 0.0
         && let Some(l) = host.living(ent)
@@ -2118,7 +2118,7 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
 
 /// Une bête souffre pour la première fois du jour : son maître, sinon le joueur le plus proche à
 /// 32 blocs, l'apprend une fois (E1).
-fn prevenir_l_eleveur(host: &mut dyn ServerHost, ent: mod_api::EntityRef, level: LevelRef, kind: &str, causes: u8) {
+fn prevenir_l_eleveur(host: &mut dyn ServerHost, ent: mod_api::EntityRef, level: LevelRef, causes: u8) {
     let Some(ici) = ent.position(host) else { return };
     let maitre = LivingRef::new(ent).owner(host).and_then(|u| host.player(u));
     let proche = || {
@@ -2135,10 +2135,7 @@ fn prevenir_l_eleveur(host: &mut dyn ServerHost, ent: mod_api::EntityRef, level:
             .map(|(_, p)| p)
     };
     let Some(joueur) = maitre.or_else(proche) else { return };
-    let nom = ent.name(host).map(Text::literal).unwrap_or_else(|| {
-        let (ns, chemin) = kind.split_once(':').unwrap_or(("minecraft", kind));
-        Text::translate(format!("entity.{ns}.{chemin}"), vec![])
-    });
+    let nom = crate::jeu::betes::nom(host, ent);
     eau::ecrire(host, joueur, "bete_souffre", vec![nom, causes_en_mots(causes)]);
 }
 

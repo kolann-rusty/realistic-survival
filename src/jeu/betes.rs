@@ -1,9 +1,20 @@
 //! Ce que plusieurs saisons demandent à une bête : si on peut la prendre, et son départ sans rien perdre de
 //! ce qu'elle portait.
 
-use mod_api::{EntityRef, EquipmentSlot, Host, ItemStack, LeashHolder, LevelRef, LivingRef, ServerHost, Tag};
+use mod_api::{EntityRef, EquipmentSlot, Host, ItemStack, LeashHolder, LevelRef, LivingRef, ServerHost, Tag, Text};
 
 use crate::domaine::elevage;
+
+/// Le nom d'une espèce, dans la langue du joueur.
+pub fn nom_de_l_espece(kind: &str) -> Text {
+    let (espace, chemin) = kind.split_once(':').unwrap_or(("minecraft", kind));
+    Text::translate(format!("entity.{espace}.{chemin}"), vec![])
+}
+
+/// Le nom qu'on lui a donné, sinon celui de son espèce. (`EntityRef::name` dirait l'espèce en anglais.)
+pub fn nom(h: &dyn Host, e: EntityRef) -> Text {
+    e.custom_name(h).ok().flatten().unwrap_or_else(|| nom_de_l_espece(&e.kind(h).map(|k| k.id(h)).unwrap_or_default()))
+}
 
 /// La selle et le dos : armure, tapis ou couverture.
 const PORTES: [EquipmentSlot; 2] = [EquipmentSlot::Saddle, EquipmentSlot::Body];

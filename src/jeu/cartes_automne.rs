@@ -30,7 +30,7 @@ use crate::domaine::corps::EtatCorps;
 use crate::domaine::lieux::{self as geo, But};
 use crate::domaine::meteo::Hasard;
 use crate::domaine::saisons::Saison;
-use crate::domaine::{air, elevage, meteo, saisons, vent};
+use crate::domaine::{air, chauffage, elevage, meteo, saisons, vent};
 use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, VENT};
 use crate::jeu::lieux::{self, NETHER, Recherche, SURFACE};
 use crate::jeu::{betes, cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
@@ -1006,7 +1006,7 @@ pub fn pose(h: &mut dyn ServerHost, event: &EntityPlaceEvent) {
         }
         return;
     }
-    if !regles::est_une_buche(&nom) && !regles::est_un_champignon(&nom) {
+    if !chauffage::est_une_buche(&nom) && !regles::est_un_champignon(&nom) {
         return;
     }
     let chunk = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
@@ -1039,9 +1039,9 @@ pub fn butin(h: &mut dyn ServerHost, c: &LootDrops<'_>, chute: &mut Vec<ItemStac
     }
     if let Some((pos, state)) = c.block {
         let nom = lecture::info(h, state).nom;
-        let suivi = regles::est_une_buche(&nom) || regles::est_un_champignon(&nom);
+        let suivi = chauffage::est_une_buche(&nom) || regles::est_un_champignon(&nom);
         let pose = suivi && reprendre_la_pose(h, pos);
-        if regles::est_une_buche(&nom) && !pose && cartes::active("bois") && c.dimension == SURFACE {
+        if chauffage::est_une_buche(&nom) && !pose && cartes::active("bois") && c.dimension == SURFACE {
             bois_malade(h, pos, c.player, chute);
         }
         if let Some(doublee) = cartes::faveur("foret").filter(|_| !pose) {
@@ -1102,7 +1102,7 @@ fn bois_malade(h: &mut dyn ServerHost, pos: [i32; 3], joueur: Option<u128>, chut
             return Tronc::Coupee;
         }
         match lecture::bloc_a(h, level, p) {
-            Some(b) if regles::est_une_buche(&b.nom) => Tronc::Buche,
+            Some(b) if chauffage::est_une_buche(&b.nom) => Tronc::Buche,
             Some(b) if b.nom.ends_with("_leaves") && !b.persistant => Tronc::Feuille,
             _ => Tronc::Autre,
         }
@@ -1116,7 +1116,7 @@ fn bois_malade(h: &mut dyn ServerHost, pos: [i32; 3], joueur: Option<u128>, chut
         }
     });
     for s in chute.iter_mut() {
-        if regles::est_une_buche(&s.item().id(h))
+        if chauffage::est_une_buche(&s.item().id(h))
             && let Some(v) = reserves::objet(h, BOIS_VERMOULU, s.count())
         {
             *s = v;
@@ -1458,7 +1458,7 @@ fn piller(h: &mut dyn ServerHost, ici: LevelRef, p: &Patrouille, maintenant: i64
         // Sa longe, si elle en avait une, reste sur place.
         b.detach_leash(h, true);
         b.leash_to(h, v);
-        let nom = nom_de_la_bete(h, b);
+        let nom = betes::nom(h, b);
         prevenir_pres(h, ici, p.maison, "automne_pillards_bete", vec![nom]);
     } else if chien {
         prevenir_pres(h, ici, p.maison, "automne_pillards_chien", vec![]);
@@ -1471,14 +1471,6 @@ fn piller(h: &mut dyn ServerHost, ici: LevelRef, p: &Patrouille, maintenant: i64
     Fuite { voleur, bete: bete.map(|b| b.id()), butin, depuis: maintenant, lieu }
 }
 
-fn nom_de_la_bete(h: &dyn Host, e: EntityRef) -> Text {
-    // Son nom donné, sinon celui de son espèce dans la langue du joueur.
-    e.custom_name(h).ok().flatten().unwrap_or_else(|| {
-        let id = espece(h, e);
-        let (espace, chemin) = id.split_once(':').unwrap_or(("minecraft", &id));
-        Text::translate(format!("entity.{espace}.{chemin}"), vec![])
-    })
-}
 
 /// Le bétail le plus proche de la maison dont l'enclos est ouvert ; jamais une monture équipée ou
 /// chargée.
