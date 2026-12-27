@@ -294,6 +294,10 @@ fn identifiant_coeur() -> Option<mod_api::Identifier> {
 /// Un cœur doré de dix minutes. Le jeu borne l'absorption à `max_absorption` (0 pour un joueur) : le
 /// cœur a besoin de son modificateur, retiré avec lui.
 fn coeur_dore(host: &mut dyn ServerHost, player: PlayerRef) {
+    // « Le mal du noir » (cartes de l'automne) retire ce bonus.
+    if crate::jeu::cartes_automne::sans_bonus(player.uuid()) {
+        return;
+    }
     let Some(id) = identifiant_coeur() else { return };
     let l = LivingRef::new(player.entity());
     let m = mod_api::AttributeModifier::new(id, 2.0, mod_api::AttributeOperation::AddValue);

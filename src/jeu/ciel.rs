@@ -254,7 +254,8 @@ pub fn dessiner(host: &dyn ClientHost, stage: RenderLevelStage, view: &WorldRend
     let day_time = crate::jeu::client::jour_client(host);
     let reglage = v.etat.reglage_jour();
     let jour = jour::jour_de(day_time).saturating_add(v.etat.decalage);
-    let pluie = f32::from_bits(PLUIE.load(Ordering::Relaxed));
+    // « La brume » (cartes de l'automne) cache les astres comme une pluie.
+    let pluie = f32::from_bits(PLUIE.load(Ordering::Relaxed)).max(crate::jeu::cartes_automne::voile_du_ciel());
     let voile = crate::jeu::client::brume_courante();
     let mot = ETOILES_DU_JEU.load(Ordering::Relaxed);
     let du_jeu = if (mot >> 32) as u32 == image { f32::from_bits(mot as u32) } else { 0.0 };

@@ -252,7 +252,8 @@ fn tempete_d_aujourd_hui(
     d: &crate::domaine::saisons::Date,
     meteo_jour: &meteo::MeteoJour,
 ) -> Option<vent::Tempete> {
-    vent::tempete_du_jour(m.graine, m.jour(), d.saison, meteo_jour)
+    // « Les grandes tempêtes » (cartes de l'automne) : la leur passe d'abord.
+    crate::jeu::cartes_automne::tempete_du_jour(m).or_else(|| vent::tempete_du_jour(m.graine, m.jour(), d.saison, meteo_jour))
 }
 
 /// La tempête déclenchée par un opérateur (`/survie tempete <km/h>`, pour les essais) : son vent et

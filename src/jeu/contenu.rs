@@ -318,7 +318,8 @@ pub fn infobulle_traduite(id: &str) -> Option<&'static str> {
                 .or_else(|| crate::jeu::air::infobulle(autre))
                 .or_else(|| crate::jeu::foyer::infobulle(autre))
                 .or_else(|| crate::jeu::cultures::infobulle(autre))
-                .or_else(|| crate::jeu::reserves::infobulle(autre));
+                .or_else(|| crate::jeu::reserves::infobulle(autre))
+                .or_else(|| crate::jeu::cartes_automne::infobulle(autre));
         }
     })
 }

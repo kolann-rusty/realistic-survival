@@ -1703,6 +1703,7 @@ pub fn nuit_au_lit(host: &mut dyn ServerHost, uuid: u128) {
     // ce hook part aussi quand les autres joueurs ne dorment pas.
     // Bien nourri : un cœur d'absorption au réveil (§10, G-F10).
     if r.modules.nutrition
+        && !crate::jeu::cartes_automne::sans_bonus(uuid)
         && nutrition::bien_nourri(&e.nutrition)
         && let Some(l) = host.player(uuid).and_then(|p| host.living(p.entity()))
         && l.absorption(host).unwrap_or(0.0) < 2.0
@@ -2006,6 +2007,8 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     b.stress = elevage::stress(&espece, b.stress, &conditions, jours);
     // Une étable close à l'air vicié stresse ses bêtes (§8.4, lot C).
     b.stress = (b.stress + stress_air * jours).clamp(0.0, 100.0);
+    // « Les grandes tempêtes » (cartes de l'automne) : une bête laissée dehors s'affole, une fois par tempête.
+    b.stress = (b.stress + crate::jeu::cartes_automne::stress_de_la_tempete(host, level, id, p, elevage_ici)).min(100.0);
     crate::jeu::produits::retenir_detresse(id, kind, &b);
     let effets = elevage::effets(b.stress);
     // Hors de la plage de survie, la bête meurt en quelques heures (Kolann, 15/12/2026).

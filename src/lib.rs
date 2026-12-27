@@ -125,6 +125,7 @@ impl Hooks for RealisticSurvival {
         jeu::couchage::retenir(registrar);
         // Lot « cartes » : les cartes gagnées et les reliques.
         jeu::lieux::retenir(registrar);
+        jeu::cartes_automne::retenir(registrar);
     }
 
     fn blocks(&self, _context: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
@@ -425,7 +426,8 @@ impl Hooks for RealisticSurvival {
                         || air::clic_pompe(h, joueur, c.hand, c.pos, c.stack, etat::game_time())
                         || cultures::clic(h, joueur, c.hand, c.pos, c.hit.face, c.stack)
                         || reserves::clic(h, joueur, c.hand, c.pos, c.stack)
-                        || jeu::couchage::clic(h, joueur, c.hand, c.pos, c.stack);
+                        || jeu::couchage::clic(h, joueur, c.hand, c.pos, c.stack)
+                        || jeu::cartes_automne::clic_bloc(h, joueur, c.hand, c.pos, c.stack);
                     if pris {
                         return true;
                     }
@@ -448,6 +450,7 @@ impl Hooks for RealisticSurvival {
                         || cultures::clic_client(h, level, c.pos, c.hit.face, c.stack)
                         || reserves::clic_client(h, level, c.hand, c.pos, c.stack)
                         || jeu::couchage::clic_client(h, joueur, level, c.hand, c.pos, c.stack)
+                        || jeu::cartes_automne::clic_client(h, level, c.pos, c.stack)
                 })
             }),
         };
@@ -521,12 +524,24 @@ impl Hooks for RealisticSurvival {
         fraicheur::oublier_client();
         jeu::musique::oublier_client(host);
         jeu::cartes::oublier_client();
+        jeu::cartes_automne::oublier_client();
     }
 
     fn loot_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LootDropsEvent<'_>) {
         // Graines de lin : seulement l'herbe des plaines (le filtre de biome des tables est ignoré).
         contenu::filtrer_chute(host, event.context, event.drops);
         produits::laine_tondue(host, event.context, event.drops);
+        // Cartes de l'automne : bûche malade, forêt généreuse, bêtes grasses.
+        jeu::cartes_automne::butin(host, event.context, event.drops);
+    }
+
+    /// Cartes de l'automne : le chat d'un village ou d'une cabane, un raid repoussé.
+    fn entity_tame(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityTameEvent<'_>) {
+        jeu::cartes_automne::apprivoise(host, event.entity, event.kind, event.owner);
+    }
+
+    fn raid_state_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::RaidStateChangeEvent<'_>) {
+        jeu::cartes_automne::raid(host, event.pos, event.state);
     }
 
     /// Lot « cartes » : la relique d'un défi dans le premier coffre rempli près de son lieu.
@@ -572,6 +587,7 @@ impl Hooks for RealisticSurvival {
             // L'objet d'un défi (lot « cartes ») ; la serviette sèche ; tout autre objet passe à l'eau
             // (bouteille vide tendue vers l'eau).
             if !jeu::cartes::clic_objet(h, joueur, event.click.hand, event.click.stack)
+                && !jeu::cartes_automne::clic_objet(h, joueur, event.click.stack)
                 && !contenu::clic_objet(h, joueur, event.click.hand, event.click.stack, etat::game_time())
                 && !air::clic_objet(h, joueur, event.click.hand, event.click.stack, etat::game_time())
             {
@@ -792,6 +808,7 @@ impl Hooks for RealisticSurvival {
             return Flow::Cancel;
         }
         jeu::boussole::pose(host, event);
+        jeu::cartes_automne::pose(host, event);
         let est_litiere = host.block_state_string(event.state).is_some_and(|t| t.split('[').next() == Some(reserves::LITIERE));
         if !est_litiere {
             return Flow::Continue;
@@ -862,6 +879,7 @@ impl Hooks for RealisticSurvival {
         jeu::couchage::reconnaitre(host);
         jeu::ciel::tick(host);
         jeu::musique::tick_client(host);
+        jeu::cartes_automne::tic_client(host);
     }
 
     fn screen_opening(
@@ -1079,6 +1097,7 @@ impl Hooks for RealisticSurvival {
         // Les jours de fraîcheur d'un aliment (lot E).
         hud::carnet::infobulle_objet(fraicheur::infobulle(host, event.stack), event.lines);
         hud::carnet::infobulle_objet(fraicheur::infobulle_a_part(event.stack), event.lines);
+        hud::carnet::infobulle_objet(jeu::cartes_automne::infobulle_du_sel(event.stack), event.lines);
         // « Congelé » au-dessus, une fois les deux lignes posées (règles du froid, 17/12/2026).
         hud::carnet::infobulle_objet(fraicheur::infobulle_congele(host, event.stack), event.lines);
     }
@@ -1135,6 +1154,7 @@ impl Hooks for RealisticSurvival {
 
     fn render_fog(&self, host: &dyn ClientHost, event: &mut mod_api::RenderFogEvent<'_>) {
         client::brume(host, event.fog_type, event.fog);
+        jeu::cartes_automne::brouillard(event.fog_type, event.fog);
     }
 
     fn compute_cloud_color(&self, host: &dyn ClientHost, event: &mut mod_api::ComputeCloudColorEvent<'_>) {

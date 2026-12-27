@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "realistic_survival:worm_eaten_wood"
+  ],
+  "result": {
+    "id": "minecraft:stick",
+    "count": 2
+  }
+}
