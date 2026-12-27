@@ -157,6 +157,13 @@ impl Hooks for RealisticSurvival {
             jeu::jour::tic(h, event.level);
             // Lot « cartes » : tirage, présage, début et fin des cartes.
             jeu::cartes::tic(h, event.level);
+            if etat::game_time() % 20 == 0 {
+                jeu::cartes_printemps::seconde_du_monde(h, event.level);
+                jeu::cartes_ete::seconde_du_monde(h, event.level);
+                jeu::cartes_automne::seconde_du_monde(h, event.level);
+                jeu::cartes_hiver::seconde_du_monde(h, event.level);
+                jeu::voyage::seconde_du_monde(h, event.level);
+            }
             cultures::sonder_les_mures(h, event.level, etat::game_time());
             cultures::appliquer(h, event.level);
             glace::appliquer(h, event.level);
@@ -202,6 +209,11 @@ impl Hooks for RealisticSurvival {
             jeu::nuit::seconde(h, joueur);
             // Lot « cartes » : présage à dire, défis simples, carnet.
             jeu::cartes::seconde(h, joueur);
+            jeu::cartes_printemps::seconde(h, joueur);
+            jeu::cartes_ete::seconde(h, joueur);
+            jeu::cartes_automne::seconde(h, joueur);
+            jeu::cartes_hiver::seconde(h, joueur);
+            jeu::voyage::seconde(h, joueur);
             // Toutes les 10 s : les foyers allumés de sa zone sont suivis (lot C, revue F2).
             if (game_time / 20 + (joueur.uuid() % 10) as i64) % 10 == 0 {
                 foyer::retrouver(h, joueur);
@@ -283,6 +295,11 @@ impl Hooks for RealisticSurvival {
         jeu::boussole::oublier(event.player);
         jeu::nuit::oublier(event.player);
         jeu::cartes::oublier(event.player);
+        jeu::cartes_printemps::oublier(event.player);
+        jeu::cartes_ete::oublier(event.player);
+        jeu::cartes_automne::oublier(event.player);
+        jeu::cartes_hiver::oublier(event.player);
+        jeu::voyage::oublier(event.player);
     }
 
     fn block_changed(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockChangedEvent) {
@@ -484,6 +501,11 @@ impl Hooks for RealisticSurvival {
         jeu::boussole::oublier_le_monde();
         jeu::nuit::oublier_le_monde();
         jeu::cartes::oublier_le_monde();
+        jeu::cartes_printemps::oublier_le_monde();
+        jeu::cartes_ete::oublier_le_monde();
+        jeu::cartes_automne::oublier_le_monde();
+        jeu::cartes_hiver::oublier_le_monde();
+        jeu::voyage::oublier_le_monde();
     }
 
     fn client_disconnecting(

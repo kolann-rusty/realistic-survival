@@ -35,7 +35,13 @@ const RAYON_D_APPROCHE: f32 = 300.0;
 
 /// Les modules prévenus de chaque évènement, une ligne par saison :
 /// `crate::jeu::cartes_hiver::evenement,`.
-const ABONNES: &[fn(&mut dyn ServerHost, &Evenement)] = &[];
+const ABONNES: &[fn(&mut dyn ServerHost, &Evenement)] = &[
+    crate::jeu::cartes_printemps::evenement,
+    crate::jeu::cartes_ete::evenement,
+    crate::jeu::cartes_automne::evenement,
+    crate::jeu::cartes_hiver::evenement,
+    crate::jeu::voyage::evenement,
+];
 
 // ---------------------------------------------------------------- à brancher à l'assemblage
 

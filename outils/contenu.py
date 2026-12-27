@@ -19,6 +19,13 @@ from blocs import (plante, fleur_lin, BLOCS, FER_BOUILLOIRE, CHENE, CHENE_V, SEL
 
 import dessins_animaux  # noqa: E402  (à côté de ce script)
 import contenu_retour  # noqa: E402  (lot « partir et revenir »)
+import contenu_printemps  # noqa: E402
+import contenu_ete  # noqa: E402
+import contenu_automne  # noqa: E402
+import contenu_hiver  # noqa: E402
+import contenu_voyage  # noqa: E402
+
+PARTIES_CARTES = [contenu_printemps, contenu_ete, contenu_automne, contenu_hiver, contenu_voyage]
 
 NS = "realistic_survival"
 DATA = MOD / "data" / NS
@@ -2500,6 +2507,8 @@ def onglets():
     entrees += list(BLOCS_B.items()) + list(BLOCS_C.items()) + list(BLOCS_E.items())
     entrees += list(BLOCS_ANIMAUX.items())
     entrees += contenu_retour.onglets(FONCTIONNELS)
+    for partie in PARTIES_CARTES:
+        entrees += partie.onglets(sys.modules[__name__])
     for ident, onglet in entrees:
         par_onglet.setdefault(onglet, []).append(f"{NS}:{ident}")
     # Un fichier Rust : la construction du jeu ne recopie que les sources Rust du mod.
@@ -2956,7 +2965,8 @@ def main():
             textes_a2(), textes_sol(), textes_jour(), textes_amplitudes(), textes_langue(), textes_passe5(),
             textes_restants(), textes_vent(), textes_anglais_alpha(), contenu_retour.textes(sys.modules[__name__]),
             # Lot « animaux », en dernier : il redit quelques textes d'avant.
-            objets_animaux(), blocs_animaux(), textes_animaux(), textes_cartes())
+            objets_animaux(), blocs_animaux(), textes_animaux(), textes_cartes(),
+            *[t for p in PARTIES_CARTES for t in (p.objets(sys.modules[__name__]), p.textes(sys.modules[__name__])) if t])
     objets_cartes()
     onglets()
     sources()
@@ -2970,6 +2980,9 @@ def main():
     recettes_animaux()
     contenu_retour.blocs(sys.modules[__name__])
     contenu_retour.recettes(sys.modules[__name__])
+    for partie in PARTIES_CARTES:
+        partie.blocs(sys.modules[__name__])
+        partie.recettes(sys.modules[__name__])
     print("contenu des lots A1, A2, B, C, D, E, du sol, du jour, des animaux et des cartes écrit")
 
 
