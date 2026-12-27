@@ -327,7 +327,7 @@ sequenceDiagram
     J->>S: level_tick_post (Overworld), chaque seconde
     S->>D: ciel du jour (figé au lever) ; vitesse(day_time)
     D-->>S: 1 / (1 + k cos φ)
-    S->>J: run_command("time rate 0.665")
+    S->>J: run_command_with_output("time rate 0.665")
     J-->>C: horloge et vitesse synchronisées
     C->>D: heure d'horloge, direction du soleil, de la lune, des étoiles
     C->>J: carrés du ciel (render_level_stage, AfterSky)
@@ -356,7 +356,7 @@ sequenceDiagram
   transparentes. Le joueur peut le placer sous un pack à lui ; en `astres_du_mod = "auto"`, le mod
   compare alors le soleil gagnant (`ResourcesHost::resource`) au sien et ne dessine pas s'il diffère. Le mod annule les étoiles du jeu et dessine les siens (carrés unis à 100 blocs,
   testés contre la profondeur ; soleil et lune gardent un bord parallèle à l'horizon).
-- **Sans bruit** : `/time rate` passe par `Commands::run_command`, qui n'a pas de sortie : rien
+- **Sans bruit** : `/time rate` passe par `Commands::run_command_with_output`, dont la réponse ne revient qu'au mod : rien
   n'est annoncé aux opérateurs (vérifié en jeu une minute durant). Reposée toutes les 10 s et au-delà
   de 0,3 % d'écart ; marque `realistic_survival:horloge` dans les données du monde (ADR 0006).
 - Module `jour_saisons` (coupé aussi quand les saisons le sont) : vitesse 1 au lever suivant ; au

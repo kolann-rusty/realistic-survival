@@ -243,8 +243,10 @@ pub fn lignes_effet(c: &CarteVue, seule: bool, jour: i64, l: &Langue, lire: Lire
     };
     t.bloc(&etat, if c.conjuree { OR } else { g::PARCHEMIN }, false);
     t.partie(&l.texte("cartes_titre_effet"), champ(lire, &c.id, "effet"));
-    if carte.genre.mal() && rang > Rang::I {
-        t.bloc(&l.texte(if rang == Rang::II { "cartes_effet_rang2" } else { "cartes_effet_rang3" }), g::BRAISE_CLAIRE, false);
+    if let Some((cle, nombres)) = regles::effet_du_rang(&c.id, rang) {
+        let nombres = nombres.into_iter().flatten().map(|v| l.nombre(v, cartes::decimales(v)));
+        let args: Vec<String> = std::iter::once(rang.chiffre().to_string()).chain(nombres).collect();
+        t.bloc(&l.remplir(cle, &args.iter().map(String::as_str).collect::<Vec<_>>()), g::BRAISE_CLAIRE, false);
     }
     t.partie(&l.texte("cartes_titre_quand"), champ(lire, &c.id, "declencheur"));
     t.partie(&l.texte("cartes_titre_parade"), champ(lire, &c.id, "parade"));
@@ -444,7 +446,7 @@ pub fn dessiner(host: &dyn ClientHost, draw: &mut dyn DrawContext, ix: f32, iy: 
         let b = [z[0] + (LIGNE_L - h * 1.5) / 2.0, z[1], h * 1.5, h];
         image(draw, &c.id, b, PLEINE);
         dessin::cadre(draw, b, if c.conjuree { OR } else { g::PARCHEMIN }, 1.0, 1.0);
-        texte(draw, &champ(&lire, &c.id, "nom").unwrap_or_default(), z[0], z[1] + h + 3.0, g::PARCHEMIN, true, true);
+        une_ligne(draw, &champ(&lire, &c.id, "nom").unwrap_or_default(), [z[0], z[1] + h + 3.0], g::PARCHEMIN, true);
         return;
     }
     let seule = faveur_seule(c, &vue_recue.cartes);
@@ -495,8 +497,17 @@ fn album(draw: &mut dyn DrawContext, page: [f32; 4], n: usize, collection: &Coll
     let survol = cases.iter().position(|b| dans(*b, souris));
     let y = cases.last().map_or(page[1], |b| b[1] + b[3]) + 3.0;
     let [a, b] = legende_de_l_album(survol, collection, l, lire);
-    texte(draw, &a, page[0] + 8.0, y, g::PARCHEMIN, survol.is_some(), true);
-    texte(draw, &b, page[0] + 8.0, y + LIGNE_H, GRIS, false, true);
+    une_ligne(draw, &a, [page[0] + 8.0, y], g::PARCHEMIN, survol.is_some());
+    une_ligne(draw, &b, [page[0] + 8.0, y + LIGNE_H], GRIS, false);
+}
+
+/// Un texte qui n'a qu'une ligne : il ne sort jamais de la page, quels que soient ses nombres et la police.
+fn une_ligne(draw: &mut dyn DrawContext, t: &str, p: [f32; 2], couleur: u32, gras: bool) {
+    let (t, gras) = {
+        let mesure = super::mesureur(draw);
+        places::sur_une_ligne(t, gras, LIGNE_L, mesure)
+    };
+    texte(draw, &t, p[0], p[1], couleur, gras, true);
 }
 
 #[cfg(test)]
@@ -571,6 +582,9 @@ mod tests {
         let texte = joint(&lignes_effet(&c, false, 84, &l, &lire, &mesure));
         assert!(texte.starts_with("Le grand hiver"), "{texte}");
         assert!(texte.contains("rang II") && texte.contains("dans 7 jours"), "{texte}");
+        assert!(texte.contains("Rang II : 22,5 °C de moins, au lieu de 15"), "{texte}");
+        let rats = CarteVue { conjurations: 2, ..vue_de("rats") };
+        assert!(joint(&lignes_effet(&rats, false, 84, &l, &lire, &mesure)).contains("Rang III : effets doublés"));
     }
 
     #[test]
@@ -646,6 +660,57 @@ mod tests {
         let [nom, sort] = legende_de_l_album(Some(k), &collection, &l, &lire);
         assert_eq!(nom, "La grippe");
         assert!(sort.contains('2') && sort.contains('3'), "{sort}");
+    }
+
+    #[test]
+    fn aucune_ligne_ne_sort_de_la_page_dans_les_deux_langues() {
+        for (nom, l) in [("fr_fr", essais::francais()), ("en_us", essais::anglais())] {
+            let t = essais::table(nom);
+            let lire = |cle: &str| t.get(cle).cloned();
+            // L'album : toutes les cartes levées bien des fois, une année lointaine ; puis vues ou traversées.
+            let toutes = |s: Souvenir| CARTES.iter().map(|c| (c.id.to_string(), s)).collect::<Collection>();
+            for s in [(0, 3, 999), (0, 88, 88), (88, 0, 0), (0, 0, 0)] {
+                let collection = toutes(Souvenir { traversees: s.0, conjurees: s.1, annee: s.2 });
+                for survol in std::iter::once(None).chain((0..CARTES.len()).map(Some)) {
+                    for (k, t) in legende_de_l_album(survol, &collection, &l, &lire).into_iter().enumerate() {
+                        let (tenu, _) = places::sur_une_ligne(&t, survol.is_some() && k == 0, LIGNE_L, dessin::police);
+                        assert_eq!(tenu, t, "{nom} : coupé");
+                    }
+                }
+            }
+            for v in Vue::BOUTONS {
+                assert!(dessin::police(&l.texte(v.cle()), false) <= 41.0, "{nom} {v:?}");
+            }
+            // Les textes de chaque carte, à chaque rang, avec les plus longs lieux et nombres.
+            for c in &CARTES {
+                for conjurations in 0..3 {
+                    let lieu = |id: &str, construction| LieuVu {
+                        id: id.into(),
+                        construction,
+                        direction: 1,
+                        demi_journees: 3,
+                        blocs: 88_888,
+                        proche: true,
+                        nuit: Some(-88),
+                    };
+                    let vue = CarteVue {
+                        conjurations,
+                        commencee: conjurations > 0,
+                        fin: 8_888,
+                        progres: Progres { fait: [888, 888], ..Progres::default() },
+                        lieux: [Some(lieu("minecraft:old_growth_spruce_taiga", false)), Some(lieu("minecraft:trial_chambers", true))],
+                        ..vue_de(c.id)
+                    };
+                    let mut lignes = lignes_effet(&vue, false, 84, &l, &lire, &dessin::police);
+                    lignes.extend(lignes_defi(&vue, false, true, &l, &lire, &dessin::police));
+                    for x in lignes {
+                        let large = dessin::police(&x.texte, x.gras);
+                        assert!(large <= LIGNE_L || x.texte.contains("minecraft"), "{nom} {} : {large} px, {}", c.id, x.texte);
+                        assert!(!x.texte.contains("cartes ") && !x.texte.starts_with('%'), "{nom} {} : {}", c.id, x.texte);
+                    }
+                }
+            }
+        }
     }
 
     #[test]

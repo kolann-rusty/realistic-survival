@@ -238,7 +238,7 @@ fn decrire(
         return;
     }
     let brule = suivis().get(&level).and_then(|n| n.foyers.get(&pos).copied()).unwrap_or(0);
-    let secondes = chauffage::secondes_restantes(foyer, charge, brule) as f32 * crate::jeu::cartes_hiver::duree_du_bois();
+    let secondes = chauffage::secondes_restantes(foyer, charge, brule) as f32 * crate::jeu::cartes_hiver::duree_du_bois(foyer);
     let minutes = Text::literal((secondes / 60.0).ceil().to_string());
     if foyer == Foyer::Rechaud {
         dire(host, player, "rechaud_allume", vec![minutes]);
@@ -314,8 +314,6 @@ pub fn appliquer(host: &mut dyn ServerHost, ici: LevelRef) {
         None => return,
     };
     let mut suites = Vec::with_capacity(positions.len());
-    // « Le bois sec » (cartes de l'hiver) : une seconde sur quatre à peu près ne prend pas de bois.
-    let bois = crate::jeu::cartes_hiver::secondes_de_bois(t / 20, 1);
     for (pos, brule) in positions {
         let vu = if !ici.is_loaded(host, pos) {
             Vu::Decharge
@@ -324,6 +322,11 @@ pub fn appliquer(host: &mut dyn ServerHost, ici: LevelRef) {
                 Some((foyer, true, charge)) => Vu::Allume { foyer, charge },
                 _ => Vu::Parti,
             }
+        };
+        // « Le bois sec » (cartes de l'hiver) : une seconde sur quatre à peu près ne prend pas de bois.
+        let bois = match vu {
+            Vu::Allume { foyer, .. } => crate::jeu::cartes_hiver::secondes_de_bois(foyer, t / 20, 1),
+            _ => 1,
         };
         let suite = chauffage::seconde_de_foyer(vu, brule, bois);
         match (suite, vu) {
@@ -395,7 +398,7 @@ pub fn restes(host: &dyn Host, level: LevelRef) -> Vec<([i32; 3], f32)> {
         .into_iter()
         .filter_map(|(pos, brule)| {
             let (foyer, lit, charge) = foyer_a(host, level, pos)?;
-            let duree = crate::jeu::cartes_hiver::duree_du_bois();
+            let duree = crate::jeu::cartes_hiver::duree_du_bois(foyer);
             lit.then(|| (pos, chauffage::secondes_restantes(foyer, charge, brule) as f32 * duree))
         })
         .collect()
@@ -407,9 +410,9 @@ pub fn nuit(host: &mut dyn ServerHost, level: LevelRef, secondes: u32) {
     let positions: Vec<([i32; 3], u32)> =
         suivis().get(&level).map(|n| n.foyers.iter().map(|(p, b)| (*p, *b)).collect()).unwrap_or_default();
     let mut suites = Vec::new();
-    let secondes = crate::jeu::cartes_hiver::secondes_de_bois(0, secondes);
     for (pos, brule) in positions {
         let Some((foyer, true, charge)) = foyer_a(host, level, pos) else { continue };
+        let secondes = crate::jeu::cartes_hiver::secondes_de_bois(foyer, 0, secondes);
         let suite = chauffage::seconde_de_foyer(Vu::Allume { foyer, charge }, brule, secondes);
         match suite {
             Suite::Garder { charge: Some(c), .. } => {

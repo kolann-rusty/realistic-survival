@@ -444,12 +444,12 @@ impl Suivi {
 const COLLES: [&str; 5] = [":", "%", "°C", "km/h", "!"];
 
 /// Coupe un texte en lignes de `max` px au plus, d'après la mesure de la police. Un mot plus long
-/// qu'une ligne reste seul sur la sienne ; « : », « % », « °C », « km/h » suivent le mot d'avant.
+/// qu'une ligne reste seul sur la sienne ; « : », « % », « °C », « km/h » suivent le mot d'avant, ponctuation comprise.
 pub fn couper(texte: &str, max: f32, mesure: impl Fn(&str) -> f32) -> Vec<String> {
     let mut mots: Vec<String> = Vec::new();
     for mot in texte.split_whitespace() {
         match mots.last_mut() {
-            Some(d) if COLLES.contains(&mot) => {
+            Some(d) if COLLES.contains(&mot.trim_end_matches(['.', ',', ';', ')'])) => {
                 d.push(' ');
                 d.push_str(mot);
             }
@@ -470,6 +470,25 @@ pub fn couper(texte: &str, max: f32, mesure: impl Fn(&str) -> f32) -> Vec<String
         lignes.push(courante);
     }
     lignes
+}
+
+/// Un texte d'une seule ligne, tenu dans `max` px : le gras cède d'abord, puis la fin du texte. Rend le texte et s'il
+/// reste gras. `mesure` : la largeur d'un texte, gras ou non.
+pub fn sur_une_ligne(t: &str, gras: bool, max: f32, mesure: impl Fn(&str, bool) -> f32) -> (String, bool) {
+    if mesure(t, gras) <= max {
+        return (t.to_string(), gras);
+    }
+    if mesure(t, false) <= max {
+        return (t.to_string(), false);
+    }
+    let mut court = t.to_string();
+    while court.pop().is_some() {
+        let coupe = format!("{}…", court.trim_end());
+        if mesure(&coupe, false) <= max {
+            return (coupe, false);
+        }
+    }
+    (String::new(), false)
 }
 
 /// Un rectangle `[x, y, w, h]` contient-il ce point ?

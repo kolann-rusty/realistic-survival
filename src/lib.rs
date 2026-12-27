@@ -582,10 +582,10 @@ impl Hooks for RealisticSurvival {
 
     // ------------------------------------------------------------ cartes de l'été
 
-    /// Le feu d'une pierre tombée du ciel reste près de son cratère.
+    /// Le feu d'une pierre tombée du ciel reste près de son cratère ; celui du bûcher (hiver), sur son tas.
     fn block_spread(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockSpreadEvent<'_>) -> Flow {
         let (de, vers) = ([event.from.x, event.from.y, event.from.z], [event.to.x, event.to.y, event.to.z]);
-        if event.kind == "fire" && jeu::cartes_ete::feu_retenu(level, event.dimension, de, vers) {
+        if event.kind == "fire" && (jeu::cartes_ete::feu_retenu(level, event.dimension, de, vers) || jeu::cartes_hiver::feu_retenu(de, vers)) {
             return Flow::Cancel;
         }
         Flow::Continue

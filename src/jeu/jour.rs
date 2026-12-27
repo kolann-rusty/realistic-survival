@@ -9,8 +9,8 @@
 //! leur sens, et les clients reçoivent la vitesse avec l'horloge (pas de saut d'image).
 //!
 //! Discrétion et sûreté (D7 de la revue) :
-//! - la commande passe par `Commands::run_command`, sans sortie : rien n'est annoncé aux
-//!   opérateurs, aucune règle de jeu n'est touchée ;
+//! - la commande passe par `Commands::run_command_with_output`, comme la console : rien n'est annoncé aux
+//!   opérateurs, aucune règle de jeu n'est touchée, et la réponse du jeu dit pourquoi il refuse ;
 //! - la vitesse est reposée toutes les 10 s sans condition, et entre deux dès qu'elle s'écarte de
 //!   0,3 % de la dernière posée (`a_poser`) ;
 //! - la vitesse réelle se mesure par l'avance de `day_time` ; si un autre (commande, autre mod) l'a
@@ -142,7 +142,10 @@ pub fn tic(host: &mut dyn ServerHost, level: LevelRef) {
     let depuis = m.game_time.saturating_sub(h.depuis.0);
     if voulue.is_finite() && voulue > 0.0 && a_poser(h.posee, voulue, depuis) && m.game_time >= h.essai_suivant {
         mesurer(&mut h, (m.game_time, m.day_time));
-        if lancer(host, &commande(voulue)) {
+        let motif = lancer(host, &commande(voulue)).err();
+        if let Some(motif) = motif {
+            refuser(&mut h, m.game_time, voulue, &motif);
+        } else {
             if h.posee.is_none() {
                 if h.marque != Some(true) {
                     serveur::ecrire(host, &HORLOGE, Holder::Level, Horloge { posee_par_le_mod: true });
@@ -153,8 +156,6 @@ pub fn tic(host: &mut dyn ServerHost, level: LevelRef) {
             h.posee = Some(voulue);
             h.depuis = (m.game_time, m.day_time);
             h.refus = 0;
-        } else {
-            refuser(&mut h, m.game_time, voulue);
         }
     }
     *horloge() = h;
@@ -184,13 +185,15 @@ fn mesurer(h: &mut EtatHorloge, maintenant: (i64, i64)) {
     }
 }
 
-fn refuser(h: &mut EtatHorloge, game_time: i64, voulue: f32) {
+/// Un refus est rare et passager (vu quatre fois en 41 minutes, au milieu d'autres commandes) : l'ancienne vitesse reste
+/// deux secondes de plus. Le journal garde la réponse du jeu.
+fn refuser(h: &mut EtatHorloge, game_time: i64, voulue: f32, motif: &str) {
     h.refus = h.refus.saturating_add(1);
     let attente = attente_apres_refus(h.refus);
     h.essai_suivant = game_time.saturating_add(attente);
     if h.refus == 1 {
         journal(&format!(
-            "jour des saisons : « {} » refusée ; nouvel essai dans {} s, puis de plus en plus espacés",
+            "jour des saisons : « {} » refusée ({motif}) ; nouvel essai dans {} s, puis de plus en plus espacés",
             commande(voulue),
             attente / 20
         ));
@@ -199,21 +202,30 @@ fn refuser(h: &mut EtatHorloge, game_time: i64, voulue: f32) {
 
 /// Remet la vitesse du jeu et efface la marque.
 fn remettre(host: &mut dyn ServerHost, h: &mut EtatHorloge, game_time: i64) {
-    if lancer(host, &commande(1.0)) {
-        serveur::ecrire(host, &HORLOGE, Holder::Level, Horloge { posee_par_le_mod: false });
-        h.marque = Some(false);
-        h.posee = None;
-        h.refus = 0;
-        journal("jour des saisons : horloge du monde remise à la vitesse du jeu (× 1)");
-    } else {
-        refuser(h, game_time, 1.0);
+    if let Err(motif) = lancer(host, &commande(1.0)) {
+        refuser(h, game_time, 1.0, &motif);
+        return;
     }
+    serveur::ecrire(host, &HORLOGE, Holder::Level, Horloge { posee_par_le_mod: false });
+    h.marque = Some(false);
+    h.posee = None;
+    h.refus = 0;
+    journal("jour des saisons : horloge du monde remise à la vitesse du jeu (× 1)");
 }
 
-/// Lance `ligne` comme la console, sans rien en annoncer aux opérateurs (`run_command` n'a pas de
-/// sortie). Rend `true` si elle a tourné sans échouer.
-fn lancer(host: &mut dyn ServerHost, ligne: &str) -> bool {
-    host.commands().run_command(ligne)
+/// Lance `ligne` comme la console, sans rien en annoncer aux opérateurs : la réponse du jeu revient ici seulement. Si
+/// elle échoue, rend cette réponse.
+fn lancer(host: &mut dyn ServerHost, ligne: &str) -> Result<(), String> {
+    let r = host.commands().run_command_with_output(ligne);
+    if r.success { Ok(()) } else { Err(motif_du_refus(&r.feedback)) }
+}
+
+/// La première ligne de la réponse du jeu, courte ; il n'en donne aucune quand il n'a rien lancé.
+fn motif_du_refus(reponse: &[String]) -> String {
+    match reponse.iter().map(|l| l.trim()).find(|l| !l.is_empty()) {
+        Some(l) => l.chars().take(160).collect(),
+        None => "sans motif : le serveur n'a pas lancé la commande".to_string(),
+    }
 }
 
 /// La commande du jeu qui règle la vitesse de l'horloge de la dimension principale.
@@ -227,7 +239,7 @@ fn commande(vitesse: f32) -> String {
 pub fn arret(host: &mut dyn ServerHost) {
     let h = *horloge();
     if h.marque == Some(true) && h.posee.is_some_and(|v| (v - 1.0).abs() >= 0.0005) {
-        if lancer(host, &commande(1.0)) {
+        if lancer(host, &commande(1.0)).is_ok() {
             journal("jour des saisons : horloge remise à × 1 pour la sauvegarde");
         } else {
             journal("jour des saisons : la remise de l'horloge à × 1 a échoué ; /time rate 1 la remet");
@@ -344,6 +356,13 @@ mod tests {
     }
 
     #[test]
+    fn un_refus_garde_la_reponse_du_jeu() {
+        assert_eq!(motif_du_refus(&["  ".into(), "Unknown command".into(), "ici".into()]), "Unknown command");
+        assert!(motif_du_refus(&[]).starts_with("sans motif"));
+        assert_eq!(motif_du_refus(&["é".repeat(500)]).chars().count(), 160);
+    }
+
+    #[test]
     fn la_vitesse_se_repose_toutes_les_dix_secondes_ou_au_dela_du_seuil() {
         assert!(a_poser(None, 1.0, 0));
         assert!(a_poser(Some(f32::NAN), 1.0, 0));
@@ -374,9 +393,9 @@ mod tests {
         assert_eq!(attente_apres_refus(8), 20 * 256);
         assert_eq!(attente_apres_refus(50), 20 * 256);
         let mut h = EtatHorloge::NEUF;
-        refuser(&mut h, 1_000, 0.7);
+        refuser(&mut h, 1_000, 0.7, "");
         assert_eq!((h.posee, h.essai_suivant), (None, 1_040), "un refus ne compte pas la vitesse posée");
-        refuser(&mut h, 1_040, 0.7);
+        refuser(&mut h, 1_040, 0.7, "");
         assert_eq!(h.essai_suivant, 1_120);
     }
 

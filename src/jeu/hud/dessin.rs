@@ -159,6 +159,27 @@ pub fn largeur(draw: &dyn DrawContext, t: &str, gras: bool) -> f32 {
     }
 }
 
+/// La largeur d'un texte dans la police d'origine du jeu, pour les essais : l'avance de chaque caractère, espace d'un
+/// pixel comprise ; un accent n'élargit pas sa lettre.
+#[cfg(test)]
+pub fn police(t: &str, gras: bool) -> f32 {
+    t.chars()
+        .map(|c| {
+            let l = match c {
+                '!' | ',' | '.' | ':' | ';' | 'i' | '|' => 2,
+                '\'' | 'l' | '`' => 3,
+                ' ' | '\u{a0}' | 'I' | 't' | '[' | ']' | 'î' | 'ï' => 4,
+                '"' | '(' | ')' | '*' | '<' | '>' | 'f' | 'k' | '°' => 5,
+                '«' | '»' | '–' => 7,
+                'œ' | '…' => 8,
+                '—' => 9,
+                _ => 6,
+            };
+            (l + i32::from(gras && !c.is_whitespace())) as f32
+        })
+        .sum()
+}
+
 /// Panneau ardoise voilé ; liseré parchemin pâle, ou cadre d'alerte de `epais` px.
 pub fn panneau(draw: &mut dyn DrawContext, x: f32, y: f32, w: f32, h: f32, alerte: Option<u32>, epais: f32) {
     rect(draw, x, y, w, h, glyphes::ARDOISE, glyphes::VOILE);

@@ -1175,7 +1175,7 @@ fn engraisser(h: &dyn Host, bete: &str, n: u32, chute: &mut Vec<ItemStack>) {
 /// Dix minutes : le temps d'abattre le reste de l'arbre.
 const MEMOIRE_DU_TRONC: i64 = 12_000;
 
-/// Une bûche d'un arbre du pays, en climat tempéré ou froid, tombe en bois vermoulu.
+/// Une bûche d'un arbre du pays, en climat tempéré, froid ou au bord de l'eau, tombe en bois vermoulu.
 fn bois_malade(h: &mut dyn ServerHost, pos: [i32; 3], joueur: Option<u128>, chute: &mut [ItemStack]) {
     let Some(level) = h.level(SURFACE) else { return };
     let climat = lecture::climat_retenu(SURFACE, pos).or_else(|| lecture::climat(h, level, pos));
@@ -1397,7 +1397,11 @@ fn cor_de_la_veille(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) 
     let Some(debut) = m.trouver("pillards").map(|c| c.debut) else { return };
     let jour = jour();
     if regles::soir_des_pillards(jour, debut) == Soir::Cor && heure() >= regles::HEURE_DU_COR && une_fois(joueur.uuid(), "cor", jour) {
-        sonner_le_cor(h, joueur);
+        if joueur.level(h).is_some_and(|l| cartes::paisible(h, l)) {
+            eau::ecrire(h, joueur, "automne_pillards_paisible", vec![]);
+        } else {
+            sonner_le_cor(h, joueur);
+        }
     }
 }
 
@@ -1438,6 +1442,10 @@ fn present(h: &dyn ServerHost, ici: LevelRef) -> Option<(PlayerRef, [i32; 3])> {
 
 /// Fait partir la patrouille à une quarantaine de blocs de la maison, sur un sol sec.
 fn envoyer(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef, maison: [i32; 3]) -> bool {
+    if cartes::paisible(h, ici) {
+        serveur::journal_une_fois("patrouille_paisible", "pillards : difficulté Paisible, aucune patrouille ne vient");
+        return false;
+    }
     let mut g = Hasard::new(etat::monde().graine ^ etat::game_time() as u64);
     let base = g.entre(0.0, std::f32::consts::TAU);
     let depart = (0..24).find_map(|k| {
@@ -1832,6 +1840,10 @@ pub fn commande(h: &mut dyn ServerHost, joueur: Option<PlayerRef>, essai: Option
     };
     if !cartes::active(id) {
         return vec![eau::message("cmd_automne_inactive", vec![cartes::nom(id)])];
+    }
+    if id == "pillards" && h.level(SURFACE).is_some_and(|l| cartes::paisible(h, l)) {
+        serveur::journal(&format!("cartes : essai de l'automne « {quoi} » refusé, le monde est en Paisible"));
+        return vec![eau::message("cmd_automne_paisible", vec![])];
     }
     if quoi == "cor" {
         if let Some(j) = joueur {

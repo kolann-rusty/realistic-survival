@@ -112,7 +112,9 @@ pub fn page(r: &Route, m: &Moment, l: &Langue, lire: &dyn Fn(&str) -> Option<Str
 
 #[cfg(test)]
 mod tests {
-    use super::super::carnet::disposer;
+    use super::super::carnet::{LIGNE_L, disposer};
+    use super::super::dessin::police;
+    use super::super::places;
     use super::*;
     use crate::domaine::saisons::date;
     use crate::domaine::voyage::{BilanVu, Halte, Releve, Repas};
@@ -176,6 +178,17 @@ mod tests {
                 let mesure = |t: &str, gras: bool| t.chars().count() as f32 * if gras { 6.5 } else { 5.5 };
                 let traces = disposer(&p, 18.0, 140.0, &mesure);
                 assert!(traces.iter().all(|t| t.bas() <= 141.0));
+            }
+            // Les nombres les plus longs, dans la police du jeu.
+            let mut r = route();
+            r.haltes.iter_mut().for_each(|h| h.pos = [-88_888, 64, 88_888]);
+            r.releve = Some(Releve { jour: 1, vivres: 888.0, foin: Some(8_888.0), bois: 8_888.0 });
+            r.bilan = Some(BilanVu { annee: 888, jours: 888, conjurees: 88, traversees: 88, betes: 888, vivres: Some(888) });
+            let p = page(&r, &Moment { date: date(888, 0.5, 28), tic: 1_000, minutes_de_jour: 7.0 }, &l, &lire);
+            for t in textes(&p).lines() {
+                for ligne in places::couper(t, LIGNE_L, |s| police(s, false)) {
+                    assert!(police(&ligne, false) <= LIGNE_L, "{ligne}");
+                }
             }
         }
     }

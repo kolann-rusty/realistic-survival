@@ -106,10 +106,30 @@ static DITS: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(H
 /// Le temps de lire un message avant qu'une ligne reposée sans cesse ne le remplace.
 const TEMPS_DE_LIRE: i64 = 60;
 
+/// Et ceux qu'aucun avertissement ne doit couvrir : ils répondent à un geste que rien d'autre n'explique.
+static TENUS: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Un message dit au tic `dit` est-il encore à lire ?
+fn a_lire(dit: Option<i64>, maintenant: i64) -> bool {
+    dit.is_some_and(|t| (0..TEMPS_DE_LIRE).contains(&maintenant.saturating_sub(t)))
+}
+
 /// Un message vient-il de s'afficher au-dessus de la barre ? La ligne de la boussole attend alors.
 pub(crate) fn message_a_lire(joueur: u128) -> bool {
-    let maintenant = crate::jeu::etat::game_time();
-    crate::jeu::etat::verrou(&DITS).get(&joueur).is_some_and(|t| (0..TEMPS_DE_LIRE).contains(&(maintenant - t)))
+    let dit = crate::jeu::etat::verrou(&DITS).get(&joueur).copied();
+    a_lire(dit, crate::jeu::etat::game_time())
+}
+
+/// Un message tenu est-il à l'écran ? Les avertissements du corps attendent qu'il ait été lu, trois secondes.
+pub(crate) fn message_tenu(joueur: u128) -> bool {
+    let dit = crate::jeu::etat::verrou(&TENUS).get(&joueur).copied();
+    a_lire(dit, crate::jeu::etat::game_time())
+}
+
+/// Un message au-dessus de la barre d'objets, que les avertissements laissent lire.
+pub(crate) fn tenir(host: &mut dyn ServerHost, player: PlayerRef, cle: &str, args: Vec<Text>) {
+    crate::jeu::etat::verrou(&TENUS).insert(player.uuid(), crate::jeu::etat::game_time());
+    dire(host, player, cle, args);
 }
 
 /// Un message au-dessus de la barre d'objets.
@@ -715,17 +735,26 @@ pub fn oublier_le_monde() {
     attentes().clear();
     derniers_clics().clear();
     crate::jeu::etat::verrou(&DITS).clear();
+    crate::jeu::etat::verrou(&TENUS).clear();
 }
 
 pub fn oublier(uuid: u128) {
     attentes().remove(&uuid);
     derniers_clics().remove(&uuid);
     crate::jeu::etat::verrou(&DITS).remove(&uuid);
+    crate::jeu::etat::verrou(&TENUS).remove(&uuid);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_message_se_lit_pendant_trois_secondes() {
+        assert!(a_lire(Some(100), 100) && a_lire(Some(100), 159));
+        assert!(!a_lire(Some(100), 160) && !a_lire(None, 160) && !a_lire(Some(100), 90));
+        assert!(!message_tenu(0xE5));
+    }
 
     #[test]
     fn le_feu_fait_bouillir_toute_eau_sauf_la_mer_et_la_bouillie() {

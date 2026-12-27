@@ -119,6 +119,8 @@ MESSAGES = {
     # Les pillards.
     "automne_cor": ("Un cor sonne au loin. Les pillards viendront demain, à la nuit tombée : fermez les enclos, descendez les vivres à plus de 8 blocs sous terre.",
                     "A horn sounds in the distance. The pillagers will come tomorrow at nightfall: shut the pens, take the food more than 8 blocks underground."),
+    "automne_pillards_paisible": ("Le monde est en Paisible : les pillards ne viendront pas demain.",
+                                  "The world is on Peaceful: the pillagers will not come tomorrow."),
     "automne_pillards_arrivent": ("Les pillards arrivent, %s de la maison !", "Pillagers are coming, %s of the house!"),
     "automne_pillards_repousses": ("La patrouille est repoussée : ils n'ont rien pris.", "The patrol is beaten back: they took nothing."),
     "automne_pillards_coffre": ("Les pillards ont forcé le coffre en %s : %s vivres de moins. À plus de 8 blocs sous terre, ils ne les auraient pas trouvés.",
@@ -145,6 +147,8 @@ MESSAGES = {
     "cmd_automne_inconnu": ("Essais possibles : cor, pillards, rats.", "Possible tests: cor, pillards, rats."),
     "cmd_automne_inactive": ("« %s » n'est pas en cours : /survie cartes poser, puis commencer.",
                              "“%s” is not in effect: /survie cartes poser, then commencer."),
+    "cmd_automne_paisible": ("Le monde est en Paisible : les pillards ne viennent pas.",
+                             "The world is on Peaceful: the pillagers do not come."),
     "cmd_automne_fait": ("C'est lancé.", "Launched."),
 }
 

@@ -359,10 +359,10 @@ pub fn part_des_rats(n: u32, force: f32) -> u32 {
 // ---------------------------------------------------------------- le mal du bois
 
 
-/// Le champignon ronge les arbres du pays : climats tempéré et froid. Ceux des autres climats restent
-/// sains.
+/// Le champignon ronge les arbres du pays : climats tempéré et froid, et les rives, plages et îles qu'Horizon range
+/// avec l'océan. Ceux des pays chauds restent sains.
 pub fn climat_malade(famille: Famille) -> bool {
-    matches!(famille, Famille::Temperee | Famille::Froide)
+    matches!(famille, Famille::Temperee | Famille::Froide | Famille::Ocean)
 }
 
 /// Ce qu'un arbre laisse voir d'une case.
@@ -823,7 +823,7 @@ mod tests {
         // Un mur de bûches, sans feuillage : une construction.
         assert!(!arbre_du_pays([0, 0, 0], &mut |p| if p[2] == 0 && p[0].abs() < 40 { Tronc::Buche } else { Tronc::Autre }));
 
-        assert!(climat_malade(Famille::Temperee) && climat_malade(Famille::Froide));
+        assert!(climat_malade(Famille::Temperee) && climat_malade(Famille::Froide) && climat_malade(Famille::Ocean));
         assert!(!climat_malade(Famille::Tropicale) && !climat_malade(Famille::Savane) && !climat_malade(Famille::Nether));
     }
 

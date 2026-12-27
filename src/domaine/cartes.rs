@@ -672,6 +672,17 @@ pub fn jouable(id: &str, r: &Reglages) -> bool {
     besoins(id).iter().all(|b| b.tenu(r))
 }
 
+/// Les cartes dont l'effet est fait de monstres, ou de loups qui attaquent.
+const FAITES_DE_MONSTRES: [&str; 3] = ["pillards", "nuit", "loups"];
+/// Celles dont une voie sur deux demande d'en vaincre : Breeze, Phantoms, vagabonds, Blazes.
+const UNE_VOIE_DE_MONSTRES: [&str; 4] = ["vents", "reves", "neigeaveugle", "toux"];
+
+/// En Paisible, cette carte perd-elle son effet ou son défi ? Elle ne se tire pas alors. Une seule voie perdue ne compte
+/// qu'au rang où il faut les deux.
+pub fn demande_des_monstres(id: &str, rang: Rang) -> bool {
+    FAITES_DE_MONSTRES.contains(&id) || (rang.deux_voies() && UNE_VOIE_DE_MONSTRES.contains(&id))
+}
+
 // ---------------------------------------------------------------- rangs
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -714,6 +725,25 @@ impl Rang {
             Rang::III | Rang::Maitresse => "III",
         }
     }
+}
+
+/// Les cartes dont l'effet reste le même aux rangs suivants ; leur défi seul s'allonge.
+const EFFET_FIXE: [&str; 3] = ["ruches", "nuit", "bois"];
+
+/// Ce que le rang d'une épreuve change à son effet, dont le texte donne les chiffres du rang I : la clé de la ligne qui
+/// le dit, et ses nombres (l'écart à ce rang, puis celui du rang I) quand elle en a. Rien au rang I.
+pub fn effet_du_rang(id: &str, rang: Rang) -> Option<(&'static str, Option<[f32; 2]>)> {
+    use super::{cartes_ete as ete, cartes_hiver as hiver};
+    if rang == Rang::I || !carte(id)?.genre.mal() {
+        return None;
+    }
+    Some(match id {
+        "gel" => ("cartes_effet_froid", Some([-hiver::GRAND_HIVER * rang.force(), -hiver::GRAND_HIVER])),
+        "canicule" => ("cartes_effet_chaud", Some([(ete::CANICULE * rang.force()).min(ete::CANICULE_MAX), ete::CANICULE])),
+        _ if EFFET_FIXE.contains(&id) => ("cartes_effet_fixe", None),
+        _ if rang == Rang::II => ("cartes_effet_rang2", None),
+        _ => ("cartes_effet_rang3", None),
+    })
 }
 
 // ---------------------------------------------------------------- calendrier
@@ -1722,6 +1752,34 @@ mod tests {
         let (ev, t) = m.journee(28 * 9 + 3, 0, 28);
         assert_eq!(ev, vec![Evenement::Finie { id: "insolation".into(), levee: false }]);
         assert_eq!(t, ATirer::Saison(9));
+    }
+
+    #[test]
+    fn les_cartes_a_monstres_ne_vont_pas_en_paisible() {
+        assert!(FAITES_DE_MONSTRES.iter().chain(&UNE_VOIE_DE_MONSTRES).all(|id| carte(id).is_some()));
+        assert!(demande_des_monstres("pillards", Rang::I) && demande_des_monstres("loups", Rang::I));
+        assert!(!demande_des_monstres("toux", Rang::II) && demande_des_monstres("toux", Rang::III));
+        // Un vagabond à vaincre est un monstre : toute voie `Vaincre` est dans la liste.
+        for c in CARTES.iter().filter(|c| c.defis.iter().flatten().any(|d| matches!(d.sorte, Sorte::Vaincre(_)))) {
+            assert!(demande_des_monstres(c.id, Rang::III), "{}", c.id);
+        }
+        // Il reste des fléaux et des épreuves à chaque saison.
+        for saison in [Printemps, Ete, Automne, Hiver] {
+            for genre in [Genre::Fleau, Genre::Corps, Genre::Domaine] {
+                assert!(CARTES.iter().any(|c| c.saison == saison && c.genre == genre && !demande_des_monstres(c.id, Rang::III)), "{saison:?} {genre:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn le_rang_dit_ce_qu_il_change_a_l_effet() {
+        assert_eq!(effet_du_rang("gel", Rang::I), None);
+        assert_eq!(effet_du_rang("gel", Rang::II), Some(("cartes_effet_froid", Some([22.5, 15.0]))));
+        assert_eq!(effet_du_rang("canicule", Rang::III), Some(("cartes_effet_chaud", Some([15.0, 10.0]))), "bornée à 15 °C");
+        assert_eq!(effet_du_rang("rats", Rang::II), Some(("cartes_effet_rang2", None)));
+        assert_eq!(effet_du_rang("rats", Rang::III), Some(("cartes_effet_rang3", None)));
+        assert!(EFFET_FIXE.iter().all(|id| effet_du_rang(id, Rang::III) == Some(("cartes_effet_fixe", None))));
+        assert_eq!(effet_du_rang("boissec", Rang::III), None);
     }
 
     #[test]

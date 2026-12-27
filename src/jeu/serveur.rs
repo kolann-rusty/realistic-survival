@@ -1552,7 +1552,8 @@ fn dire_le_stade(
         s => s,
     };
     let avant = mem.stade_dit;
-    if stade as u8 == avant {
+    // Un message tenu se lit d'abord : celui-ci passe à la seconde suivante.
+    if stade as u8 == avant || eau::message_tenu(player.uuid()) {
         return;
     }
     mem.stade_dit = stade as u8;
@@ -1577,7 +1578,7 @@ fn avertir(
     creatif: bool,
 ) {
     let a = if creatif { Avertissement::Aucun } else { avertissement(e, corps, r) };
-    if a.code() != mem.avertissement {
+    if a.code() != mem.avertissement && !eau::message_tenu(player.uuid()) {
         mem.avertissement = a.code();
         if let Some(texte) = a.message() {
             crate::jeu::eau::barre(host, player, texte);

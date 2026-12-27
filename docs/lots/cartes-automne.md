@@ -14,7 +14,7 @@ Les douze cartes de l'automne : effets, parades, défis `Action`, faveurs simple
 | La moisissure | Pain, grain et farine se gâtent 2 fois plus vite (2,5 puis 3) dans une pièce close sans grille, ou à l'air sous 90 % | Grille de cuivre, barreaux, pièce ouverte | A : 12 sels rangés dans les coffres et tonneaux de chez soi (`jeu/cartes_depots.rs`). B : 8 soufres brûlés chez soi, foyer ou feu de camp (`jeu/cartes_hiver.rs`) |
 | Les grandes tempêtes | Trois tempêtes de 130 km/h ou plus ; 20 points de stress par bête d'élevage laissée dehors (30 puis 40) | Un toit ou un mur au vent | A : une bannière sur un sommet, au-dessus de Y 160, par 60 km/h. B : le socle |
 | Les rats | À l'aube, 5 % du grain et du pain (7,5 puis 10) de chaque coffre posé sur la terre ou en lieu ouvert | Sol de pierre ou de bois et porte fermée, tonneau, chat apprivoisé à 16 blocs | A : un chat apprivoisé près d'un village, ramené vivant. B : un chat apprivoisé près d'une cabane de sorcière |
-| Le mal du bois | Une bûche d'un arbre du pays (climats tempéré et froid) tombe en bois vermoulu | Planches d'avance, bois d'ailleurs | A : la souche sur un feu de camp de la mine, 3 min de garde. B : le remède sur 8 pousses |
+| Le mal du bois | Une bûche d'un arbre du pays (climats tempéré et froid, rives et îles) tombe en bois vermoulu | Planches d'avance, bois d'ailleurs | A : la souche sur un feu de camp de la mine, 3 min de garde. B : le remède sur 8 pousses |
 | Les pillards | Le cor la veille, puis une patrouille au soir, tous les cinq jours : une bête et 8 vivres (12 puis 16) | Enclos fermé, chien, vivres à plus de 8 blocs sous le sol | A : le socle. B : un raid gagné dans un village |
 | Les bêtes grasses | Une viande de plus par bête, une fourrure par bête à fourrure ; deux si doublée | | |
 | La forêt généreuse | Pommes, baies et champignons fois 2 ; fois 3 si doublée | | |
@@ -77,22 +77,25 @@ reçue, la souche et les pousses ; `/survie automne essai cor|pillards|rats` jou
 Mise en place : `/survie saison fixer 57` (premier jour de l'automne), puis `/survie cartes poser <carte>`, attendre
 l'annonce, `/survie cartes commencer`. ★ : repose sur un crochet ou un appel jamais éprouvé.
 
+`/time set` remet l'horloge au jour 0 et recule le calendrier du mod : le faire avant `/survie saison fixer` et avant de
+poser les cartes. Ensuite, avancer seulement, par `/time add`.
+
 | Essai | Résultat attendu |
 |---|---|
 | Démarrage | Aucun refus au journal (objet `worm_eaten_wood`, recette `stick_from_worm_eaten_wood`) |
 | `poser rhumatismes`, nager jusqu'à 40 % de mouillure, miner de la pierre, courir | ★ message, minage 20 % plus lent, course coupée ; sec, « vos articulations se dénouent » |
 | Le même, `/execute in minecraft:the_nether run tp @s 0 80 0`, attendre | le carnet compte les secondes par cinq ; revenu à la Surface, il retombe à 0 |
 | Le même, `/survie cartes lieu rhumatismes`, `/tp` à la grotte de soufre, se baigner | la voie B avance d'une seconde par seconde |
-| `poser noir`, rester sous terre 5 min, `/time set 23500`, recommencer un jour | avis au premier soir, puis fatigue de minage au second matin ; `/survie automne` dit le compte |
+| `poser noir`, rester sous terre 5 min, `/time add` jusqu'au tic 23500 du jour, recommencer un jour | avis au premier soir, puis fatigue de minage au second matin ; `/survie automne` dit le compte |
 | Atteint, dormir au chaud ; puis 2 min au soleil à midi | pas de cœur doré ; puis « la lumière du jour vous remet d'aplomb » |
-| `poser noir`, plateforme à Y 200, `/time set 23900`, attendre | la voie A se gagne dans les dix secondes du lever |
-| `poser brume`, `/time set 18000`, puis `/time set 6000` par vent de plus de 14 km/h | ★ vue bouchée vers 32 blocs en cinq secondes, étoiles cachées ; de jour elle se lève. Boussole toujours juste |
+| `poser noir`, plateforme à Y 200, `/time add` jusqu'au tic 23900 du jour, attendre | la voie A se gagne dans les dix secondes du lever |
+| `poser brume`, `/time add` jusqu'au tic 18000 du jour, puis `/time add` jusqu'au tic 6000 du jour par vent de plus de 14 km/h | ★ vue bouchée vers 32 blocs en cinq secondes, étoiles cachées ; de jour elle se lève. Boussole toujours juste |
 | Dans la brume, poser une lanterne ; puis `/survie tempete 130` en plaine | la vue double près d'elle ; le vent chasse la brume |
 | Le même avec un pack de shaders | ★ la brume se voit, ou non : à noter |
 | `poser brume`, feu de camp sur une tour à Y 105, à 60 blocs de la maison | « trop bas » à Y 95, « caché » derrière une colline, sinon conjurée |
 | `poser moisissure`, blé et pain dans un coffre de cave close, revenir un jour après | message de la grille ; deux jours d'âge pour un ; avec une grille de cuivre, un seul |
 | `poser tempetes`, `/survie automne`, `/survie saison fixer` deux jours avant une date, puis la veille, puis le jour | trois annonces ; `/survie meteo` donne la tempête du matin |
-| Ce jour-là, `/time set 6000`, une vache d'élevage dehors, une sous un toit | la première prend 20 points (accroupi, main vide), la seconde non |
+| Ce jour-là, `/time add` jusqu'au tic 6000 du jour, une vache d'élevage dehors, une sous un toit | la première prend 20 points (accroupi, main vide), la seconde non |
 | `/survie tempete 130`, sommet à Y 170, poser une bannière | ★ conjurée ; sans vent, « la bannière pend » ; à Y 130, « il faut un sommet » |
 | `poser rats`, 200 blés dans un coffre sur l'herbe, `/survie automne essai rats` | ★ dix de moins, message avec la position ; sur la pierre et porte fermée, rien ; avec un chat à côté, « votre chat a fait sa ronde » |
 | Un grand coffre sur la terre | visité une seule fois |
@@ -104,11 +107,12 @@ l'annonce, `/survie cartes commencer`. ★ : repose sur un crochet ou un appel j
 | `/give @s realistic_survival:mother_stump`, mine abandonnée, feu de camp, clic droit | ★ la souche brûle, araignées, « encore … s », conjurée à 3 min |
 | Le même : éteindre le feu à mi-chemin ; clic hors de la mine ; quitter et revenir | la souche tombe à côté ; refus dit ; le feu reprend où il en était |
 | `/give @s realistic_survival:wood_remedy`, huit pousses | ★ « pousse arrosée : n sur 8 », deux fois la même refusée, conjurée à la huitième |
-| `poser pillards`, commencer, `/time set 10500` | ★ cor et message |
-| Le lendemain, `/time set 12000`, ou `/survie automne essai pillards` près du lit | ★ trois pillards à 40 blocs, « arrivent au … », ils marchent vers la maison |
+| `poser pillards`, commencer, `/time add` jusqu'au tic 10500 du jour | ★ cor et message |
+| Le lendemain, `/time add` jusqu'au tic 12000 du jour, ou `/survie automne essai pillards` près du lit | ★ trois pillards à 40 blocs, « arrivent au … », ils marchent vers la maison |
 | Vache derrière une clôture fermée, puis portillon ouvert | ★ rien, puis elle part en laisse ; abattre le voleur la rend |
 | Pain dans un coffre de surface, puis dans une cave à dix blocs | huit de moins ; puis « rien trouvé à prendre » |
 | Un loup apprivoisé près de la maison | « votre chien a donné l'alerte » |
+| `/difficulty peaceful`, `/survie automne essai pillards` | « Le monde est en Paisible », rien ne vient, le journal le dit ; `/survie cartes tirer` ne sort plus la carte |
 | `poser pillards`, raid gagné dans un village (`/raid start` si le jeu l'a) | ★ conjurée |
 | `poser betesgrasses`, tuer cochon, chèvre, renard ; le même en feu | ★ une viande et une fourrure de plus ; la viande ajoutée est cuite si l'autre l'est |
 | `poser foret`, casser des feuilles de chêne, cueillir des baies, casser un champignon sauvage | ★ le double ; un champignon posé puis repris reste seul |

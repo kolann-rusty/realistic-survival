@@ -69,6 +69,9 @@ contredit l'annonce d'une gelée. Un jour du calendrier va du lever au lever : l
 
 Préparer chaque essai par `/survie saison fixer 1`, puis `/survie cartes poser <carte>` et `/survie cartes commencer`.
 
+`/time set` remet l'horloge au jour 0 et recule le calendrier du mod : le faire avant `/survie saison fixer` et avant de
+poser les cartes. Ensuite, avancer seulement, par `/time add`.
+
 | Essai | Résultat attendu |
 |---|---|
 | `poser rouille`, champ de blé dehors, `/tick rate 200` quelques minutes | ★ Rien ne pousse, des places noircissent, message « La rouille a noirci… ». Champignons en cave et verrues poussent |
@@ -80,13 +83,14 @@ Préparer chaque essai par `/survie saison fixer 1`, puis `/survie cartes poser 
 | `poser foins`, rester à 3 blocs de fleurs par beau temps | ★ Son d'éternuement, message ; frapper aussitôt : « rater votre coup » |
 | Même essai avec un zombie calme à 12 blocs, puis avec `realistic_survival:filter_mask` sur la tête | ★ Le zombie se tourne ; avec le masque, rien |
 | Nid plein (`/setblock ~ ~ ~2 minecraft:bee_nest[honey_level=5]`) à 500 blocs, dans un biome neuf, bouteille vide, puis manger | ★ « Du miel d'un pays inconnu », puis carte conjurée |
-| `/tp` en plein océan profond, en barque, `/time set 11500`, attendre, `/time set 23990` | ★ « Aucune terre à 200 blocs », puis carte conjurée au lever |
+| `/tp` en plein océan profond, en barque, `/time add` jusqu'au tic 11500 du jour, attendre, `/time add` jusqu'au tic 23990 du jour | ★ « Aucune terre à 200 blocs », puis carte conjurée au lever |
 | `poser troubles`, `/tp ~ 160 ~` près d'une source d'eau, gourde vide ; revenir et boire | « prise à la source », ligne sur la gourde, « Gorgées encore à boire », puis conjurée |
 | Cette gourde tendue à un feu de camp | Refus : « buvez-la telle quelle » |
 | `poser tiques`, courir dans `minecraft:tall_grass` jambes nues, puis avec un pantalon | Piqûre et Faiblesse ; rien avec le pantalon. `/time add 48000` : « un jour de répit » |
 | `poser gelees` ; lire le journal ; `/survie saison fixer` à la veille d'une nuit listée | « Gelée tardive demain » ; la nuit, `/survie meteo` montre 6 °C de moins |
 | Seigle mûr (`/setblock … realistic_survival:rye[age=7]`) cassé dans une taïga à 500 blocs, ressemé chez soi | ★ « Un épi du nord », puis la voie avance à chaque semis |
-| Feu de camp à Y 165, `/time set 11900`, attendre 13 000, puis `/time set 23990` | « Le feu de veille est pris », puis la voie est gagnée ; éteint : « s'est éteint » |
+| Feu de camp à Y 165, `/time add` jusqu'au tic 11900 du jour, attendre 13 000, puis `/time add` jusqu'au tic 23990 du jour | « Le feu de veille est pris », puis la voie est gagnée ; éteint : « s'est éteint » ; parti à plus de 48 blocs : « Vous avez quitté » |
+| Le même avec un feu nu au briquet sur la pierre, `/weather rain` | ★ Il reprend dans la seconde ; un seau d'eau l'éteint pour de bon |
 | `poser misesbas`, faire naître des veaux dehors, puis dans une étable tiède avec litière | ★ Un échec sur deux et mère blessée ; aucun échec dans l'étable |
 | Berger d'un village à plus de 800 blocs, un échange | ★ Carte conjurée ; plus près : « Ce berger est du pays » |
 | `poser ruches`, tige de melon mûre ; feuillage de chêne cassé vingt fois avec Butin | ★ Aucun fruit, aucune pomme, messages |

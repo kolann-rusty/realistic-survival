@@ -20,6 +20,7 @@ use crate::domaine::cartes::{
     LieuVu, Ou, Progres, Sorte, VueCartes, Voie, objets,
 };
 use crate::domaine::lieux::{self as geo, But, Lieu};
+use crate::jeu::format::nombre_texte;
 use crate::jeu::etat::{self, CARTES_JOUEUR, CARTES_MONDE, COLLECTION, Garde, Piece, VUE_CARTES};
 use crate::jeu::lieux::{self, Recherche};
 use crate::jeu::{eau, lecture, serveur};
@@ -180,6 +181,11 @@ pub fn force(id: &str) -> f32 {
     monde().and_then(|m| m.trouver(id).map(|c| c.rang().force())).unwrap_or(1.0)
 }
 
+/// Le monde est-il en Paisible : ni monstre, ni patrouille, ni meute ? Non si la difficulté ne se lit pas.
+pub(crate) fn paisible(h: &dyn Host, level: LevelRef) -> bool {
+    level.difficulty(h) == Some("peaceful")
+}
+
 /// La faveur est-elle en cours, et doublée ?
 pub fn faveur(id: &str) -> Option<bool> {
     monde()?.faveur(id)
@@ -324,7 +330,7 @@ fn journee(h: &mut dyn ServerHost, level: LevelRef) {
         let libre = etat::verrou(&TIRAGE).is_none();
         if libre && let Some(origine) = maison(h, premier) {
             relever_le_climat(h, level, premier);
-            tirer_la_main(s, origine, 0);
+            tirer_la_main(s, origine, 0, paisible(h, level));
         }
     }
 }
@@ -362,12 +368,17 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
         Evenement::Exposee(id) => serveur::journal(&format!("cartes : {id} exposée")),
         Evenement::Commencee(id) => {
             serveur::journal(&format!("cartes : {id} commence"));
-            let levee = monde().is_some_and(|m| m.trouver(id).is_some_and(|c| c.levee()));
+            let (levee, rang) = monde().and_then(|m| m.trouver(id).map(|c| (c.levee(), c.rang()))).unwrap_or((false, regles::Rang::I));
             for j in joueurs(h) {
                 if !levee && !joueur_connu(j.uuid()).is_some_and(|s| s.conjuree(id)) {
                     let mal = regles::carte(id).is_some_and(|c| c.genre.mal());
                     let cle = if mal { "cartes_commence" } else { "cartes_commence_faveur" };
                     eau::ecrire(h, j, cle, vec![nom(id), texte_de(id, "effet")]);
+                    if let Some((cle, nombres)) = regles::effet_du_rang(id, rang) {
+                        let mut args = vec![Text::literal(rang.chiffre())];
+                        args.extend(nombres.into_iter().flatten().map(|v| nombre_texte(v, decimales(v))));
+                        eau::ecrire(h, j, cle, args);
+                    }
                 }
             }
         }
@@ -382,6 +393,11 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
     for f in ABONNES {
         f(h, e);
     }
+}
+
+/// Une décimale, seulement si le nombre en a besoin.
+pub(crate) fn decimales(v: f32) -> usize {
+    usize::from(v.fract().abs() >= 0.05)
 }
 
 /// Un texte d'une carte (`effet`, `defi`…), traduit.
@@ -435,6 +451,11 @@ impl Tirage {
             recherche: None,
             main: Vec::new(),
         }
+    }
+
+    /// Pose-t-il des cartes au bout, ou répond-il seulement à « où est ce lieu ? » ?
+    fn remplace_la_main(&self) -> bool {
+        !matches!(self.usage, Usage::Lieu(_))
     }
 
     fn suivante(&mut self) {
@@ -559,8 +580,9 @@ fn finir_le_tirage(h: &mut dyn ServerHost, level: LevelRef, t: Tirage) {
     }
 }
 
-/// Lance le tirage de la main d'une saison absolue. `essai` change la main (`/survie cartes tirer`).
-fn tirer_la_main(saison: i64, origine: [i32; 3], essai: u64) {
+/// Lance le tirage de la main d'une saison absolue. `essai` change la main (`/survie cartes tirer`). `paisible` : les
+/// cartes qui demandent des monstres restent dans le paquet.
+fn tirer_la_main(saison: i64, origine: [i32; 3], essai: u64, paisible: bool) {
     let Some(m) = monde() else { return };
     let r = etat::reglages();
     let w = etat::monde();
@@ -577,7 +599,10 @@ fn tirer_la_main(saison: i64, origine: [i32; 3], essai: u64) {
         age: if force { regles::JOURS_SANS_FLEAU } else { saison.saturating_mul(i64::from(jps)) - w.decalage_jours },
         fleau_deja: !force && m.fleau_deja(saison, jps),
     };
-    let t = regles::tirer(&c, &|id| m.rang(id) == regles::Rang::Maitresse || !regles::jouable(id, &r));
+    let t = regles::tirer(&c, &|id| {
+        let rang = m.rang(id);
+        rang == regles::Rang::Maitresse || !regles::jouable(id, &r) || (paisible && regles::demande_des_monstres(id, rang))
+    });
     // Le domaine d'abord : son fléau écarte l'épreuve du corps qui ne va pas avec lui.
     let places = [t.domaine, t.corps, t.faveur].into_iter().filter(|p| !p.is_empty()).collect();
     *etat::verrou(&TIRAGE) = Some(Tirage::nouveau(Usage::Main, saison, jps, origine, places));
@@ -706,8 +731,8 @@ fn recompenser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str) {
     eau::son(h, joueur, "minecraft:ui.toast.challenge_complete");
 }
 
-/// L'objet « carte de saison » d'une carte : son image, son nom, l'année de la victoire ; celle d'un
-/// fléau brille.
+/// L'objet « carte de saison » d'une carte : son image, son nom, l'année de la victoire. Pas de reflet
+/// d'objet enchanté : il couvrirait l'image ; celle d'un fléau a sa tranche dorée (`outils/cartes_dessins.py`).
 pub fn pile_carte(id: &str, annee: i64) -> Option<ItemStack> {
     let carte = regles::carte(id)?;
     let traduit = |cle: String, args: Vec<Tag>| {
@@ -732,9 +757,6 @@ pub fn pile_carte(id: &str, annee: i64) -> Option<ItemStack> {
     p.insert("minecraft:item_name".into(), traduit(format!("carte.realistic_survival.{id}.nom"), vec![]));
     p.insert("minecraft:lore".into(), Tag::List(vec![genre, date]));
     p.insert("minecraft:custom_data".into(), Tag::Compound(donnees));
-    if carte.genre == Genre::Fleau {
-        p.insert("minecraft:enchantment_glint_override".into(), Tag::Byte(1));
-    }
     let mut pile = lieux::pile(objets::CARTE)?;
     pile.apply_components(&p).ok()?;
     Some(pile)
@@ -1223,7 +1245,8 @@ pub fn commande_tirer(h: &dyn Host, joueur: Option<PlayerRef>) -> Vec<Text> {
     let Some(origine) = origine_d_essai(h, joueur) else { return reponse("cmd_cartes_coupees", vec![]) };
     let (jour, jps) = aujourd_hui();
     // L'heure du monde change la main à chaque demande.
-    tirer_la_main(regles::saison_absolue(jour, jps), origine, etat::game_time().unsigned_abs().max(1));
+    let paisible = h.level(lieux::SURFACE).is_some_and(|l| paisible(h, l));
+    tirer_la_main(regles::saison_absolue(jour, jps), origine, etat::game_time().unsigned_abs().max(1), paisible);
     reponse("cmd_cartes_tire", vec![])
 }
 
@@ -1254,6 +1277,10 @@ pub fn commande_poser(h: &dyn Host, joueur: Option<PlayerRef>, ids: &[String]) -
 
 /// `/survie cartes commencer` : les effets de la main commencent aujourd'hui.
 pub fn commande_commencer() -> Vec<Text> {
+    // La main demandée n'est pas encore là : commencer celle qu'elle remplace n'aurait pas de sens.
+    if etat::verrou(&TIRAGE).as_ref().is_some_and(Tirage::remplace_la_main) {
+        return reponse("cmd_cartes_pas_encore", vec![]);
+    }
     let (jour, _) = aujourd_hui();
     let n = modifier_monde(|m| {
         let mut n = 0;
@@ -1363,6 +1390,8 @@ mod tests {
 
     #[test]
     fn les_cartes_incompatibles_et_les_cartes_posees() {
+        assert!(tirage(Usage::Main, &[]).remplace_la_main() && tirage(Usage::Pose, &[]).remplace_la_main());
+        assert!(!tirage(Usage::Lieu(1), &[]).remplace_la_main());
         let (main, _) = mener(tirage(Usage::Main, &[&["gel"], &["engelures", "scorbut"]]), Rang::I, |_| true);
         assert_eq!(main, ["gel", "scorbut"]);
         // Un opérateur pose ce qu'il veut, même sans lieu.
