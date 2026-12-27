@@ -141,9 +141,46 @@ pub fn besoin(c: Constat) -> Besoin {
     }
 }
 
+/// Ce que le mod fait d'une boussole perdue entre deux présages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Perte {
+    /// Rien n'est perdu.
+    Rien,
+    /// Il la remplace.
+    Remplacer,
+    /// Il l'a déjà fait cette saison, ou seule la magnétite manque : au joueur de la retrouver ou d'en fabriquer
+    /// une autre. Le présage suivant redonne ce qui manque.
+    Expliquer,
+}
+
+/// Un présage donne un seul jeu ; ensuite, un remplacement au plus par saison, et seulement si la boussole n'est
+/// ni dans le sac ni dans le coffre de l'Ender (sans quoi un coffre vidé et rempli en ferait une source sans fin).
+/// `remplace` : la saison du dernier remplacement.
+pub fn perte(besoin: Besoin, remplace: Option<i64>, saison: i64) -> Perte {
+    match besoin {
+        Besoin::Rien | Besoin::Relier => Perte::Rien,
+        Besoin::Donner { boussole: false, .. } => Perte::Expliquer,
+        Besoin::BoussoleReliee | Besoin::Donner { .. } if remplace == Some(saison) => Perte::Expliquer,
+        Besoin::BoussoleReliee | Besoin::Donner { .. } => Perte::Remplacer,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn une_boussole_perdue_ne_se_remplace_qu_une_fois_par_saison() {
+        let tout = Besoin::Donner { magnetite: true, boussole: true };
+        for besoin in [tout, Besoin::BoussoleReliee] {
+            assert_eq!(perte(besoin, None, 4), Perte::Remplacer);
+            assert_eq!(perte(besoin, Some(4), 4), Perte::Expliquer, "déjà remplacée cette saison");
+            assert_eq!(perte(besoin, Some(3), 4), Perte::Remplacer, "une nouvelle saison");
+        }
+        // La boussole est là : la magnétite rangée ailleurs ne se redonne pas.
+        assert_eq!(perte(Besoin::Donner { magnetite: true, boussole: false }, None, 4), Perte::Expliquer);
+        assert_eq!([Besoin::Rien, Besoin::Relier].map(|b| perte(b, None, 4)), [Perte::Rien; 2]);
+    }
 
     #[test]
     fn les_huit_caps() {

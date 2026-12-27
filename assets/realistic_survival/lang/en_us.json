@@ -959,7 +959,7 @@
   "message.realistic_survival.cmd_boussole_perdue": "Return: the lodestone is in place, the compass is missing.",
   "message.realistic_survival.cmd_boussole_manque": "Return: the lodestone, the compass, or both are missing.",
   "message.realistic_survival.cmd_boussole_maison": "Lodestone at %s %s %s, %s blocks away, %s.",
-  "message.realistic_survival.cmd_boussole_suivie": "A lost compass will be replaced at sunrise.",
+  "message.realistic_survival.cmd_boussole_suivie": "A lost compass will be replaced at sunrise, once per season.",
   "message.realistic_survival.cmd_boussole_pas_suivie": "No omen yet: /survie boussole donner acts as one.",
   "message.realistic_survival.nuit_au_chaud": "You slept well, in the warmth.",
   "message.realistic_survival.nuit_chambre_froide": "The bedroom is cold: %s °C on waking.",
@@ -1763,5 +1763,7 @@
   "message.realistic_survival.cmd_automne_fait": "Launched.",
   "infobulle.realistic_survival.worm_eaten_wood": "Eaten away by the wood blight: burns poorly, makes sticks, not planks.",
   "infobulle.realistic_survival.bon_sel": "Good salt: keeps 50%% longer.",
-  "infobulle.realistic_survival.bon_sel_double": "Good salt: keeps twice as long."
+  "infobulle.realistic_survival.bon_sel_double": "Good salt: keeps twice as long.",
+  "message.realistic_survival.retour_boussole_a_refaire": "Your compass was already replaced this season: find it, or craft one and bind it to your lodestone. The next omen will give back what you lack.",
+  "message.realistic_survival.retour_magnetite_a_refaire": "Your lodestone is neither placed at home nor in your bag: find it, or craft one. The next omen will give back what you lack."
 }

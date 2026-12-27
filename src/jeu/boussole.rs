@@ -16,7 +16,8 @@ use mod_api::{
     Compound, EntityPlaceEvent, Hand, Holder, Host, ItemDrop, ItemKey, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost, Tag, Text,
 };
 
-use crate::domaine::retour::{self as regles, Besoin, Constat, cap, distance};
+use crate::domaine::reglages::Reglages;
+use crate::domaine::retour::{self as regles, Besoin, Constat, Perte, cap, distance};
 use crate::jeu::couchage::objet;
 use crate::jeu::eau::{composant, dire, donnees_changees, ecrire as ecrire_message, message};
 use crate::jeu::etat::{self, EtatRetour, MAGNETITES, MAX_MAGNETITES, MagnetitesPosees, RETOUR, verrou};
@@ -474,14 +475,23 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
     e.jour_vu = jour;
     if r.retour_garanti && e.suivi {
         if leve && visee.is_none() {
-            au_lever_du_jour(host, joueur, &mut e);
+            au_lever_du_jour(host, joueur, &mut e, &r);
         }
         if e.donne_le.is_some_and(|t| etat::game_time() - t > PAQUET_PERDU) {
-            // Le paquet tombé au sol a disparu sans être ramassé : il revient.
+            // Le paquet tombé au sol a disparu sans être ramassé : il revient, une fois par saison.
             let ecrit = e.clone();
             serveur::ecrire_si_change(host, &RETOUR, holder, EtatRetour { donne_le: None, ..ecrit });
-            if matches!(regles::besoin(constater(host, joueur, &e, true, true).0), Besoin::Donner { .. }) {
-                garantir(host, joueur, true);
+            let besoin = regles::besoin(constater(host, joueur, &e, true, true).0);
+            match regles::perte(besoin, e.remplace, saison(&r)) {
+                Perte::Rien => {}
+                Perte::Expliquer => refuser(host, joueur, besoin, &r),
+                Perte::Remplacer => {
+                    if garantir(host, joueur, true) == Retour::Donne
+                        && let Some(e) = serveur::lire(host, &RETOUR, holder)
+                    {
+                        serveur::ecrire(host, &RETOUR, holder, EtatRetour { remplace: Some(saison(&r)), ..e });
+                    }
+                }
             }
             return;
         }
@@ -495,15 +505,33 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
 }
 
 /// La boussole perdue, jetée ou brûlée est remplacée au lever du jour, déjà reliée, si la magnétite
-/// existe toujours.
-fn au_lever_du_jour(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut EtatRetour) {
+/// existe toujours ; une fois par saison.
+fn au_lever_du_jour(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut EtatRetour, r: &Reglages) {
     let (constat, maison) = constater(host, joueur, e, false, true);
-    if let (Besoin::BoussoleReliee, Some(p)) = (regles::besoin(constat), maison)
-        && donner_boussole(host, joueur, e, Some(p))
-    {
-        e.maison = Some(p);
-        ecrire_message(host, joueur, "retour_boussole_retrouvee", vec![]);
+    let besoin = regles::besoin(constat);
+    let (Besoin::BoussoleReliee, Some(p)) = (besoin, maison) else { return };
+    if regles::perte(besoin, e.remplace, saison(r)) == Perte::Remplacer {
+        if donner_boussole(host, joueur, e, Some(p)) {
+            e.maison = Some(p);
+            e.remplace = Some(saison(r));
+            ecrire_message(host, joueur, "retour_boussole_retrouvee", vec![]);
+        }
+    } else if e.refus_dit.replace(saison(r)) != Some(saison(r)) {
+        ecrire_message(host, joueur, "retour_boussole_a_refaire", vec![]);
     }
+}
+
+fn saison(r: &Reglages) -> i64 {
+    crate::domaine::cartes::saison_absolue(etat::monde().jour(), r.jours_par_saison.max(1))
+}
+
+/// Dit, une fois par saison, ce que le joueur doit retrouver ou refaire lui-même.
+fn refuser(host: &mut dyn ServerHost, joueur: PlayerRef, besoin: Besoin, r: &Reglages) {
+    let holder = Holder::Player(joueur.uuid());
+    let Some(e) = serveur::lire(host, &RETOUR, holder).filter(|e| e.refus_dit != Some(saison(r))) else { return };
+    let cle = if matches!(besoin, Besoin::Donner { boussole: false, .. }) { "retour_magnetite_a_refaire" } else { "retour_boussole_a_refaire" };
+    ecrire_message(host, joueur, cle, vec![]);
+    serveur::ecrire(host, &RETOUR, holder, EtatRetour { refus_dit: Some(saison(r)), ..e });
 }
 
 /// « Demi-tour : il reste juste assez de jour pour rentrer », une fois par jour, au moment où la marge

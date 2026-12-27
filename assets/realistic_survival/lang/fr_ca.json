@@ -959,7 +959,7 @@
   "message.realistic_survival.cmd_boussole_perdue": "Retour : la magnétite est en place, il manque la boussole.",
   "message.realistic_survival.cmd_boussole_manque": "Retour : il manque la magnétite, la boussole, ou les deux.",
   "message.realistic_survival.cmd_boussole_maison": "Magnétite en %s %s %s, à %s blocs, au %s.",
-  "message.realistic_survival.cmd_boussole_suivie": "Une boussole perdue sera remplacée au lever du jour.",
+  "message.realistic_survival.cmd_boussole_suivie": "Une boussole perdue sera remplacée au lever du jour, une fois par saison.",
   "message.realistic_survival.cmd_boussole_pas_suivie": "Aucun présage encore : /survie boussole donner fait comme un présage.",
   "message.realistic_survival.nuit_au_chaud": "Vous avez bien dormi, au chaud.",
   "message.realistic_survival.nuit_chambre_froide": "La chambre est froide : %s °C au réveil.",
@@ -1763,5 +1763,7 @@
   "message.realistic_survival.cmd_automne_fait": "C'est lancé.",
   "infobulle.realistic_survival.worm_eaten_wood": "Rongé par le mal du bois : brûle mal, donne des bâtons, pas de planches.",
   "infobulle.realistic_survival.bon_sel": "Bon sel : se garde 50 %% plus longtemps.",
-  "infobulle.realistic_survival.bon_sel_double": "Bon sel : se garde deux fois plus longtemps."
+  "infobulle.realistic_survival.bon_sel_double": "Bon sel : se garde deux fois plus longtemps.",
+  "message.realistic_survival.retour_boussole_a_refaire": "Votre boussole a déjà été remplacée cette saison : retrouvez-la, ou fabriquez-en une et reliez-la à votre magnétite. Le prochain présage vous rendra ce qui vous manque.",
+  "message.realistic_survival.retour_magnetite_a_refaire": "Votre magnétite n'est ni posée chez vous ni dans votre sac : retrouvez-la, ou fabriquez-en une. Le prochain présage vous rendra ce qui vous manque."
 }

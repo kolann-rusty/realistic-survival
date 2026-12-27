@@ -1491,6 +1491,10 @@ pub struct EtatRetour {
     pub demi_tour_dit: i64,
     /// Tic de jeu du dernier paquet donné, à redonner s'il a disparu au sol ; `None` : rien n'attend.
     pub donne_le: Option<i64>,
+    /// La saison du dernier remplacement d'une boussole perdue : un seul par saison (`retour::perte`).
+    pub remplace: Option<i64>,
+    /// La saison où le mod a dit qu'il ne la remplacerait pas : une fois suffit.
+    pub refus_dit: Option<i64>,
 }
 
 impl Default for EtatRetour {
@@ -1505,6 +1509,8 @@ impl Default for EtatRetour {
             jour_vu: i64::MIN,
             demi_tour_dit: i64::MIN,
             donne_le: None,
+            remplace: None,
+            refus_dit: None,
         }
     }
 }
@@ -1543,6 +1549,8 @@ pub static RETOUR: AttachmentType<EtatRetour> = AttachmentType {
             if let Some(t) = e.donne_le {
                 ecrire_i64(&mut c, "donne_le", t);
             }
+            ecrire_date(&mut c, "remplace", e.remplace);
+            ecrire_date(&mut c, "refus_dit", e.refus_dit);
             Ok(c)
         },
         decode: |c| {
@@ -1563,6 +1571,8 @@ pub static RETOUR: AttachmentType<EtatRetour> = AttachmentType {
                 jour_vu: lire_i64(c, "jour_vu", i64::MIN),
                 demi_tour_dit: lire_i64(c, "demi_tour_dit", i64::MIN),
                 donne_le: Some(lire_i64(c, "donne_le", i64::MIN)).filter(|t| *t != i64::MIN),
+                remplace: lire_jour(c, "remplace"),
+                refus_dit: lire_jour(c, "refus_dit"),
             })
         },
     }),
@@ -3481,6 +3491,8 @@ mod tests {
             jour_vu: 40,
             demi_tour_dit: 39,
             donne_le: Some(1_234),
+            remplace: Some(12),
+            refus_dit: None,
         };
         assert_eq!((c.decode)(&(c.encode)(&e).unwrap()).unwrap(), e);
         assert_eq!((c.decode)(&Compound::new()).unwrap(), EtatRetour::default(), "un monde d'avant le lot");
