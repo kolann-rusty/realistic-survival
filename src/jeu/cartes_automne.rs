@@ -1175,7 +1175,7 @@ fn engraisser(h: &dyn Host, bete: &str, n: u32, chute: &mut Vec<ItemStack>) {
 /// Dix minutes : le temps d'abattre le reste de l'arbre.
 const MEMOIRE_DU_TRONC: i64 = 12_000;
 
-/// Une bûche d'un arbre du pays, en climat tempéré ou froid, tombe en bois vermoulu.
+/// Une bûche d'un arbre du pays, en climat tempéré, froid ou au bord de l'eau, tombe en bois vermoulu.
 fn bois_malade(h: &mut dyn ServerHost, pos: [i32; 3], joueur: Option<u128>, chute: &mut [ItemStack]) {
     let Some(level) = h.level(SURFACE) else { return };
     let climat = lecture::climat_retenu(SURFACE, pos).or_else(|| lecture::climat(h, level, pos));
