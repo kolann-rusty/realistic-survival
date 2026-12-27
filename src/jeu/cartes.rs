@@ -551,7 +551,7 @@ fn tirer_la_main(saison: i64, origine: [i32; 3], essai: u64) {
         age: if force { regles::JOURS_SANS_FLEAU } else { saison.saturating_mul(i64::from(jps)) - w.decalage_jours },
         fleau_deja: !force && m.fleau_deja(saison, jps),
     };
-    let t = regles::tirer(&c, &|id| m.rang(id) == regles::Rang::Maitresse);
+    let t = regles::tirer(&c, &|id| m.rang(id) == regles::Rang::Maitresse || !regles::jouable(id, &r));
     // Le domaine d'abord : son fléau écarte l'épreuve du corps qui ne va pas avec lui.
     let places = [t.domaine, t.corps, t.faveur].into_iter().filter(|p| !p.is_empty()).collect();
     *etat::verrou(&TIRAGE) = Some(Tirage::nouveau(Usage::Main, saison, jps, origine, places));
