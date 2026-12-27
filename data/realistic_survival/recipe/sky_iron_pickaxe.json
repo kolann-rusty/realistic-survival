@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "###",
+    " I ",
+    " I "
+  ],
+  "key": {
+    "#": "realistic_survival:sky_iron",
+    "I": "minecraft:stick"
+  },
+  "result": {
+    "id": "minecraft:iron_pickaxe",
+    "count": 1,
+    "components": {
+      "minecraft:max_damage": 750,
+      "minecraft:item_name": {
+        "translate": "item.realistic_survival.sky_iron_pickaxe"
+      }
+    }
+  }
+}
