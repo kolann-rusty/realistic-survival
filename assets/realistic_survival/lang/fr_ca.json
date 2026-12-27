@@ -1350,7 +1350,7 @@
   "carte.realistic_survival.grippe.lien": "Le corps qui a tenu une nuit à −30 °C ne craint plus le froid de la saison.",
   "carte.realistic_survival.grippe.defi": "La nuit bleue",
   "carte.realistic_survival.grippe.voie_a": "Dormir une nuit dans une grotte de glace, en sac de couchage, sans feu, et se réveiller à 36 °C ou plus.",
-  "carte.realistic_survival.grippe.voie_b": "Dormir en sac de couchage sur un sommet enneigé, au-dessus de Y 140.",
+  "carte.realistic_survival.grippe.voie_b": "La même nuit sur un sommet enneigé, au-dessus de Y 140 : sac de couchage, aucun feu à 8 blocs, réveil à 36 °C ou plus.",
   "carte.realistic_survival.engelures.nom": "Les engelures",
   "carte.realistic_survival.engelures.effet": "Un cœur de vie maximale en moins, trois au plus. Une nuit en chambre chaude (16 °C) rend un cœur.",
   "carte.realistic_survival.engelures.declencheur": "Une minute avec le corps sous 35 °C.",

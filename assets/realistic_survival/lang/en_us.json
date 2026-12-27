@@ -1350,7 +1350,7 @@
   "carte.realistic_survival.grippe.lien": "A body that has held out a night at −30 °C no longer fears the season's cold.",
   "carte.realistic_survival.grippe.defi": "The Blue Night",
   "carte.realistic_survival.grippe.voie_a": "Sleep one night in an ice cave, in a sleeping bag, without a fire, and wake at 36 °C or more.",
-  "carte.realistic_survival.grippe.voie_b": "Sleep in a sleeping bag on a snowy peak, above Y 140.",
+  "carte.realistic_survival.grippe.voie_b": "The same night on a snowy peak above Y 140: sleeping bag, no fire within 8 blocks, wake at 36 °C or more.",
   "carte.realistic_survival.engelures.nom": "Frostbite",
   "carte.realistic_survival.engelures.effet": "One less heart of maximum health, three at most. A night in a warm room (16 °C) gives one back.",
   "carte.realistic_survival.engelures.declencheur": "One minute with a body below 35 °C.",

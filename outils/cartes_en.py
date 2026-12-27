@@ -355,7 +355,7 @@ CARTES_EN = {
         "parade": "Stay dry, heat the bedroom, line your bed. Herbal tea and a warm bed shorten it by a day.",
         "defi": "The Blue Night",
         "voie_a": "Sleep one night in an ice cave, in a sleeping bag, without a fire, and wake at 36 °C or more.",
-        "voie_b": "Sleep in a sleeping bag on a snowy peak, above Y 140.",
+        "voie_b": "The same night on a snowy peak above Y 140: sleeping bag, no fire within 8 blocks, wake at 36 °C or more.",
         "lien": "A body that has held out a night at −30 °C no longer fears the season's cold.",
     },
     "engelures": {
