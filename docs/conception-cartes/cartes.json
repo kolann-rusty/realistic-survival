@@ -25,7 +25,7 @@
   "parade": "Champs en hauteur, chemins de planches, enduit imperméable.",
   "lien": "La mer déborde parce qu'on lui a pris son cœur.",
   "defi": "Le cœur de la mer",
-  "voie_a": "Trouver le trésor enfoui dont une épave garde le secret, et rendre le cœur de la mer à l'océan.",
+  "voie_a": "Trouver le trésor enfoui dont une épave garde le secret, et rendre le cœur de la mer à l'océan : clic droit, cœur en main, en mer.",
   "voie_b": "Rapporter une éponge d'un monument océanique.",
   "reste": "La barque passe partout, la pêche donne le double."
  },
@@ -69,7 +69,7 @@
   "lien": "La sorcière des marais connaît ce mal.",
   "defi": "Le remède de la sorcière",
   "voie_a": "Trouver une cabane de sorcière et prendre la fiole posée dans son chaudron.",
-  "voie_b": "Rapporter 4 morceaux de résine d'un jardin pâle et s'en frotter."
+  "voie_b": "Rapporter 4 morceaux de résine d'un jardin pâle et s'en frotter (clic droit, un par un)."
  },
  {
   "id": "gelees",
@@ -234,7 +234,7 @@
   "lien": "Un pilleur a troublé une tombe. Il faut rendre ce qu'il a pris.",
   "defi": "Rendre au temple",
   "voie_a": "Trouver l'amulette dans l'épave du pilleur, puis la reposer dans un temple de la jungle.",
-  "voie_b": "Rapporter 4 membranes de Phantom et en doubler son oreiller."
+  "voie_b": "Rapporter 4 membranes de Phantom et en doubler son oreiller : clic droit sur son lit, les 4 en main."
  },
  {
   "id": "secheresse",
@@ -490,7 +490,7 @@
   "parade": "Éclairer les abords, relier maison et étable par un couloir, travailler sous terre.",
   "lien": "Dans le jardin pâle, le cœur d'un grinceur boit la lumière.",
   "defi": "Le cœur pâle",
-  "voie_a": "Trouver un jardin pâle de nuit, prendre le cœur d'un grinceur et le brûler dans son foyer.",
+  "voie_a": "Trouver un jardin pâle de nuit, prendre le cœur d'un grinceur et le brûler dans son foyer allumé (clic droit).",
   "voie_b": "Fouiller une cité antique et en rapporter la lanterne sourde.",
   "reste": "Miner, soigner les bêtes, préparer le printemps."
  },
@@ -560,7 +560,7 @@
   "declencheur": "Étable où l'air passe sous 80 %, ou plus de 12 bêtes dans la même pièce.",
   "parade": "Grille de cuivre, bêtes réparties en deux pièces, malade isolée.",
   "defi": "La fumigation",
-  "voie_a": "Rapporter 8 blocs de soufre d'une grotte de soufre et les brûler dans le foyer de l'étable.",
+  "voie_a": "Rapporter 8 blocs de soufre d'une grotte de soufre et les brûler dans un foyer allumé de l'étable (clic droit, un par un).",
   "voie_b": "Rapporter 4 poudres de Blaze du Nether et les brûler de même.",
   "lien": "La fumée de soufre assainit l'étable."
  },
