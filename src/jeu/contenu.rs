@@ -265,6 +265,13 @@ pub fn infobulle_traduite(id: &str) -> Option<&'static str> {
         "realistic_survival:straw_hat" => "straw_hat",
         "realistic_survival:fruit_juice" => "fruit_juice",
         "realistic_survival:rehydration_salts" => "rehydration_salts",
+        // Lot « cartes » : la clé d'une relique est son identifiant.
+        relique if crate::domaine::cartes::objets::RELIQUES.contains(&relique) => {
+            return crate::domaine::cartes::objets::RELIQUES
+                .iter()
+                .find(|r| **r == relique)
+                .and_then(|r| r.split(':').nth(1));
+        }
         autre => {
             return crate::jeu::bouilloire::infobulle(autre)
                 .or_else(|| crate::jeu::air::infobulle(autre))
