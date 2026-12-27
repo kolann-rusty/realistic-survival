@@ -1773,5 +1773,6 @@
   "message.realistic_survival.automne_baies_loin": "Pour chasser le mal du noir, plantez ces baies à moins de %s blocs de votre lit.",
   "message.realistic_survival.ete_feu_refuse": "Ce feu n'est pas au sommet d'une colline, à ciel ouvert, ou il est à moins de %s blocs d'un autre.",
   "message.realistic_survival.printemps_gourde_pas_vide": "Videz d'abord votre gourde : l'eau de la source s'y mélangerait.",
-  "message.realistic_survival.cartes_defi_rang": "À ce rang, le défi demande davantage : fiez-vous aux barres."
+  "message.realistic_survival.cartes_defi_rang": "À ce rang, le défi demande davantage : fiez-vous aux barres.",
+  "message.realistic_survival.cartes_faveur_seule": "Aucune épreuve cette saison : la faveur reste simple."
 }

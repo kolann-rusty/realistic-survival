@@ -2791,6 +2791,7 @@ MESSAGES_CARTES = {
     "cartes_effet_rang3": ("Rang III : effets doublés.", "Rank III: effects doubled."),
     "cartes_faveur_sans_defi": ("Une faveur n'a pas de défi. Conjurez toutes les épreuves de la saison, ou un fléau, pour la doubler.",
                                 "A boon has no quest. Lift every trial of the season, or a plague, to double it."),
+    "cartes_faveur_seule": ("Aucune épreuve cette saison : la faveur reste simple.", "No trials this season: the boon stays as it is."),
     "cartes_deux_voies": ("Les deux voies, dans la même saison :", "Both ways, in the same season:"),
     "cartes_une_des_voies": ("L'une de ces deux voies :", "Either of these two ways:"),
     "cartes_defi_rang": ("À ce rang, le défi demande davantage : fiez-vous aux barres.",

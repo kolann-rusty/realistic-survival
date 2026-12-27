@@ -1773,5 +1773,6 @@
   "message.realistic_survival.automne_baies_loin": "To chase the dark sickness away, plant these berries within %s blocks of your bed.",
   "message.realistic_survival.ete_feu_refuse": "This fire is not on a hilltop under the open sky, or it is within %s blocks of another.",
   "message.realistic_survival.printemps_gourde_pas_vide": "Empty your canteen first: the spring water would get mixed.",
-  "message.realistic_survival.cartes_defi_rang": "At this rank the quest asks for more: trust the bars."
+  "message.realistic_survival.cartes_defi_rang": "At this rank the quest asks for more: trust the bars.",
+  "message.realistic_survival.cartes_faveur_seule": "No trials this season: the boon stays as it is."
 }
