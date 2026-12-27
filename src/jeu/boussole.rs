@@ -413,6 +413,11 @@ fn ligne_de_la_boussole(host: &mut dyn ServerHost, joueur: PlayerRef) {
         memoire(|m| m.lignes.remove(&uuid));
         return;
     };
+    // Un message qui ne se dit qu'une fois garde ses trois secondes ; la ligne se repose ensuite.
+    if crate::jeu::eau::message_a_lire(uuid) {
+        memoire(|m| m.lignes.remove(&uuid));
+        return;
+    }
     let blocs = distance(ici, p);
     let direction = cap(ici, p);
     let pres = blocs < regles::TOUT_PRES;

@@ -825,7 +825,8 @@ fn approcher(h: &mut dyn ServerHost, joueur: PlayerRef, c: &CarteEnJeu, voie: Vo
         && etat::verrou(&APPROCHES).insert((joueur.uuid(), c.id.clone(), c.saison, voie))
     {
         let lieu = c.lieu(voie, false).map(|l| lieux::nom_du_lieu(&l.id, l.construction)).unwrap_or_else(|| nom(&c.id));
-        eau::dire(h, joueur, "cartes_approche", vec![lieu]);
+        // Dit une seule fois : dans la discussion, où cela se relit.
+        eau::ecrire(h, joueur, "cartes_approche", vec![lieu]);
     }
     if distance <= RAYON_DE_CHASSE && etat::game_time() / 20 % 5 == 0 {
         lieux::approche(h, joueur, c, voie);
