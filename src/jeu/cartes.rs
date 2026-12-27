@@ -20,6 +20,7 @@ use crate::domaine::cartes::{
     LieuVu, Ou, Progres, Sorte, VueCartes, Voie, objets,
 };
 use crate::domaine::lieux::{self as geo, But, Lieu};
+use crate::jeu::format::nombre_texte;
 use crate::jeu::etat::{self, CARTES_JOUEUR, CARTES_MONDE, COLLECTION, Garde, Piece, VUE_CARTES};
 use crate::jeu::lieux::{self, Recherche};
 use crate::jeu::{eau, lecture, serveur};
@@ -362,12 +363,17 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
         Evenement::Exposee(id) => serveur::journal(&format!("cartes : {id} exposée")),
         Evenement::Commencee(id) => {
             serveur::journal(&format!("cartes : {id} commence"));
-            let levee = monde().is_some_and(|m| m.trouver(id).is_some_and(|c| c.levee()));
+            let (levee, rang) = monde().and_then(|m| m.trouver(id).map(|c| (c.levee(), c.rang()))).unwrap_or((false, regles::Rang::I));
             for j in joueurs(h) {
                 if !levee && !joueur_connu(j.uuid()).is_some_and(|s| s.conjuree(id)) {
                     let mal = regles::carte(id).is_some_and(|c| c.genre.mal());
                     let cle = if mal { "cartes_commence" } else { "cartes_commence_faveur" };
                     eau::ecrire(h, j, cle, vec![nom(id), texte_de(id, "effet")]);
+                    if let Some((cle, nombres)) = regles::effet_du_rang(id, rang) {
+                        let mut args = vec![Text::literal(rang.chiffre())];
+                        args.extend(nombres.into_iter().flatten().map(|v| nombre_texte(v, decimales(v))));
+                        eau::ecrire(h, j, cle, args);
+                    }
                 }
             }
         }
@@ -382,6 +388,11 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
     for f in ABONNES {
         f(h, e);
     }
+}
+
+/// Une décimale, seulement si le nombre en a besoin.
+pub(crate) fn decimales(v: f32) -> usize {
+    usize::from(v.fract().abs() >= 0.05)
 }
 
 /// Un texte d'une carte (`effet`, `defi`…), traduit.

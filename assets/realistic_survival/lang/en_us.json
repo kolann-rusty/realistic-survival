@@ -1014,8 +1014,8 @@
   "message.realistic_survival.cartes_titre_doublee": "If the trials are lifted",
   "message.realistic_survival.cartes_titre_doublee_oui": "Boon doubled!",
   "message.realistic_survival.cartes_titre_lien": "Why it works",
-  "message.realistic_survival.cartes_effet_rang2": "Rank II: effects half again as strong.",
-  "message.realistic_survival.cartes_effet_rang3": "Rank III: effects doubled.",
+  "message.realistic_survival.cartes_effet_rang2": "Rank %s: effects half again as strong.",
+  "message.realistic_survival.cartes_effet_rang3": "Rank %s: effects doubled.",
   "message.realistic_survival.cartes_faveur_sans_defi": "A boon has no quest. Lift every trial of the season, or a plague, to double it.",
   "message.realistic_survival.cartes_deux_voies": "Both ways, in the same season:",
   "message.realistic_survival.cartes_une_des_voies": "Either of these two ways:",
@@ -1782,5 +1782,8 @@
   "message.realistic_survival.printemps_feu_quitte": "You left the watch fire: this night does not count.",
   "message.realistic_survival.hiver_bucher_noye": "Water has put the bonfire out. Remove it, then light it again: it must burn from dusk to dawn.",
   "message.realistic_survival.hiver_bucher_court": "It is dawn, and the bonfire did not burn all night with you beside it: lit too late, or left alone. It is still burning: stay within 128 blocks tonight.",
-  "message.realistic_survival.cmd_cartes_pas_encore": "The places of the new cards are still being searched for: try again once they are announced."
+  "message.realistic_survival.cmd_cartes_pas_encore": "The places of the new cards are still being searched for: try again once they are announced.",
+  "message.realistic_survival.cartes_effet_froid": "Rank %s: %s °C colder, instead of %s.",
+  "message.realistic_survival.cartes_effet_chaud": "Rank %s: %s °C hotter, instead of %s.",
+  "message.realistic_survival.cartes_effet_fixe": "Rank %s: same effect, a longer quest."
 }

@@ -243,8 +243,10 @@ pub fn lignes_effet(c: &CarteVue, seule: bool, jour: i64, l: &Langue, lire: Lire
     };
     t.bloc(&etat, if c.conjuree { OR } else { g::PARCHEMIN }, false);
     t.partie(&l.texte("cartes_titre_effet"), champ(lire, &c.id, "effet"));
-    if carte.genre.mal() && rang > Rang::I {
-        t.bloc(&l.texte(if rang == Rang::II { "cartes_effet_rang2" } else { "cartes_effet_rang3" }), g::BRAISE_CLAIRE, false);
+    if let Some((cle, nombres)) = regles::effet_du_rang(&c.id, rang) {
+        let nombres = nombres.into_iter().flatten().map(|v| l.nombre(v, cartes::decimales(v)));
+        let args: Vec<String> = std::iter::once(rang.chiffre().to_string()).chain(nombres).collect();
+        t.bloc(&l.remplir(cle, &args.iter().map(String::as_str).collect::<Vec<_>>()), g::BRAISE_CLAIRE, false);
     }
     t.partie(&l.texte("cartes_titre_quand"), champ(lire, &c.id, "declencheur"));
     t.partie(&l.texte("cartes_titre_parade"), champ(lire, &c.id, "parade"));
@@ -571,6 +573,9 @@ mod tests {
         let texte = joint(&lignes_effet(&c, false, 84, &l, &lire, &mesure));
         assert!(texte.starts_with("Le grand hiver"), "{texte}");
         assert!(texte.contains("rang II") && texte.contains("dans 7 jours"), "{texte}");
+        assert!(texte.contains("Rang II : 22,5 °C de moins, au lieu de 15"), "{texte}");
+        let rats = CarteVue { conjurations: 2, ..vue_de("rats") };
+        assert!(joint(&lignes_effet(&rats, false, 84, &l, &lire, &mesure)).contains("Rang III : effets doublés"));
     }
 
     #[test]

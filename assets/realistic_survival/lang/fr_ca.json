@@ -1014,8 +1014,8 @@
   "message.realistic_survival.cartes_titre_doublee": "Si les épreuves sont conjurées",
   "message.realistic_survival.cartes_titre_doublee_oui": "Faveur doublée !",
   "message.realistic_survival.cartes_titre_lien": "Pourquoi ça marche",
-  "message.realistic_survival.cartes_effet_rang2": "Rang II : effets augmentés de moitié.",
-  "message.realistic_survival.cartes_effet_rang3": "Rang III : effets doublés.",
+  "message.realistic_survival.cartes_effet_rang2": "Rang %s : effets augmentés de moitié.",
+  "message.realistic_survival.cartes_effet_rang3": "Rang %s : effets doublés.",
   "message.realistic_survival.cartes_faveur_sans_defi": "Une faveur n'a pas de défi. Conjurez toutes les épreuves de la saison, ou un fléau, pour la doubler.",
   "message.realistic_survival.cartes_deux_voies": "Les deux voies, dans la même saison :",
   "message.realistic_survival.cartes_une_des_voies": "L'une de ces deux voies :",
@@ -1782,5 +1782,8 @@
   "message.realistic_survival.printemps_feu_quitte": "Vous avez quitté le feu de veille : la nuit ne compte pas.",
   "message.realistic_survival.hiver_bucher_noye": "L'eau a éteint le bûcher. Retirez-la, puis rallumez-le : il doit brûler du soir à l'aube.",
   "message.realistic_survival.hiver_bucher_court": "C'est l'aube, et le bûcher n'a pas brûlé toute la nuit auprès de vous : allumé trop tard, ou laissé seul. Il brûle encore : restez ce soir à moins de 128 blocs.",
-  "message.realistic_survival.cmd_cartes_pas_encore": "Les lieux des nouvelles cartes se cherchent encore : recommencez une fois qu'elles sont annoncées."
+  "message.realistic_survival.cmd_cartes_pas_encore": "Les lieux des nouvelles cartes se cherchent encore : recommencez une fois qu'elles sont annoncées.",
+  "message.realistic_survival.cartes_effet_froid": "Rang %s : %s °C de moins, au lieu de %s.",
+  "message.realistic_survival.cartes_effet_chaud": "Rang %s : %s °C de plus, au lieu de %s.",
+  "message.realistic_survival.cartes_effet_fixe": "Rang %s : l'effet reste le même, le défi s'allonge."
 }
