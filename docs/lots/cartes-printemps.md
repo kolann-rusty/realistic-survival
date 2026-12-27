@@ -89,7 +89,8 @@ poser les cartes. Ensuite, avancer seulement, par `/time add`.
 | `poser tiques`, courir dans `minecraft:tall_grass` jambes nues, puis avec un pantalon | Piqûre et Faiblesse ; rien avec le pantalon. `/time add 48000` : « un jour de répit » |
 | `poser gelees` ; lire le journal ; `/survie saison fixer` à la veille d'une nuit listée | « Gelée tardive demain » ; la nuit, `/survie meteo` montre 6 °C de moins |
 | Seigle mûr (`/setblock … realistic_survival:rye[age=7]`) cassé dans une taïga à 500 blocs, ressemé chez soi | ★ « Un épi du nord », puis la voie avance à chaque semis |
-| Feu de camp à Y 165, `/time add` jusqu'au tic 11900 du jour, attendre 13 000, puis `/time add` jusqu'au tic 23990 du jour | « Le feu de veille est pris », puis la voie est gagnée ; éteint : « s'est éteint » |
+| Feu de camp à Y 165, `/time add` jusqu'au tic 11900 du jour, attendre 13 000, puis `/time add` jusqu'au tic 23990 du jour | « Le feu de veille est pris », puis la voie est gagnée ; éteint : « s'est éteint » ; parti à plus de 48 blocs : « Vous avez quitté » |
+| Le même avec un feu nu au briquet sur la pierre, `/weather rain` | ★ Il reprend dans la seconde ; un seau d'eau l'éteint pour de bon |
 | `poser misesbas`, faire naître des veaux dehors, puis dans une étable tiède avec litière | ★ Un échec sur deux et mère blessée ; aucun échec dans l'étable |
 | Berger d'un village à plus de 800 blocs, un échange | ★ Carte conjurée ; plus près : « Ce berger est du pays » |
 | `poser ruches`, tige de melon mûre ; feuillage de chêne cassé vingt fois avec Butin | ★ Aucun fruit, aucune pomme, messages |

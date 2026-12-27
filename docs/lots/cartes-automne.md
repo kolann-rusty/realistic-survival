@@ -112,6 +112,7 @@ poser les cartes. Ensuite, avancer seulement, par `/time add`.
 | Vache derrière une clôture fermée, puis portillon ouvert | ★ rien, puis elle part en laisse ; abattre le voleur la rend |
 | Pain dans un coffre de surface, puis dans une cave à dix blocs | huit de moins ; puis « rien trouvé à prendre » |
 | Un loup apprivoisé près de la maison | « votre chien a donné l'alerte » |
+| `/difficulty peaceful`, `/survie automne essai pillards` | « Le monde est en Paisible », rien ne vient, le journal le dit ; `/survie cartes tirer` ne sort plus la carte |
 | `poser pillards`, raid gagné dans un village (`/raid start` si le jeu l'a) | ★ conjurée |
 | `poser betesgrasses`, tuer cochon, chèvre, renard ; le même en feu | ★ une viande et une fourrure de plus ; la viande ajoutée est cuite si l'autre l'est |
 | `poser foret`, casser des feuilles de chêne, cueillir des baies, casser un champignon sauvage | ★ le double ; un champignon posé puis repris reste seul |

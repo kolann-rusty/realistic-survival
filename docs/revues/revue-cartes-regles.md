@@ -47,6 +47,31 @@ commun aux saisons, dont `jeu/betes.rs` n'est qu'un début.
 - R5 : un plantage du jeu, sans arrêt propre, perd encore les vivres en fuite.
 - R5 : quitter le monde pendant l'approche des pillards les fait partir pour ce soir-là.
 
+## Essai du 28/12
+
+Premier essai en jeu (41 min, sur l'assemblage d'avant les trois relectures) : aucun défaut bloquant. 901 essais automatiques
+passent après ces corrections ; **aucune n'a été revue en jeu**.
+
+| Défaut | Commit ou raison |
+|---|---|
+| Le bûcher s'éteint sous la neige, la nuit est perdue sans un mot | `743cefc`. Dressé, il tient : le mod ranime ses flammes. L'eau, des bûches retirées, un allumage trop tardif ou une nuit sans témoin se disent. Ce feu entretenu ne gagne plus la forêt (rien ne brûle à 3 blocs du tas) |
+| Même question pour les autres feux à tenir | Feu de veille : un feu nu s'éteignait sous la pluie, corrigé dans le même commit ; feu de camp, cheminée et poêle n'y sont pas sensibles ; le message distingue le feu éteint du feu quitté. Souche mère : un feu de camp, sous terre, qui dit déjà quand il meurt. Phare : jugé sur le moment, rien à tenir |
+| La carte gagnée est illisible sous le reflet d'objet enchanté | `39f2edd`. Plus de reflet ; la tranche d'un fléau est dorée. Une carte déjà gagnée garde le sien |
+| Le mal du bois épargne les arbres d'une île | `62554f2` |
+| Le bois sec allonge le charbon du réchaud | `7cbb32f` |
+| « Trop froid pour dormir » disparaît aussitôt | `513b2e3`. Les avertissements du corps attendent trois secondes |
+| `/survie cartes commencer` répond à côté pendant la recherche | `0632179`. Rien ne commence tant que la nouvelle main n'est pas annoncée |
+| Aux rangs II et III, l'effet donne les chiffres du rang I | `215bc15` `4698b39`. Une ligne de plus à l'annonce ; le carnet l'avait déjà. Vrai chiffre pour le grand hiver (22,5 et 30 °C) et la canicule (15 °C, sa borne) ; « Les ruches muettes », « La longue nuit » et « Le mal du bois » disent que leur effet ne change pas |
+| Album : la seconde ligne est coupée | `6803942`. Textes plus courts, et repli (sans gras, puis « … »). Toutes les lignes des onglets Cartes et Route mesurées dans les deux langues, aux largeurs de la police du jeu recopiées de mémoire dans l'essai |
+| Vu en passant : « Le bon cap » doublé montrait une clé brute au carnet | `c98abd1` |
+| Pillards en Paisible | `6f3425b`. Ni patrouille ni meute ; les pillards, les loups et la longue nuit ne se tirent pas, ni, au rang III, les cartes dont une voie demande un monstre |
+| Mare de la canicule toujours pleine | `21573c7`. 16 colonnes par seconde au lieu d'une : le tour des 48 blocs prend deux minutes et demie |
+| `time rate` refusé quatre fois | `384f812`, **cause non trouvée** : le jeu répondait « échec » sans motif, au milieu d'autres commandes ou à la mort. Sans effet : l'ancienne vitesse reste deux secondes de plus. Le journal garde maintenant la réponse du jeu |
+| `/time set` recule le calendrier | Comportement du jeu. Les tableaux d'essai de `docs/lots/` sont corrigés : `9b35c74` |
+| Brume : une ligne nette à l'horizon | **Pas un défaut** : à sa hauteur sur l'image, le bord de la plateforme d'essai est à une quinzaine de blocs, avant que la brume ne soit pleine. À revoir sur un vrai terrain |
+
+Reste : quitter le monde pendant un feu de veille ou une nuit en mer perd la nuit sans message (le suivi n'est pas gardé).
+
 ## À vérifier en jeu
 
 ★ : repose sur un crochet ou une lecture jamais éprouvés.

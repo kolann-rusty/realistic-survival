@@ -84,6 +84,7 @@ poser les cartes. Ensuite, avancer seulement, par `/time add`.
 | `/give @s realistic_survival:camp_stove`, clic au charbon, puis avec une bûche | Allumé, « encore 4 min » ; bûche refusée avec son message |
 | Bouteille d'eau de rivière sur le réchaud, attendre 30 s, clic main vide | ★ Fiole visible, vapeur, puis bouteille d'eau pure ; idem avec une gourde, gorgées gardées |
 | Pendant la chauffe : quitter et rouvrir, puis casser le réchaud | L'eau est toujours là ; elle tombe avec le bloc |
+| `poser boissec`, commencer, un charbon au réchaud, clic main vide | 4 min, comme sans la faveur ; un poêle, lui, gagne 30 % |
 | Vêtements mouillés à deux blocs du réchaud | Secs en 20 s environ |
 | `/tp` à 600 blocs, tente et feu de camp, rester 10 s | « Halte notée au carnet : … » ; onglet Route : nom, direction, durée |
 | Boussole reliée en main, puis accroupi | « Maison : … », puis « Halte : … » |

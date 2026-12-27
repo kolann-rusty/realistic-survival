@@ -47,7 +47,9 @@ Les effets, les parades et les défis des 13 cartes de l'hiver (`docs/conception
   arrête les loups 45 secondes, puis ils trouvent un passage. Au bout de trois minutes, ils renoncent.
 - **Nuit dormie** : la meute vient quand même. Une bête manque au matin, sauf si un chien apprivoisé est à 40 blocs.
 - **Bûcher** : 64 bûches qui se touchent, allumées au briquet en forêt noire. Le feu ne les mange pas avant l'aube, puis elles
-  disparaissent. Une minute sans feu fait perdre la nuit. Des troncs qui touchent le tas comptent et brûlent avec lui.
+  disparaissent. Dressé, il tient malgré la pluie et la neige : le mod ranime ses flammes chaque seconde, et ce feu ne gagne pas
+  la forêt. Seules l'eau versée contre le tas et des bûches retirées l'éteignent. Une nuit perdue se dit toujours, sur le
+  moment ou à l'aube ; il faut un témoin à moins de 128 blocs, éveillé ou endormi. Des troncs qui touchent le tas comptent et brûlent avec lui.
 - **Braise** : un pot de fleurs vide, clic sur du magma ou du feu dans le Nether ; dix minutes de jeu. Le foyer doit être garni.
 - **Cœur de grinceur** : tant que le défi est ouvert, un cœur sauvage tombe entier, sans Toucher de soie.
 - **Conjurée ou finie**, une épreuve du corps s'éteint à la seconde suivante ; le mode créatif l'efface aussi.
@@ -100,6 +102,8 @@ poser les cartes. Ensuite, avancer seulement, par `/time add`.
 | `poser gel`, `/survie meteo` avant, puis après `/time add 48000` | 15 °C de moins au HUD, à l'aube annoncée et pour les bêtes ; −7 à mi-chemin |
 | `/survie cartes conjurer gel`, puis `/time add 48000` | « Le grand froid recule », l'air revient |
 | 64 bûches posées à la main par le même joueur en forêt noire (`/fill` ne compte pas), briquet, `/time add` jusqu'au tic 12500 du jour, veiller puis dormir | ★ « Le bûcher est dressé », les bûches tiennent, au matin elles ont disparu et la voie A avance |
+| Le même sous la neige, `/weather rain`, dormir à côté | ★ Les flammes reprennent dans la seconde, la forêt ne brûle pas ; au matin la nuit compte |
+| Le même : un seau d'eau sur le tas ; puis rallumer et retirer une bûche ; puis dormir à plus de 128 blocs | ★ « L'eau a éteint le bûcher », « Le bûcher est défait », et à l'aube « n'a pas brûlé toute la nuit auprès de vous » |
 | Pot de fleurs sur du magma du Nether, rentrer, clic sur la cheminée garnie | ★ le pot à braise, « Braise : 9 min », la cheminée s'allume, conjurée ; après dix minutes, refusée |
 | `poser nuit`, attendre un lever de soleil | ★ jour de cinq minutes, soleil bas, `/survie jour` cohérent, creepers dès l'après-midi, pas d'à-coup à l'aube |
 | Casser un cœur de grinceur sauvage à la hache, le brûler chez soi | ★ un cœur tombe, « Le cœur pâle brûle » |
