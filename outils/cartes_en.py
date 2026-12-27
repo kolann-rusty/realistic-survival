@@ -227,7 +227,7 @@ CARTES_EN = {
         "nom": "Wood Blight",
         "effet": "A fungus eats away at the trees of the land: a felled log no longer gives planks, barely something to burn.",
         "declencheur": "On the eighth day, and for a whole year if nothing is done.",
-        "parade": "Cut planks as soon as the omen comes, build in stone, keep your chests.",
+        "parade": "Cut planks as soon as the omen comes, keep a few logs for a campfire, build in stone.",
         "lien": "The mother stump grows on the old props of an abandoned mine.",
         "defi": "The Mother Stump",
         "voie_a": "Find the abandoned mine, burn the mother stump and keep the fire going for 3 minutes among the spiders.",
