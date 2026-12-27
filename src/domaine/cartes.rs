@@ -374,7 +374,8 @@ pub static CARTES: [Carte; 50] = [
         "canicule",
         Ete,
         Fleau,
-        defi(MER_GELEE, Rapporter("minecraft:blue_ice"), [8, 16], "glace"),
+        // La glace fond dans la rivière proche de la maison (`jeu::cartes_ete`).
+        defi(MER_GELEE, Action, [8, 16], "glace"),
         defi(IGLOO, Rapporter(GLACE), [1, 1], "glace").relique(GLACE),
     )
     .laisse(GLACE),
@@ -401,7 +402,8 @@ pub static CARTES: [Carte; 50] = [
         defi(EPAVE, Utiliser(AMULETTE, Ou::Lieu, true), [1, 1], "amulette")
             .relique(AMULETTE)
             .puis(But::Construction(&["minecraft:jungle_pyramid"])),
-        defi(But::Aucun, Rapporter("minecraft:phantom_membrane"), [4, 8], "membrane"),
+        // Les membranes doublent l'oreiller : un clic sur son lit (`jeu::cartes_ete`).
+        defi(But::Aucun, Action, [4, 8], "membrane"),
     ),
     mal(
         "secheresse",
@@ -410,7 +412,8 @@ pub static CARTES: [Carte; 50] = [
         defi(LUXURIANTE, Action, [1, 2], "gourde"),
         defi(BIOMES_FROIDS, Rapporter("minecraft:ice|minecraft:packed_ice"), [8, 16], "glace"),
     )
-    .sauf(SECS),
+    // Sous les tropiques, la pluie suit l'horloge et non le ciel du jour : rien à y assécher.
+    .sauf(CHAUDS_ET_SECS),
     mal(
         "mouches",
         Ete,

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "realistic_survival:bitter_bark",
+    "realistic_survival:bitter_bark",
+    "realistic_survival:bitter_bark",
+    "realistic_survival:bitter_bark",
+    "realistic_survival:bitter_bark",
+    "realistic_survival:bitter_bark",
+    "realistic_survival:bitter_bark",
+    "realistic_survival:bitter_bark",
+    "minecraft:bowl"
+  ],
+  "result": {
+    "id": "realistic_survival:bitter_brew",
+    "count": 1
+  }
+}

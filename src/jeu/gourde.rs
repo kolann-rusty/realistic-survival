@@ -562,6 +562,8 @@ fn remplir(
     match g.verser(Contenu::Eau(p), n) {
         Ok(nouvelle) => {
             if let Some(s) = avec(stack, nouvelle, None) {
+                // « La sécheresse » : l'eau d'une grotte luxuriante se reconnaît chez soi.
+                let s = crate::jeu::cartes_ete::gourde_remplie(h, player, s);
                 let _ = LivingRef::new(player.entity()).set_hand_item(h, main, Some(s));
                 son(h, player, "minecraft:item.bottle.fill");
                 annoncer_l_eau(h, player, g, nouvelle);

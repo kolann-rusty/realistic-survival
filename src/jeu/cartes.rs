@@ -106,7 +106,7 @@ pub(crate) fn monde() -> Option<Arc<CartesMonde>> {
     lire_verrou(&MONDE)
 }
 
-fn joueur_connu(uuid: u128) -> Option<Arc<CartesJoueur>> {
+pub(crate) fn joueur_connu(uuid: u128) -> Option<Arc<CartesJoueur>> {
     JOUEURS.read().unwrap_or_else(|e| e.into_inner()).get(&uuid).cloned()
 }
 

@@ -127,11 +127,13 @@ impl Hooks for RealisticSurvival {
         jeu::lieux::retenir(registrar);
         jeu::cartes_hiver::retenir(registrar);
         jeu::cartes_printemps::retenir(registrar);
+        jeu::cartes_ete::retenir(registrar);
     }
 
     fn blocks(&self, _context: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
         // La bouilloire et le sel gemme (lot B) : leurs états et leur forme se déclarent en code.
         event.blocks.extend(contenu::blocs());
+        event.blocks.extend(jeu::cartes_ete::blocs());
     }
 
     // ------------------------------------------------------------ réglages
@@ -273,6 +275,7 @@ impl Hooks for RealisticSurvival {
             serveur::objet_consomme(h, event.entity, event.stack);
             // Cartes de l'hiver : la tisane de la grippe, les végétaux du scorbut.
             jeu::cartes_hiver::mange(h, event.entity, event.stack);
+            jeu::cartes_ete::consomme(h, event.entity, event.stack);
         }
     }
 
@@ -375,6 +378,7 @@ impl Hooks for RealisticSurvival {
         }
         jeu::couchage::avant_la_casse(host, event.pos);
         jeu::voyage::avant_la_casse(host, event.pos);
+        jeu::cartes_ete::avant_la_casse(host, event.pos, event.state);
         Flow::Continue
     }
 
@@ -391,6 +395,7 @@ impl Hooks for RealisticSurvival {
         jeu::cartes_printemps::moisson(host, joueur, event.pos, event.state);
         sol::bloc_casse(host, joueur, event.pos, &nom);
         jeu::musique::sur_bloc_casse(joueur, event.pos, &nom);
+        jeu::cartes_ete::bloc_casse(host, joueur, event.pos, &nom);
     }
 
     // Écouté en dernier : un mod qui protège un coffre a pu refuser l'ouverture avant ; le titre ne
@@ -432,8 +437,9 @@ impl Hooks for RealisticSurvival {
                 // La bouilloire et le chaudron (lot B) : le mod verse, puise, note l'eau. Seulement
                 // là où le joueur peut construire et se servir de son objet (revue S4 du lot D).
                 joueur.filter(|j| peut_construire(h, *j, c.pos, c.hit.face, c.stack)).is_some_and(|joueur| {
+                    let pris = jeu::cartes_ete::clic(h, joueur, c.hand, c.pos, c.hit.face, c.stack)
                     // Cartes du printemps d'abord : la jarre à semer, le miel d'un nid.
-                    let pris = jeu::cartes_printemps::clic_bloc(h, joueur, c.hand, c.pos, c.stack)
+                        || jeu::cartes_printemps::clic_bloc(h, joueur, c.hand, c.pos, c.stack)
                         || eau::clic_bloc(h, joueur, c.pos, c.stack)
                         // Partie « voyage » : monter et plier une tente, l'eau sur le réchaud.
                         || jeu::voyage::clic(h, joueur, c.hand, c.pos, c.hit.face, c.stack)
@@ -462,6 +468,7 @@ impl Hooks for RealisticSurvival {
                     matches!(eau::sur_le_feu(h, level, c.pos, c.stack), eau::Feu::Refus(_))
                         || jeu::voyage::clic_client(h, joueur, level, c.hand, c.pos, c.hit.face, c.stack)
                         || jeu::cartes_hiver::clic_client(h, joueur, level, c.pos, c.stack)
+                        || jeu::cartes_ete::clic_client(h, level, c.pos, c.stack)
                         || bouilloire::clic_client(h, joueur, level, c.hand, c.pos, c.stack)
                         || foyer::clic_client_des_mains(h, joueur, level, c.hand, c.pos, c.stack)
                         || air::clic_pompe_client(h, level, c.pos, c.stack)
@@ -483,6 +490,10 @@ impl Hooks for RealisticSurvival {
         _level: &dyn mod_api::LevelHost,
         event: &mut mod_api::CauldronLevelChangedEvent<'_>,
     ) -> Flow {
+        // « La sécheresse » : un chaudron ne se remplit plus tout seul.
+        if jeu::cartes_ete::chaudron_reste_vide(event.from_level, event.to_level, event.reason) {
+            return Flow::Cancel;
+        }
         // La pluie remplit un chaudron : une eau pure, qui croupira (lot B, cahier §9.3).
         let dimension = cultures::nom_dimension(event.dimension);
         let pos = [event.pos.x, event.pos.y, event.pos.z];
@@ -549,6 +560,35 @@ impl Hooks for RealisticSurvival {
         // Graines de lin : seulement l'herbe des plaines (le filtre de biome des tables est ignoré).
         contenu::filtrer_chute(host, event.context, event.drops);
         produits::laine_tondue(host, event.context, event.drops);
+        jeu::cartes_ete::moisson(host, event.context, event.drops);
+    }
+
+    // ------------------------------------------------------------ cartes de l'été
+
+    /// Le feu d'une pierre tombée du ciel reste près de son cratère.
+    fn block_spread(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockSpreadEvent<'_>) -> Flow {
+        let (de, vers) = ([event.from.x, event.from.y, event.from.z], [event.to.x, event.to.y, event.to.z]);
+        if event.kind == "fire" && jeu::cartes_ete::feu_retenu(level, event.dimension, de, vers) {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
+    fn block_burn(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockBurnEvent) -> Flow {
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        // Le feu des pierres reste borné (été) ; le bûcher ne se consume pas avant l'aube (hiver).
+        if jeu::cartes_ete::feu_retenu(level, event.dimension, pos, pos) || jeu::cartes_hiver::epargne_par_le_feu(pos) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+
+    /// Une bûche écorcée compte pour « L'écorce amère ».
+    #[listener(priority = i32::MIN)]
+    fn block_tool_modification(&self, _host: &dyn mod_api::Host, event: &mut mod_api::BlockToolModificationEvent<'_>) -> Flow {
+        jeu::cartes_ete::coup_de_hache(event);
+        Flow::Continue
     }
 
     /// Lot « cartes » : la relique d'un défi dans le premier coffre rempli près de son lieu.
@@ -561,6 +601,7 @@ impl Hooks for RealisticSurvival {
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> Flow {
         jeu::cartes::mort(host, event.kind, event.source);
         jeu::cartes_hiver::mort(host, event.entity, event.kind, event.source);
+        jeu::cartes_ete::mort(host, event.kind, event.source);
         Flow::Continue
     }
 
@@ -626,7 +667,10 @@ impl Hooks for RealisticSurvival {
         // en temps réel (lot « jour ») sur le saut que `time_skip` entend, réglages des mods compris.
         if !event.cancelled {
             // Le froid réveille avant l'aube : l'horloge ne saute que jusque-là (lot « partir et revenir »).
-            if let Some(t) = jeu::nuit::reveil_anticipe(host, event.dimension, event.current, event.new_time) {
+            // Un mauvais rêve aussi (cartes de l'été) : le premier des deux.
+            let froid = jeu::nuit::reveil_anticipe(host, event.dimension, event.current, event.new_time);
+            let reve = jeu::cartes_ete::mauvais_reve(host, event.dimension, event.current, event.new_time);
+            if let Some(t) = froid.into_iter().chain(reve).min() {
                 *event.adjustment = mod_api::ClockAdjustment::Absolute(t);
             }
             serveur::nuit_annoncee(host, event.dimension, event.current);
@@ -716,6 +760,9 @@ impl Hooks for RealisticSurvival {
         jeu::musique::oublier_serveur(event.player);
         jeu::cartes::renaissance(event.player);
         jeu::cartes_printemps::renaissance(event.player);
+        if event.was_death {
+            jeu::cartes_ete::renaissance(host, event.player);
+        }
     }
 
     fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut mod_api::LivingDamagePostEvent<'_>) {
@@ -783,7 +830,8 @@ impl Hooks for RealisticSurvival {
         let joueur = h.players().acting_player()?;
         // Cartes de l'hiver : la disette vide les vivres du marchand avant qu'il montre ses offres.
         jeu::cartes_hiver::marchand(h, joueur, event.entity, event.kind);
-        let arrete = jeu::cartes_printemps::nourrir_la_mere(h, joueur, event.entity, event.kind, event.hand, event.stack)
+        let arrete = jeu::cartes_ete::soigner(h, joueur, event.entity, event.kind, event.hand, event.stack)
+            || jeu::cartes_printemps::nourrir_la_mere(h, joueur, event.entity, event.kind, event.hand, event.stack)
             || produits::traite_refusee(h, joueur, event.entity, event.kind, event.stack)
             // Lot « animaux » : la soupe d'un bol par jour, la brosse, la couverture du cheval.
             || produits::soupe_refusee(h, joueur, event.entity, event.kind, event.stack)
@@ -854,11 +902,6 @@ impl Hooks for RealisticSurvival {
         Flow::Continue
     }
 
-    fn block_burn(&self, _level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockBurnEvent) -> Flow {
-        let pos = [event.pos.x, event.pos.y, event.pos.z];
-        if jeu::cartes_hiver::epargne_par_le_feu(pos) { Flow::Cancel } else { Flow::Continue }
-    }
-
     /// Une litière posée marque l'étable (lot E, A1 et A3) ; refusée par le quota de son chunk, la
     /// pose est annulée et le joueur le sait.
     fn entity_place(&self, host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> Flow {
@@ -868,6 +911,7 @@ impl Hooks for RealisticSurvival {
             return Flow::Cancel;
         }
         jeu::boussole::pose(host, event);
+        jeu::cartes_ete::pose(host, event);
         let est_litiere = host.block_state_string(event.state).is_some_and(|t| t.split('[').next() == Some(reserves::LITIERE));
         if !est_litiere {
             return Flow::Continue;

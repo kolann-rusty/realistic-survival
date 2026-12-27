@@ -517,8 +517,8 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
     m.pret = true;
     let r = etat::reglages();
     m.caler_ciel(&r);
-    // L'écart des cartes (« Le grand hiver »), lu partout avec la météo du jour et du lendemain.
-    let carte = crate::jeu::cartes_hiver::ecart_de_l_air();
+    // L'écart des cartes (« Le grand hiver », « La canicule »), lu partout avec la météo du jour et du lendemain.
+    let carte = crate::jeu::cartes_hiver::ecart_de_l_air() + crate::jeu::cartes_ete::decalage_de_l_air();
     let jour = m.jour();
     if r.modules.elevage && m.elevage_depuis.is_none() {
         m.elevage_depuis = allumer_l_elevage(host, level, jour);
@@ -533,6 +533,8 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
         m.meteo_demain = meteo::du_jour(m.graine, &demain, &apres);
         // Cartes du printemps : crue, pluie douce, gelées tardives.
         (m.meteo, m.meteo_demain) = crate::jeu::cartes_printemps::meteo(&m, m.meteo, m.meteo_demain);
+        // Cartes de l'été : la sécheresse retient la pluie, l'eau d'en dessous la rappelle.
+        crate::jeu::cartes_ete::regler_le_ciel(&mut m.meteo, &mut m.meteo_demain);
         // « Le ciel de cristal » : ni orage ni tempête.
         crate::jeu::cartes_hiver::calmer_le_ciel(&mut m.meteo);
         m.jour_meteo = jour;
@@ -1095,6 +1097,8 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
     if !creatif {
         crate::jeu::cartes_hiver::ajouter_la_grippe(uuid, &mut symptomes);
     }
+    // Cartes de l'été : insolation, fièvre des marais.
+    let symptomes = if creatif { symptomes } else { crate::jeu::cartes_ete::alourdir(uuid, seconde, symptomes) };
 
     // Corps.
     let nourri = faim > SEUIL_MANQUE;
@@ -1575,7 +1579,7 @@ pub fn objet_consomme(host: &mut dyn ServerHost, entite: Option<i32>, stack: &It
                 contaminer(
                     &mut e,
                     uuid,
-                    crate::jeu::cartes_printemps::risque_de_l_eau(uuid, stack, p, p.risque(r.chance_contamination)),
+                    crate::jeu::cartes_printemps::risque_de_l_eau(uuid, stack, p, crate::jeu::cartes_ete::risque_de_l_eau(p, p.risque(r.chance_contamination))),
                     p.gravite(),
                     &r,
                 );

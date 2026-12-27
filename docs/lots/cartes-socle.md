@@ -61,7 +61,7 @@ Puis une ligne dans `jeu/cartes.rs` : `const ABONNES: … = &[crate::jeu::cartes
 
 | Sorte | Mené par | Cartes |
 |---|---|---|
-| `Rapporter` | le socle | crue B, misesbas B, canicule A et B, reves B, secheresse B, mouches B, troupeau B, noir B, moisissure A et B, tempetes B, nuit B, engelures B, scorbut A |
+| `Rapporter` | le socle | crue B, misesbas B, canicule B, secheresse B, mouches B, troupeau B, noir B, moisissure A et B, tempetes B, nuit B, engelures B, scorbut A |
 | `Prendre` | le socle | tiques A, pillards A, neigeaveugle A |
 | `Utiliser` (clic droit) | le socle | rouille A et B, crue A, tiques B, reves A, brume A |
 | `Vaincre` | le socle | neigeaveugle B |
