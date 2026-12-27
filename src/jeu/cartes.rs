@@ -45,18 +45,11 @@ const ABONNES: &[fn(&mut dyn ServerHost, &Evenement)] = &[
 
 // ---------------------------------------------------------------- à brancher à l'assemblage
 
-/// Le joueur peut-il rentrer chez lui : une boussole reliée à une magnétite posée ? `donner` : lui
-/// remettre ce qui manque (au présage seulement).
-///
-/// La magnétite chez soi et la boussole reliée (`jeu::boussole`).
-fn retour(h: &mut dyn ServerHost, joueur: PlayerRef, donner: bool) -> bool {
-    crate::jeu::boussole::garantir(h, joueur, donner) == crate::jeu::boussole::Retour::Pret
-}
-
-/// Le retour est-il garanti ? Tant qu'il ne l'est pas, le lieu du défi reste caché. Toujours vrai
-/// quand le réglage `[cartes] retour_garanti` est coupé.
+/// Le retour est-il garanti : une boussole reliée à une magnétite qui existe, où que dorme le joueur ?
+/// Tant qu'il ne l'est pas, le lieu du défi reste caché. Toujours vrai quand le réglage `[cartes]
+/// retour_garanti` est coupé.
 pub fn retour_garanti(h: &mut dyn ServerHost, joueur: PlayerRef) -> bool {
-    !etat::reglages().cartes_retour_garanti || retour(h, joueur, false)
+    !etat::reglages().cartes_retour_garanti || crate::jeu::boussole::montre_la_maison(h, joueur)
 }
 
 /// La maison du joueur, dans la Surface : sa magnétite reliée, sinon son lit, sinon le point de
@@ -743,7 +736,7 @@ fn dire_le_presage(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
     eau::son(h, joueur, "minecraft:item.book.page_turn");
     // Avant de l'envoyer au loin, de quoi rentrer (le module du retour dit lui-même ce qu'il donne).
     if mal && etat::reglages().cartes_retour_garanti {
-        retour(h, joueur, true);
+        crate::jeu::boussole::garantir(h, joueur, true);
     }
 }
 

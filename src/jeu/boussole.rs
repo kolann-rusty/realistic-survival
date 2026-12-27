@@ -9,7 +9,7 @@
 //! les cinq secondes, le sac est relu (magnétite connue, objets périmés, demi-tour, lever du jour). Les
 //! règles sont dans `domaine::retour`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
@@ -53,6 +53,8 @@ pub enum Retour {
 struct Memoire {
     /// La magnétite reliée de chaque joueur en ligne.
     maisons: HashMap<u128, [i32; 3]>,
+    /// Les joueurs dont le sac a déjà été lu depuis leur arrivée.
+    vus: HashSet<u128>,
     /// Dernière ligne d'action : son contenu et son tic.
     lignes: HashMap<u128, (String, i64)>,
     /// Marge du retour au dernier regard, et son jour.
@@ -79,6 +81,7 @@ fn memoire<T>(f: impl FnOnce(&mut Memoire) -> T) -> T {
 pub fn oublier(uuid: u128) {
     memoire(|m| {
         m.maisons.remove(&uuid);
+        m.vus.remove(&uuid);
         m.lignes.remove(&uuid);
         m.marges.remove(&uuid);
         m.a_dire.retain(|(u, _)| *u != uuid);
@@ -313,6 +316,20 @@ pub fn garantir(host: &mut dyn ServerHost, joueur: PlayerRef, donner: bool) -> R
     retour
 }
 
+/// Le joueur porte-t-il une boussole reliée à une magnétite qui existe ? Où elle est par rapport à son
+/// lit ne compte pas : les 64 blocs ne servent qu'à décider quoi donner (`garantir`). Rien n'est chargé
+/// ni dit, une magnétite dans un chunk lointain compte comme en place.
+pub fn montre_la_maison(host: &mut dyn ServerHost, joueur: PlayerRef) -> bool {
+    if !etat::reglages().retour_garanti {
+        return true;
+    }
+    let uuid = joueur.uuid();
+    let Some(e) = serveur::lire(host, &RETOUR, Holder::Player(uuid)) else { return false };
+    let portes: Vec<Porte> = portes(host, joueur).into_iter().filter(|p| !perime(p, uuid, &e)).collect();
+    let visee = boussole_active(&portes, uuid).map(|(_, p)| p);
+    visee.is_some_and(|p| magnetite_en(host, p, false) != Some(false))
+}
+
 fn retenir_la_maison(e: &mut EtatRetour, uuid: u128, maison: Option<[i32; 3]>) {
     if let Some(p) = maison {
         e.maison = Some(p);
@@ -345,7 +362,7 @@ fn donner_magnetite(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut EtatRe
 }
 
 /// La position de la magnétite reliée du joueur, dans la Surface. Vue au plus tard cinq secondes après
-/// l'avoir reliée ; la dernière connue si la boussole est perdue.
+/// l'avoir reliée ; la dernière connue si la boussole est perdue, aucune si la magnétite n'existe plus.
 pub fn maison(joueur: PlayerRef) -> Option<[i32; 3]> {
     memoire(|m| m.maisons.get(&joueur.uuid()).copied())
 }
@@ -366,7 +383,8 @@ pub fn seconde(host: &mut dyn ServerHost, joueur: PlayerRef) {
     if r.retour_ligne {
         ligne_de_la_boussole(host, joueur);
     }
-    if (etat::game_time() / 20 + (uuid % 5) as i64) % 5 == 0 {
+    // Dès la première seconde : d'ici là, un lit de voyage passerait pour la maison (`cartes::maison`).
+    if memoire(|m| m.vus.insert(uuid)) || (etat::game_time() / 20 + (uuid % 5) as i64) % 5 == 0 {
         suivre(host, joueur);
     }
 }
@@ -467,7 +485,13 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
         e.donne_le = None;
     }
     if let Some(p) = e.maison {
-        memoire(|m| m.maisons.insert(uuid, p));
+        if magnetite_en(host, p, false) == Some(false) {
+            // Cassée : elle n'est plus la maison, le lit la remplace (`cartes::maison`).
+            e.maison = None;
+            memoire(|m| m.maisons.remove(&uuid));
+        } else {
+            memoire(|m| m.maisons.insert(uuid, p));
+        }
     }
     let jour = etat::monde().jour();
     let leve = e.jour_vu != i64::MIN && jour > e.jour_vu;
@@ -729,7 +753,8 @@ pub fn infobulle(stack: &ItemStack) -> Option<Text> {
 /// L'état du retour pour `/survie boussole`.
 pub fn lignes_etat(host: &mut dyn ServerHost, joueur: PlayerRef) -> Vec<Text> {
     let Some(e) = serveur::lire(host, &RETOUR, Holder::Player(joueur.uuid())) else { return Vec::new() };
-    let (constat, maison) = constater(host, joueur, &e, true, false);
+    // Ce que la boussole montre, où que soit le lit : la même règle que les cartes.
+    let (constat, maison) = constater(host, joueur, &e, false, false);
     let mut l = vec![message(
         match regles::besoin(constat) {
             Besoin::Rien => "cmd_boussole_prete",

@@ -929,7 +929,7 @@
   "message.realistic_survival.retour_maison": "Maison : %s, %s",
   "message.realistic_survival.retour_portail": "Portail : %s, %s",
   "message.realistic_survival.retour_pret": "Votre boussole montre la maison.",
-  "message.realistic_survival.retour_consigne": "Posez la magnétite chez vous, puis cliquez dessus avec la boussole.",
+  "message.realistic_survival.retour_consigne": "Posez la magnétite chez vous, à moins de 64 blocs de votre lit, puis cliquez dessus avec la boussole.",
   "message.realistic_survival.retour_donne_deux": "Pour être sûr de rentrer, vous recevez une magnétite et une boussole.",
   "message.realistic_survival.retour_donne_magnetite": "Pour être sûr de rentrer, vous recevez une magnétite.",
   "message.realistic_survival.retour_donne_boussole": "Pour être sûr de rentrer, vous recevez une boussole.",
