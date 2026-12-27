@@ -280,6 +280,11 @@ impl Hooks for RealisticSurvival {
         serveur::air_neuf(host, event.player);
     }
 
+    /// Le client a fini de charger : l'attente d'arrivée se termine (`serveur::client_charge`).
+    fn player_client_loaded_world(&self, _host: &mut dyn ServerHost, event: &mut mod_api::PlayerClientLoadedWorldEvent<'_>) {
+        serveur::client_charge(event.player);
+    }
+
     fn player_logged_out(&self, _host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
         serveur::depart(event.player);
         etat::oublier(event.player);

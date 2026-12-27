@@ -179,12 +179,16 @@ fn noter_les_aubes(
     }
 }
 
-/// Tics d'attente après l'arrivée d'un joueur (5 s) : le serveur lui envoie alors ses chunks, et la
+/// Tics d'attente au plus après l'arrivée d'un joueur (1 min) : le serveur lui envoie alors ses chunks, et la
 /// connexion n'a plus de place. Pendant ce temps, le mod n'écrit rien dans son état synchronisé et
 /// ne pose rien au sol autour de lui. Une synchronisation refusée (« Backpressure ») laisse non
 /// envoyés tous les autres changements du joueur, et la connexion s'est coupée dans la même
-/// seconde (essais du 14/12 et du 16/12/2026).
-pub const ATTENTE_D_ARRIVEE: u32 = 100;
+/// seconde (essais du 14/12, du 16/12 et du 27/12/2026 : cinq secondes ne suffisaient pas quand le
+/// chargement est lourd). L'attente finit d'ordinaire bien avant : `client_charge`.
+pub const ATTENTE_D_ARRIVEE: u32 = 1200;
+
+/// Ce qu'il reste à attendre une fois que le client dit avoir chargé le monde (2 s).
+pub const ATTENTE_APRES_CHARGEMENT: u32 = 40;
 
 /// Les joueurs arrivés depuis peu et le nombre de tics qu'il leur reste à attendre.
 static ARRIVEES: LazyLock<Mutex<HashMap<u128, u32>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -192,6 +196,13 @@ static ARRIVEES: LazyLock<Mutex<HashMap<u128, u32>>> = LazyLock::new(|| Mutex::n
 /// Un joueur se connecte : son attente commence.
 pub fn arrivee(uuid: u128) {
     etat::verrou(&ARRIVEES).insert(uuid, ATTENTE_D_ARRIVEE);
+}
+
+/// Le client a fini de charger le monde autour du joueur : l'attente se termine bientôt.
+pub fn client_charge(uuid: u128) {
+    if let Some(reste) = etat::verrou(&ARRIVEES).get_mut(&uuid) {
+        *reste = (*reste).min(ATTENTE_APRES_CHARGEMENT);
+    }
 }
 
 /// Un tic du joueur : son attente avance d'un tic, et finit à zéro.
@@ -2347,12 +2358,22 @@ mod tests {
     }
 
     #[test]
-    fn l_attente_d_arrivee_dure_cent_tics() {
+    fn l_attente_d_arrivee_finit_au_chargement_du_client() {
         let uuid = 0xA221_7EE5_u128;
         assert!(!en_arrivee(uuid));
         arrivee(uuid);
         for _ in 0..ATTENTE_D_ARRIVEE - 1 {
             avancer_l_arrivee(uuid);
+        }
+        assert!(en_arrivee(uuid));
+        avancer_l_arrivee(uuid);
+        assert!(!en_arrivee(uuid));
+        // Le client a chargé : deux secondes encore, jamais plus que le reste.
+        arrivee(uuid);
+        client_charge(uuid);
+        for _ in 0..ATTENTE_APRES_CHARGEMENT - 1 {
+            avancer_l_arrivee(uuid);
+            client_charge(uuid);
         }
         assert!(en_arrivee(uuid));
         avancer_l_arrivee(uuid);
