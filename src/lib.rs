@@ -316,6 +316,7 @@ impl Hooks for RealisticSurvival {
         // Un lit doublé, un sac ou une magnétite du présage partis (lot « partir et revenir »).
         jeu::couchage::bloc_change(level, event.dimension, [event.pos.x, event.pos.y, event.pos.z], event.old, event.new);
         jeu::boussole::bloc_change(level, &dimension, [event.pos.x, event.pos.y, event.pos.z], event.old, event.new);
+        jeu::voyage::bloc_change(level, &dimension, [event.pos.x, event.pos.y, event.pos.z], event.old, event.new);
         // Tout bloc changé (piston, explosion, commande, eau) : la chaleur relit sa tranche au tick
         // suivant, au lieu d'attendre son tour de balayage (O1).
         if jeu::thermique::aucune_zone() {
@@ -369,6 +370,7 @@ impl Hooks for RealisticSurvival {
             return Flow::Cancel;
         }
         jeu::couchage::avant_la_casse(host, event.pos);
+        jeu::voyage::avant_la_casse(host, event.pos);
         Flow::Continue
     }
 
@@ -425,6 +427,8 @@ impl Hooks for RealisticSurvival {
                 // là où le joueur peut construire et se servir de son objet (revue S4 du lot D).
                 joueur.filter(|j| peut_construire(h, *j, c.pos, c.hit.face, c.stack)).is_some_and(|joueur| {
                     let pris = eau::clic_bloc(h, joueur, c.pos, c.stack)
+                        // Partie « voyage » : monter et plier une tente, l'eau sur le réchaud.
+                        || jeu::voyage::clic(h, joueur, c.hand, c.pos, c.hit.face, c.stack)
                         || bouilloire::clic(h, joueur, c.hand, c.pos, c.stack)
                         || foyer::clic(h, joueur, c.hand, c.pos, c.stack)
                         || air::clic_pompe(h, joueur, c.hand, c.pos, c.stack, etat::game_time())
@@ -447,6 +451,7 @@ impl Hooks for RealisticSurvival {
             HostSide::Client(h) => h.local_player().filter(|j| j.may_build(h).unwrap_or(false)).is_some_and(|joueur| {
                 joueur.level(h).is_some_and(|level| {
                     matches!(eau::sur_le_feu(h, level, c.pos, c.stack), eau::Feu::Refus(_))
+                        || jeu::voyage::clic_client(h, joueur, level, c.hand, c.pos, c.hit.face, c.stack)
                         || bouilloire::clic_client(h, joueur, level, c.hand, c.pos, c.stack)
                         || foyer::clic_client_des_mains(h, joueur, level, c.hand, c.pos, c.stack)
                         || air::clic_pompe_client(h, level, c.pos, c.stack)
@@ -526,6 +531,7 @@ impl Hooks for RealisticSurvival {
         fraicheur::oublier_client();
         jeu::musique::oublier_client(host);
         jeu::cartes::oublier_client();
+        jeu::voyage::oublier_client();
     }
 
     fn loot_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LootDropsEvent<'_>) {
@@ -1081,6 +1087,8 @@ impl Hooks for RealisticSurvival {
             hud::carnet::infobulle_objet(Some(ligne), event.lines);
         }
         hud::carnet::infobulle_objet(jeu::boussole::infobulle(event.stack), event.lines);
+        // Un ragoût ou une soupe : le repas d'expédition (partie « voyage »).
+        hud::carnet::infobulle_objet(jeu::voyage::infobulle(&id), event.lines);
         // Les jours de fraîcheur d'un aliment (lot E).
         hud::carnet::infobulle_objet(fraicheur::infobulle(host, event.stack), event.lines);
         hud::carnet::infobulle_objet(fraicheur::infobulle_a_part(event.stack), event.lines);

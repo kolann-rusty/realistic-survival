@@ -167,6 +167,10 @@ pub fn clic(host: &mut dyn ServerHost, player: PlayerRef, main: Hand, pos: [i32;
         }
         return true;
     }
+    if !foyer.accepte(&id) {
+        dire(host, player, "rechaud_charbon", vec![]);
+        return true;
+    }
     let apport = match chauffage::combustible(&id) {
         Some(Combustible::Charges(n)) => n,
         Some(Combustible::BoisDuNether) => {
@@ -225,6 +229,10 @@ fn decrire(
     }
     let brule = suivis().get(&level).and_then(|n| n.foyers.get(&pos).copied()).unwrap_or(0);
     let minutes = Text::literal(chauffage::secondes_restantes(foyer, charge, brule).div_ceil(60).to_string());
+    if foyer == Foyer::Rechaud {
+        dire(host, player, "rechaud_allume", vec![minutes]);
+        return;
+    }
     let sans_conduit = foyer == Foyer::Cheminee && crate::jeu::thermique::conduit(dimension, pos) == Some(false);
     if sans_conduit {
         dire(host, player, "foyer_allume_sans_conduit", vec![minutes]);
@@ -424,6 +432,7 @@ pub fn infobulle(id: &str) -> Option<&'static str> {
     Some(match Foyer::de(id)? {
         Foyer::Cheminee => "fireplace",
         Foyer::Poele => "stove",
+        Foyer::Rechaud => "camp_stove",
     })
 }
 

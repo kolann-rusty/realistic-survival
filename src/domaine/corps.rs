@@ -109,6 +109,20 @@ pub const DECALAGE_ISOLATION: f32 = 2.5;
 /// °C de confort gagnés vers le chaud par point de ventilation.
 pub const DECALAGE_VENTILATION: f32 = 1.5;
 
+/// °C de confort gagnés vers le froid après un ragoût ou une soupe (`voyage::plat_chaud`), le temps de
+/// `voyage::DUREE_REPAS`. La seule règle : le corps, l'infobulle et le carnet la lisent.
+pub const CONFORT_PLAT_CHAUD: f32 = 3.0;
+
+/// Le ressenti d'un joueur qui a mangé chaud : le froid pèse 3 °C de moins, jamais plus chaud que le bas de sa
+/// zone de confort. `actif` : l'effet du plat court.
+pub fn apres_plat_chaud(t_res: f32, acclimatation: f32, equipement: &Equipement, mouillure: f32, r: &Reglages, actif: bool) -> f32 {
+    if !actif {
+        return t_res;
+    }
+    let (bas, _) = confort_habille(acclimatation, equipement, mouillure, r);
+    t_res + CONFORT_PLAT_CHAUD.min((bas - t_res).max(0.0))
+}
+
 /// Température vers laquelle le corps tend, la zone de confort étant celle du joueur habillé.
 pub fn cible(t_res: f32, acclimatation: f32, activite: Activite, equipement: &Equipement, mouillure: f32, r: &Reglages) -> f32 {
     let (bas, haut) = confort_habille(acclimatation, equipement, mouillure, r);
@@ -271,6 +285,16 @@ mod tests {
         let nu = pas(37.0, 30.0, &Equipement::default(), 0.0, 60.0, false, &r);
         let habille = pas(37.0, 30.0, &manteau, 0.0, 60.0, false, &r);
         assert!(habille > nu);
+    }
+
+    #[test]
+    fn un_plat_chaud_donne_trois_degres_au_froid_et_rien_au_chaud() {
+        let (r, nu) = (r(), Equipement::default());
+        let mange = |t: f32| apres_plat_chaud(t, 0.0, &nu, 0.0, &r, true);
+        assert_eq!((mange(0.0), mange(14.0), mange(30.0)), (3.0, 15.0, 30.0));
+        assert_eq!(apres_plat_chaud(0.0, 0.0, &nu, 0.0, &r, false), 0.0);
+        let c = |t: f32| cible(t, 0.0, Activite::default(), &nu, 0.0, &r);
+        assert!((c(mange(-10.0)) - c(-7.0)).abs() < 1e-4, "comme s'il faisait trois degrés de plus");
     }
 
     #[test]

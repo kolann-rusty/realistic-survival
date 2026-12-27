@@ -131,6 +131,8 @@ pub fn laisse_passer_l_air(court: &str) -> bool {
         "rye",
         "winter_fleece",
         "shade_cloth",
+        // La toile d'une tente montée : l'air passe par ses pans (partie « voyage »).
+        "pitched_tent",
         // Les feuilles mortes du sol des saisons : un tapis sans collision.
         "leaf_litter",
         // Les glaçons, les cristaux de glace et les stalactites : fins, sans paroi.

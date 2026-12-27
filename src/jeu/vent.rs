@@ -217,6 +217,10 @@ fn du_joueur(host: &mut dyn ServerHost, player: PlayerRef) -> Option<(VentJoueur
         m.fraction_jour(),
     );
     let v = VentJoueur { force, kmh, cap, abri: !env.ciel_visible, graine: vent::graine_des_rafales(m.graine), en_selle: false, filet };
+    // Une tente coupe le vent (partie « voyage »).
+    if crate::jeu::voyage::sous_tente(host, level, [pieds[0], pieds[1] + 1, pieds[2]]) {
+        return Some((VentJoueur { force: 0.0, filet: 0.0, abri: true, ..v }, 0.0));
+    }
     Some((v, if env.sous_terre { 0.0 } else { de_tempete }))
 }
 

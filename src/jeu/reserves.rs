@@ -258,6 +258,24 @@ fn contenu_rendu(r: Reserve, maintenant: i64, t: f32) -> Vec<Rendu> {
     }
 }
 
+/// Ce que gardent les tonneaux, séchoirs et râteliers à `portee` blocs de `centre` (partie « voyage ») : les
+/// objets que rendrait chaque réserve, et les balles de foin, entamées comprises.
+pub fn contenus_autour(level: LevelRef, centre: [i32; 3], portee: i32) -> (Vec<(&'static str, u32)>, f32) {
+    let garnies = suivis().get(&level).map(|n| n.autour(centre, portee)).unwrap_or_default();
+    let maintenant = crate::jeu::etat::calendrier().unwrap_or(0);
+    let (mut objets, mut balles) = (Vec::new(), 0.0);
+    for (p, r) in garnies {
+        if (0..3).any(|a| (p[a] - centre[a]).abs() > portee) {
+            continue;
+        }
+        if let Reserve::Ratelier(x) = r {
+            balles += if x.foin.is_finite() { x.foin.max(0.0) } else { 0.0 };
+        }
+        objets.extend(contenu_rendu(r, maintenant, TEMPERATURE_PAR_DEFAUT).into_iter().filter(|o| o.id != reserves::BALLE).map(|o| (o.id, o.n)));
+    }
+    (objets, balles)
+}
+
 /// La température d'un tonneau à sa place, la même que celle des coffres
 /// (`serveur::temperature_de_stockage` : la pièce suivie, sinon le lieu, cave comprise) ; illisible,
 /// celle d'une pièce (revue de la passe 5 : une seule règle pour la visite et la casse).

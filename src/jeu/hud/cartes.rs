@@ -291,6 +291,9 @@ pub fn lignes_defi(c: &CarteVue, boussole: bool, l: &Langue, lire: Lire, mesure:
             let dir = l.texte(&format!("cartes_dir_{}", DIRECTIONS[usize::from(v.direction.min(7))]));
             let loin = if v.blocs > 0 { l.remplir("cartes_blocs", &[&v.blocs.to_string()]) } else { marche(l, v.demi_journees) };
             t.bloc(&l.remplir("cartes_lieu", &[&nom, &dir, &loin]), g::GIVRE, false);
+            if let Some(n) = v.nuit {
+                t.bloc(&l.remplir("cartes_lieu_nuit", &[&l.nombre(n as f32, 0)]), g::GIVRE, false);
+            }
             if v.proche {
                 t.bloc(&l.texte("cartes_proche"), OR, false);
             }
@@ -557,12 +560,14 @@ mod tests {
             demi_journees: 3,
             blocs: 0,
             proche: false,
+            nuit: Some(-20),
         };
         c.lieux[0] = Some(lieu);
         let lignes = lignes_defi(&c, true, &l, &lire, &mesure);
         let texte = joint(&lignes);
         assert!(texte.contains("soufre : 5 sur 8"), "{texte}");
         assert!(texte.contains("Grottes de soufre, au nord-est de la maison, un jour et demi de marche"), "{texte}");
+        assert!(texte.contains("nuit vers -20"), "{texte}");
         assert_eq!(lignes.iter().filter_map(|l| l.barre).next(), Some(0.625));
         // Sans boussole reliée, le lieu reste caché.
         let texte = joint(&lignes_defi(&c, false, &l, &lire, &mesure));

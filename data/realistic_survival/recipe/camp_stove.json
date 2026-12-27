@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ICI",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:copper_ingot",
+    "C": "#minecraft:coals"
+  },
+  "result": {
+    "id": "realistic_survival:camp_stove",
+    "count": 1
+  }
+}

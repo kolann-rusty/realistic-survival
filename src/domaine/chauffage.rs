@@ -14,6 +14,8 @@ pub enum Foyer {
     Cheminee,
     /// +10 °C pour toute la pièce, sans fumée, plus économe (§8.2 : « plus efficace que la cheminée »).
     Poele,
+    /// Le réchaud de voyage : du charbon seulement, il tiédit une tente et fait bouillir une bouteille.
+    Rechaud,
 }
 
 pub const CHEMINEE: &str = "realistic_survival:fireplace";
@@ -24,6 +26,7 @@ impl Foyer {
         match id {
             CHEMINEE => Some(Foyer::Cheminee),
             POELE => Some(Foyer::Poele),
+            super::voyage::RECHAUD => Some(Foyer::Rechaud),
             _ => None,
         }
     }
@@ -32,15 +35,21 @@ impl Foyer {
         match self {
             Foyer::Cheminee => CHEMINEE,
             Foyer::Poele => POELE,
+            Foyer::Rechaud => super::voyage::RECHAUD,
         }
     }
 
     /// Durée d'une charge, en secondes de jeu : le poêle fait durer son bois une fois et demie plus.
     pub fn secondes_par_charge(self) -> u32 {
         match self {
-            Foyer::Cheminee => 60,
+            Foyer::Cheminee | Foyer::Rechaud => 60,
             Foyer::Poele => 90,
         }
+    }
+
+    /// Ce foyer prend-il ce combustible ? Le réchaud est trop petit pour une bûche.
+    pub fn accepte(self, id: &str) -> bool {
+        self != Foyer::Rechaud || matches!(id, "minecraft:coal" | "minecraft:charcoal")
     }
 }
 
@@ -245,6 +254,9 @@ mod tests {
         assert_eq!(lire(Some("true"), Some("99")), (true, CHARGES_MAX));
         assert_eq!(valeurs_de_charge().len(), CHARGES_MAX as usize + 1);
         assert_eq!(Foyer::de(CHEMINEE), Some(Foyer::Cheminee));
+        assert_eq!(Foyer::de(Foyer::Rechaud.id()), Some(Foyer::Rechaud));
+        assert!(Foyer::Rechaud.accepte("minecraft:charcoal") && !Foyer::Rechaud.accepte("minecraft:oak_log"));
+        assert!(Foyer::Poele.accepte("minecraft:oak_log"));
         assert_eq!(Foyer::de("minecraft:furnace"), None);
         assert_eq!(Foyer::de("autre:stove"), None);
     }

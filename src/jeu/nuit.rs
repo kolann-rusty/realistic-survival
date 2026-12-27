@@ -136,6 +136,9 @@ fn jouer(host: &mut dyn ServerHost, dimension: &str, uuid: u128, lit: Option<[i3
     let restes = if modele_thermique { crate::jeu::foyer::restes(host, level) } else { Vec::new() };
     let pieces = if modele_thermique { thermique::nuit_prevue(uuid, dimension, &dts, &restes) } else { None };
     let abri = mem.abri.filter(|_| r.modules.habitat && !modele_thermique);
+    // Sous une tente (partie « voyage ») : l'air de la toile, et le réchaud tant qu'il a du charbon.
+    let tente = pieces.is_none() && abri.is_none() && crate::jeu::voyage::sous_tente(host, level, tete);
+    let rechaud = if tente { crate::jeu::voyage::reste_du_rechaud(host, level, tete) } else { None };
     let mut ecoule = 0.0;
     let mut etapes = Vec::with_capacity(dts.len());
     for (i, &dt) in dts.iter().enumerate() {
@@ -145,7 +148,11 @@ fn jouer(host: &mut dyn ServerHost, dimension: &str, uuid: u128, lit: Option<[i3
         let interieur = pieces
             .as_ref()
             .and_then(|p| p.get(i).copied())
-            .or_else(|| abri.map(|a| temperature_interieure(t_amb, &a, mem.sources, false)));
+            .or_else(|| abri.map(|a| temperature_interieure(t_amb, &a, mem.sources, false)))
+            .or_else(|| {
+                let feu = if rechaud.is_some_and(|s| ecoule > s) { 0.0 } else { mem.sources };
+                tente.then(|| crate::domaine::voyage::air_sous_la_tente(t_amb, feu))
+            });
         // Le feu de la pièce est déjà dans son air ; dehors, le feu de camp du bivouac chauffe toute la nuit.
         let sources = if interieur.is_some() { 0.0 } else { mem.sources };
         let x = Exposition { vent_kmh: vent, tete_couverte: vetements.tete_couverte, sources, interieur, ..Exposition::default() };
@@ -165,7 +172,7 @@ fn jouer(host: &mut dyn ServerHost, dimension: &str, uuid: u128, lit: Option<[i3
         vetements,
         mouillure: e.mouillure,
         couchage,
-        pluie: !piece && env.precipitation && env.ciel_visible && !climat::neige_ici(true, t_amb),
+        pluie: !piece && !tente && env.precipitation && env.ciel_visible && !climat::neige_ici(true, t_amb),
     };
     let mut bilan = regles::passer(&dormeur, &etapes, &r);
     if !r.modules.temperature {

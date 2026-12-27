@@ -1010,9 +1010,13 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
         mem.abri
             .map(|a| temperature_interieure(t_amb, &a, mem.sources, soleil && a.part_verre > 0.0))
     };
+    // Sous une tente (partie « voyage ») : un petit abri, sans vent ni pluie, que les feux proches tiédissent.
+    let toile = interieur.is_none() && crate::jeu::voyage::sous_tente(host, level, tete);
+    let interieur = if toile { Some(crate::domaine::voyage::air_sous_la_tente(t_amb, mem.sources)) } else { interieur };
     // Le rayonnement d'un feu proche se sent dehors en entier. Dans une pièce, le modèle thermique en
     // garde une part (l'air chaud compte le reste) ; le modèle simple l'a déjà mis dans la pièce.
     let sources = match (interieur.is_some(), thermique) {
+        _ if toile => 0.0,
         (false, _) => mem.sources,
         (true, true) => mem.sources * r.rayonnement_interieur,
         (true, false) => 0.0,
@@ -1078,7 +1082,10 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
     let nourri = faim > SEUIL_MANQUE;
     let homeostasie = nourri && e.soif.niveau > SEUIL_MANQUE;
     if r.modules.temperature && !creatif {
-        let cible = corps::cible(t_res, e.acclimatation, activite, &equipement, e.mouillure, &r) + symptomes.fievre;
+        // Un plat chaud aide contre le froid (partie « voyage »).
+        let plat = crate::jeu::voyage::plat_chaud_actif(uuid);
+        let t_senti = corps::apres_plat_chaud(t_res, e.acclimatation, &equipement, e.mouillure, &r, plat);
+        let cible = corps::cible(t_senti, e.acclimatation, activite, &equipement, e.mouillure, &r) + symptomes.fievre;
         if e.chaleur_interne != 0.0 {
             // Tisane ou boisson fraîche : ±0,5 °C rendus sur 60 s.
             let part = e.chaleur_interne.signum() * (0.5 / 60.0_f32).min(e.chaleur_interne.abs());
@@ -1582,8 +1589,13 @@ pub fn objet_consomme(host: &mut dyn ServerHost, entite: Option<i32>, stack: &It
     if r.modules.nutrition && nutrition::manger_en_partie(&mut e.nutrition, aliment, part) {
         change = true;
     }
+    let apport = if avarie { None } else { nutrition::apport(aliment) };
     if change {
         ecrire_si_change(host, &JOUEUR, Holder::Player(uuid), e);
+    }
+    // Le repas d'expédition (partie « voyage ») : plat chaud, quatre groupes dans la journée.
+    if let Some(a) = apport {
+        crate::jeu::voyage::mange(host, player, &objet, a);
     }
 }
 
@@ -1899,7 +1911,7 @@ fn place_pour_une_bete(maintenant: i64) -> bool {
 
 /// Une bête d'élevage (A1) : nommée, tenue en laisse, apprivoisée, née d'un couple ou déjà nourrie
 /// (étiquette), ou à 16 blocs d'une litière ou d'un râtelier garni.
-fn est_d_elevage(host: &dyn mod_api::Host, ent: mod_api::EntityRef, level: LevelRef, p: [i32; 3]) -> bool {
+pub(crate) fn est_d_elevage(host: &dyn mod_api::Host, ent: mod_api::EntityRef, level: LevelRef, p: [i32; 3]) -> bool {
     let vivant = LivingRef::new(ent);
     ent.tags(host).is_some_and(|t| t.iter().any(|t| t == ETIQUETTE_ELEVAGE))
         || vivant.is_tamed(host).unwrap_or(false)
@@ -2053,6 +2065,10 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
         && let Some(l) = host.living(ent)
     {
         let _ = l.entity().hurt(host, "minecraft:generic", coup, None, None);
+        // Morte de froid, de chaleur ou de faim : elle compte au bilan de l'année.
+        if elevage_ici && l.alive(host) == Some(false) {
+            crate::jeu::cartes::bete_perdue();
+        }
     }
 }
 

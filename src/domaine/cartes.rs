@@ -962,7 +962,7 @@ impl CartesMonde {
             reste.push(c);
         }
         self.en_jeu = reste;
-        self.tenir_le_bilan(jour, jps);
+        self.tenir_le_bilan(jour, naissance, jps);
         let Some(tiree) = self.saison_tiree else {
             // Premier regard sur ce monde. Tout neuf, il tire la faveur de sa première saison ; déjà
             // commencé (alpha.4), il attend le prochain changement de saison.
@@ -993,7 +993,7 @@ impl CartesMonde {
         ev.push(Evenement::Finie { id: c.id.clone(), levee: c.levee() });
     }
 
-    fn tenir_le_bilan(&mut self, jour: i64, jps: u32) {
+    fn tenir_le_bilan(&mut self, jour: i64, naissance: i64, jps: u32) {
         let annee = annee_de(saison_absolue(jour, jps));
         if annee != self.bilan.annee {
             // L'année qui finit devient le bilan montré au printemps ; un saut du calendrier aussi.
@@ -1002,7 +1002,8 @@ impl CartesMonde {
             }
             self.bilan = Bilan { annee, ..Bilan::default() };
         }
-        let premier = annee * 4 * i64::from(jps.max(1));
+        // Un monde né en fin d'été ne compte que les jours vécus.
+        let premier = (annee * 4 * i64::from(jps.max(1))).max(naissance);
         self.bilan.jours = self.bilan.jours.max((jour - premier + 1).clamp(0, i64::from(u32::MAX)) as u32);
     }
 
@@ -1117,6 +1118,8 @@ pub struct LieuVu {
     pub blocs: u32,
     /// Le joueur en est à moins de 300 blocs.
     pub proche: bool,
+    /// La nuit qui l'y attend en cette saison, en °C (`voyage::nuit_du_biome`) ; `None` : inconnue.
+    pub nuit: Option<i32>,
 }
 
 /// Une carte telle que son joueur la voit au carnet.
