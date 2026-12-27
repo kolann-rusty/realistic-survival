@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    BiomeSearch, BlockFace, BlockUpdateFlags, Compound, ContainerLootFilled, Host, HostTransaction, ItemKey, ItemStack, LevelRef, PlayerRef,
+    BiomeSearch, BlockFace, BlockUpdateFlags, Compound, ContainerLootFilled, Host, ItemKey, ItemStack, LevelRef, PlayerRef,
     ServerHost, StructureSearch, SupportType, Tag, Text,
 };
 
@@ -368,20 +368,29 @@ fn poser_le_coffre(h: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], sous_
         return false;
     }
     let Some(coffre) = h.block_entity(level, pos) else { return false };
-    let mis = h.transaction(|h, tx| match coffre.set_item_slot(h, tx, 13, Some(pile.clone())) {
-        Ok(true) => Ok(()),
-        _ => Err(()),
-    });
-    if mis.is_err() {
+    let donnees = donnees_du_coffre(&pile.item().id(h), &pile);
+    if coffre.merge_data(h, donnees) != Ok(true) {
         // Sans son contenu, le coffre ne sert à rien : la relique tombe à côté.
         let _ = level.pop_resource(h, pos, pile);
+    }
+    true
+}
+
+/// Ce que garde le coffre marqué, comme le jeu l'écrit : son nom et la relique au milieu.
+fn donnees_du_coffre(id: &str, pile: &ItemStack) -> Compound {
+    let mut objet = Compound::new();
+    objet.insert("Slot".into(), Tag::Byte(13));
+    objet.insert("id".into(), Tag::String(id.into()));
+    objet.insert("count".into(), Tag::Int(1));
+    if let Some(c) = pile.components() {
+        objet.insert("components".into(), Tag::Compound(c.as_nbt().clone()));
     }
     let mut nom = Compound::new();
     nom.insert("translate".into(), Tag::String("container.realistic_survival.coffre_marque".into()));
     let mut donnees = Compound::new();
     donnees.insert("CustomName".into(), Tag::Compound(nom));
-    let _ = coffre.merge_data(h, donnees);
-    true
+    donnees.insert("Items".into(), Tag::List(vec![Tag::Compound(objet)]));
+    donnees
 }
 
 /// Le nom d'un lieu, traduit : celui du biome vient du jeu, celui d'une construction du mod.
