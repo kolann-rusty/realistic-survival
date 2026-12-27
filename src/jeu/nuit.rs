@@ -167,7 +167,7 @@ fn jouer(host: &mut dyn ServerHost, dimension: &str, uuid: u128, lit: Option<[i3
     let dormeur = Dormeur {
         t_corps: e.t_corps,
         acclimatation: e.acclimatation,
-        fievre: if r.modules.hydratation { e.maladie.symptomes(0).fievre } else { 0.0 } + crate::jeu::cartes_hiver::fievre(uuid),
+        fievre: serveur::symptomes_complets(uuid, &e.maladie, 0, r.modules.hydratation).fievre,
         homeostasie: faim > SEUIL_MANQUE && e.soif.niveau > SEUIL_MANQUE,
         vetements,
         mouillure: e.mouillure,

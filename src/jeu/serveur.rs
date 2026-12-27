@@ -13,7 +13,7 @@ use crate::domaine::climat::{self, Environnement, Exposition, chaleur_sources};
 use crate::domaine::corps::{self, Activite, EtatCorps, Sechage};
 use crate::domaine::elevage;
 use crate::domaine::hydratation::{self, Besoins, Boisson};
-use crate::domaine::maladie::{self, Provenance, SEUIL_MANQUE, Stade, Symptomes};
+use crate::domaine::maladie::{self, Maladie, Provenance, SEUIL_MANQUE, Stade, Symptomes};
 use crate::domaine::meteo::{self, Hasard};
 use crate::domaine::nutrition;
 use crate::domaine::reglages::{Difficulte, ModeleHabitat, Reglages};
@@ -632,6 +632,19 @@ pub fn prevenir_de_la_grace(host: &mut dyn ServerHost, player: PlayerRef) {
 
 // ---------------------------------------------------------------- joueur
 
+fn sans_symptome() -> Symptomes {
+    Symptomes { soif: 1.0, ..Symptomes::default() }
+}
+
+/// Ce que sent le corps d'un joueur, toutes ses maladies ensemble : l'eau (`hydratation` : son module), la
+/// grippe, l'insolation et la fièvre des marais. La plus forte fièvre compte seule. La seule règle, lue le jour
+/// comme la nuit (`nuit::jouer`).
+pub(crate) fn symptomes_complets(uuid: u128, eau: &Maladie, seconde: i64, hydratation: bool) -> Symptomes {
+    let mut s = if hydratation { eau.symptomes(seconde) } else { sans_symptome() };
+    crate::jeu::cartes_hiver::ajouter_la_grippe(uuid, &mut s);
+    crate::jeu::cartes_ete::alourdir(uuid, seconde, s)
+}
+
 /// Chaque tick : ce qui doit tenir d'un tick à l'autre (givre, sprint interdit), et l'attente
 /// d'arrivée qui avance.
 pub fn maintenir(host: &mut dyn ServerHost, player: PlayerRef) {
@@ -1085,23 +1098,12 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
     // Maladie de l'eau (§9.4) : elle avance avant le corps, dont elle relève la cible (fièvre).
     let faim = player.food(host).map(|f| f.level as f32).unwrap_or(20.0);
     let malade = r.modules.hydratation && !creatif;
-    let mut symptomes = if malade {
+    if malade {
         let accessible = r.difficulte == Difficulte::Accessible;
         e.maladie
             .avancer(1.0, e.soif.niveau, faim, r.difficulte.facteur(), accessible);
-        e.maladie.symptomes(seconde)
-    } else {
-        Symptomes {
-            soif: 1.0,
-            ..Symptomes::default()
-        }
-    };
-    // Cartes de l'hiver : la fièvre et la soif de la grippe.
-    if !creatif {
-        crate::jeu::cartes_hiver::ajouter_la_grippe(uuid, &mut symptomes);
     }
-    // Cartes de l'été : insolation, fièvre des marais.
-    let symptomes = if creatif { symptomes } else { crate::jeu::cartes_ete::alourdir(uuid, seconde, symptomes) };
+    let symptomes = if creatif { sans_symptome() } else { symptomes_complets(uuid, &e.maladie, seconde, r.modules.hydratation) };
 
     // Corps.
     let nourri = faim > SEUIL_MANQUE;
@@ -2439,6 +2441,13 @@ mod tests {
         arrivee(uuid);
         depart(uuid);
         assert!(!en_arrivee(uuid));
+    }
+
+    #[test]
+    fn la_fievre_se_lit_pareil_le_jour_et_la_nuit() {
+        let eau = Maladie { gravite: 60.0, incubation: 0.0, ..Maladie::default() };
+        assert_eq!(symptomes_complets(0xF1E, &eau, 0, true), eau.symptomes(0));
+        assert_eq!(symptomes_complets(0xF1E, &eau, 0, false), sans_symptome(), "module de l'eau coupé");
     }
 
     #[test]
