@@ -1343,6 +1343,220 @@ pub static MER: AttachmentType<MerConvertie> = AttachmentType {
     sync: false,
 };
 
+// ---------------------------------------------------------------- couchages posés (par chunk)
+
+/// Au plus tant de couchages gardés par chunk : au-delà, une doublure de plus n'est pas posée.
+pub const MAX_COUCHAGES_PAR_CHUNK: usize = 128;
+
+/// Les lits doublés ou enduits et les sacs de couchage déroulés d'un chunk, à la position de leur tête
+/// (lot « partir et revenir »).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CouchagesPoses {
+    pub lits: HashMap<[i32; 3], crate::domaine::couchage::Couchage>,
+    /// Pièce jointe d'une version plus récente du mod : gardée telle quelle, jamais réécrite.
+    pub inconnu: Option<Compound>,
+}
+
+pub static COUCHAGES: AttachmentType<CouchagesPoses> = AttachmentType {
+    namespace: MOD_ID,
+    name: "couchages",
+    default: CouchagesPoses::default,
+    codec: Some(AttachmentCodec {
+        encode: |c| {
+            if let Some(brut) = &c.inconnu {
+                return Ok(brut.clone());
+            }
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", 1);
+            let mut lits: Vec<_> = c.lits.iter().map(|(p, l)| (*p, l.vers_nombres())).collect();
+            lits.sort();
+            let liste = lits
+                .into_iter()
+                .map(|(p, (s, g, e))| Tag::IntArray(vec![p[0], p[1], p[2], s as i32, g as i32, e as i32]))
+                .collect();
+            m.insert("lits".into(), Tag::List(liste));
+            Ok(m)
+        },
+        decode: |m| {
+            let mut c = CouchagesPoses::default();
+            if lire_i64(m, "v", 0) > 1 {
+                c.inconnu = Some(m.clone());
+                return Ok(c);
+            }
+            if let Some(Tag::List(l)) = m.get(&"lits".into()) {
+                for t in l.iter().take(MAX_COUCHAGES_PAR_CHUNK) {
+                    if let Tag::IntArray(v) = t
+                        && v.len() == 6
+                        && let (Ok(s), Ok(g), Ok(e)) = (u8::try_from(v[3]), u8::try_from(v[4]), u8::try_from(v[5]))
+                        && let Some(lit) = crate::domaine::couchage::Couchage::depuis_nombres((s, g, e))
+                    {
+                        c.lits.insert([v[0], v[1], v[2]], lit);
+                    }
+                }
+            }
+            Ok(c)
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
+// ---------------------------------------------------------------- retour garanti (joueur et niveau)
+
+/// Ce que le mod sait du retour d'un joueur (lot « partir et revenir »). Gardé à la mort.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EtatRetour {
+    /// Un présage (ou la commande) a vérifié son retour : la boussole perdue se remplace.
+    pub suivi: bool,
+    /// La dernière magnétite reliée connue, dans la Surface.
+    pub maison: Option<[i32; 3]>,
+    /// Numéro de la magnétite et de la boussole du présage en cours : les plus anciennes ne valent plus.
+    pub lot_magnetite: i32,
+    pub lot_boussole: i32,
+    /// La boussole reliée retirée du butin de la mort : ses composants, à rendre à la réapparition.
+    pub garde: Option<Compound>,
+    /// Le portail du Nether par lequel il est entré, côté Nether.
+    pub portail: Option<[i32; 3]>,
+    /// Dernier jour du calendrier vu : la boussole perdue se remplace au lever du suivant.
+    pub jour_vu: i64,
+    /// Jour du dernier avertissement de demi-tour.
+    pub demi_tour_dit: i64,
+    /// Tic de jeu du dernier paquet donné, à redonner s'il a disparu au sol ; `None` : rien n'attend.
+    pub donne_le: Option<i64>,
+}
+
+impl Default for EtatRetour {
+    fn default() -> Self {
+        EtatRetour {
+            suivi: false,
+            maison: None,
+            lot_magnetite: 0,
+            lot_boussole: 0,
+            garde: None,
+            portail: None,
+            jour_vu: i64::MIN,
+            demi_tour_dit: i64::MIN,
+            donne_le: None,
+        }
+    }
+}
+
+fn ecrire_position(c: &mut Compound, cle: &str, p: Option<[i32; 3]>) {
+    if let Some(p) = p {
+        c.insert(cle.into(), Tag::IntArray(p.to_vec()));
+    }
+}
+
+fn lire_position(c: &Compound, cle: &str) -> Option<[i32; 3]> {
+    match c.get(&cle.into()) {
+        Some(Tag::IntArray(v)) => <[i32; 3]>::try_from(v.as_slice()).ok(),
+        _ => None,
+    }
+}
+
+pub static RETOUR: AttachmentType<EtatRetour> = AttachmentType {
+    namespace: MOD_ID,
+    name: "retour",
+    default: EtatRetour::default,
+    codec: Some(AttachmentCodec {
+        encode: |e| {
+            let mut c = Compound::new();
+            ecrire_i64(&mut c, "v", 1);
+            ecrire_i64(&mut c, "suivi", e.suivi as i64);
+            ecrire_position(&mut c, "maison", e.maison);
+            ecrire_i64(&mut c, "lot_magnetite", e.lot_magnetite as i64);
+            ecrire_i64(&mut c, "lot_boussole", e.lot_boussole as i64);
+            if let Some(g) = &e.garde {
+                c.insert("garde".into(), Tag::Compound(g.clone()));
+            }
+            ecrire_position(&mut c, "portail", e.portail);
+            ecrire_i64(&mut c, "jour_vu", e.jour_vu);
+            ecrire_i64(&mut c, "demi_tour_dit", e.demi_tour_dit);
+            if let Some(t) = e.donne_le {
+                ecrire_i64(&mut c, "donne_le", t);
+            }
+            Ok(c)
+        },
+        decode: |c| {
+            if lire_i64(c, "v", 0) > 1 {
+                return Ok(EtatRetour::default());
+            }
+            let lot = |cle: &str| lire_i64(c, cle, 0).clamp(0, i32::MAX as i64) as i32;
+            Ok(EtatRetour {
+                suivi: lire_i64(c, "suivi", 0) == 1,
+                maison: lire_position(c, "maison"),
+                lot_magnetite: lot("lot_magnetite"),
+                lot_boussole: lot("lot_boussole"),
+                garde: match c.get(&"garde".into()) {
+                    Some(Tag::Compound(g)) => Some(g.clone()),
+                    _ => None,
+                },
+                portail: lire_position(c, "portail"),
+                jour_vu: lire_i64(c, "jour_vu", i64::MIN),
+                demi_tour_dit: lire_i64(c, "demi_tour_dit", i64::MIN),
+                donne_le: Some(lire_i64(c, "donne_le", i64::MIN)).filter(|t| *t != i64::MIN),
+            })
+        },
+    }),
+    copy_on_death: true,
+    sync: false,
+};
+
+/// Au plus tant de magnétites du présage suivies par niveau.
+pub const MAX_MAGNETITES: usize = 4096;
+
+/// Les magnétites du présage posées dans un niveau : position, joueur et numéro.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MagnetitesPosees {
+    pub blocs: Vec<([i32; 3], u128, i32)>,
+    /// Pièce jointe d'une version plus récente du mod : gardée telle quelle, jamais réécrite.
+    pub inconnu: Option<Compound>,
+}
+
+pub static MAGNETITES: AttachmentType<MagnetitesPosees> = AttachmentType {
+    namespace: MOD_ID,
+    name: "magnetites",
+    default: MagnetitesPosees::default,
+    codec: Some(AttachmentCodec {
+        encode: |c| {
+            if let Some(brut) = &c.inconnu {
+                return Ok(brut.clone());
+            }
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", 1);
+            let liste = c
+                .blocs
+                .iter()
+                .map(|(p, u, lot)| {
+                    Tag::LongArray(vec![p[0] as i64, p[1] as i64, p[2] as i64, (*u >> 64) as i64, *u as i64, *lot as i64])
+                })
+                .collect();
+            m.insert("blocs".into(), Tag::List(liste));
+            Ok(m)
+        },
+        decode: |m| {
+            let mut c = MagnetitesPosees::default();
+            if lire_i64(m, "v", 0) > 1 {
+                c.inconnu = Some(m.clone());
+                return Ok(c);
+            }
+            if let Some(Tag::List(l)) = m.get(&"blocs".into()) {
+                for t in l.iter().take(MAX_MAGNETITES) {
+                    if let Tag::LongArray(v) = t
+                        && v.len() == 6
+                    {
+                        let u = ((v[3] as u64 as u128) << 64) | v[4] as u64 as u128;
+                        c.blocs.push((position(v), u, v[5].clamp(0, i32::MAX as i64) as i32));
+                    }
+                }
+            }
+            Ok(c)
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
 // ---------------------------------------------------------------- vent qui pousse (par joueur)
 
 /// Le vent chez le joueur (lot « vent ») : calculé chaque seconde par le serveur (`jeu::vent`),
@@ -1968,6 +2182,44 @@ mod tests {
         let ecrit = (c.encode)(&r).unwrap();
         assert_eq!(lire_i64(&ecrit, "v", 0), VERSION_RESERVES);
         assert_eq!((c.decode)(&ecrit).unwrap(), r);
+    }
+
+    #[test]
+    fn les_couchages_et_le_retour_font_l_aller_retour() {
+        use crate::domaine::couchage::{Couchage, Garniture, Sorte};
+        let c = COUCHAGES.codec.as_ref().unwrap();
+        let mut v = CouchagesPoses::default();
+        v.lits.insert([1, -60, -3], Couchage { sorte: Sorte::Sac, garniture: Some(Garniture::Duvet), enduit: true });
+        v.lits.insert([5, 70, 9], Couchage { sorte: Sorte::Lit, garniture: Some(Garniture::Laine), enduit: false });
+        assert_eq!((c.decode)(&(c.encode)(&v).unwrap()).unwrap(), v);
+        // Une version plus récente est gardée entière ; une entrée illisible ne casse pas les autres.
+        let mut m = Compound::new();
+        ecrire_i64(&mut m, "v", 9);
+        assert_eq!((c.encode)(&(c.decode)(&m).unwrap()).unwrap(), m);
+        let mut m = (c.encode)(&v).unwrap();
+        m.insert("lits".into(), Tag::List(vec![Tag::IntArray(vec![1]), Tag::IntArray(vec![0, 0, 0, 99, 0, 0])]));
+        assert!((c.decode)(&m).unwrap().lits.is_empty());
+
+        let c = RETOUR.codec.as_ref().unwrap();
+        let mut garde = Compound::new();
+        ecrire_i64(&mut garde, "x", 3);
+        let e = EtatRetour {
+            suivi: true,
+            maison: Some([-12, 64, 900]),
+            lot_magnetite: 2,
+            lot_boussole: 5,
+            garde: Some(garde),
+            portail: Some([1, 2, 3]),
+            jour_vu: 40,
+            demi_tour_dit: 39,
+            donne_le: Some(1_234),
+        };
+        assert_eq!((c.decode)(&(c.encode)(&e).unwrap()).unwrap(), e);
+        assert_eq!((c.decode)(&Compound::new()).unwrap(), EtatRetour::default(), "un monde d'avant le lot");
+
+        let c = MAGNETITES.codec.as_ref().unwrap();
+        let v = MagnetitesPosees { blocs: vec![([-5, 70, 8], u128::MAX - 7, 3)], inconnu: None };
+        assert_eq!((c.decode)(&(c.encode)(&v).unwrap()).unwrap(), v);
     }
 
     #[test]

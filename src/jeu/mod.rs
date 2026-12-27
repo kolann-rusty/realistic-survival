@@ -2,10 +2,12 @@
 
 pub mod air;
 pub mod bouilloire;
+pub mod boussole;
 pub mod ciel;
 pub mod client;
 pub mod commandes;
 pub mod contenu;
+pub mod couchage;
 pub mod cultures;
 pub mod eau;
 pub mod ecran_titre;
@@ -24,6 +26,7 @@ pub mod lave;
 pub mod lecture;
 pub mod mer;
 pub mod musique;
+pub mod nuit;
 pub mod produits;
 pub mod reserves;
 pub mod serveur;

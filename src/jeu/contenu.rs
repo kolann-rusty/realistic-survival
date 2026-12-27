@@ -399,7 +399,30 @@ pub fn blocs() -> Vec<mod_api::Block> {
     tous.push(pompe);
     tous.extend(blocs_des_champs());
     tous.extend(blocs_des_reserves());
+    tous.extend(blocs_des_couchages());
     tous
+}
+
+/// Lot « partir et revenir » : la paillasse et le sac de couchage. Ils copient le lit du jeu : pose en
+/// deux moitiés, sommeil, état occupé.
+fn blocs_des_couchages() -> Vec<mod_api::Block> {
+    use crate::domaine::couchage::{PAILLASSE, SAC};
+    use mod_api::{Block, BlockProperties, BlockShapes};
+    [(PAILLASSE, 5.0, "minecraft:hay_block", 0.4), (SAC, 3.0, "minecraft:white_wool", 0.2)]
+        .into_iter()
+        .map(|(id, haut, son, durete)| {
+            let mut b = Block::new(id, "minecraft:white_bed");
+            b.properties = BlockProperties {
+                hardness: Some(durete),
+                sounds: Some(son.into()),
+                occludes: Some(false),
+                ..BlockProperties::default()
+            };
+            let boite = vec![[0.0, 0.0, 0.0, 1.0, haut / 16.0, 1.0]];
+            b.shapes = Some(BlockShapes { properties: Vec::new(), values: Default::default(), default: Some(boite) });
+            b
+        })
+        .collect()
 }
 
 /// Lot E : la meule, le tonneau, le séchoir, le râtelier et la litière. Leurs formes sont les
@@ -780,6 +803,7 @@ mod tests {
             ("drying_rack", include_str!("../../data/realistic_survival/loot_table/blocks/drying_rack.json")),
             ("hay_rack", include_str!("../../data/realistic_survival/loot_table/blocks/hay_rack.json")),
             ("bedding", include_str!("../../data/realistic_survival/loot_table/blocks/bedding.json")),
+            ("straw_mattress", include_str!("../../data/realistic_survival/loot_table/blocks/straw_mattress.json")),
         ] {
             let v: Value = mod_api::serde_json::from_str(texte).unwrap();
             assert_eq!(ancien_format(&v, nom), None);

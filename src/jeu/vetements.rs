@@ -368,7 +368,7 @@ fn coupe_de(cisaille: &ItemStack) -> Coupe {
 
 /// La cisaille rendue après une coupe : seule, usée ; `None` si elle a cassé. Le compte des coupes
 /// n'est écrit que s'il a changé : une cisaille incassable n'en reçoit pas (A2-m2).
-fn cisaille_apres(cisaille: &ItemStack) -> Option<ItemStack> {
+pub(crate) fn cisaille_apres(cisaille: &ItemStack) -> Option<ItemStack> {
     let Coupe::Reste { usure, coupes } = coupe_de(cisaille) else {
         return None;
     };

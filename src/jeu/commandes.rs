@@ -30,6 +30,8 @@ pub fn enregistrer(commandes: &mut Vec<Command>) {
     commandes.push(Command::op("survie soif <niveau:integer>", 2));
     commandes.push(Command::op("survie maladie <gravite:integer>", 2));
     commandes.push(Command::op("survie tempete <kmh:integer>", 2));
+    commandes.push(Command::op("survie boussole", 2));
+    commandes.push(Command::op("survie boussole donner", 2));
 }
 
 /// Les branches d'opérateur revérifient le niveau : la commande enregistrée l'exige déjà, mais un autre
@@ -135,10 +137,25 @@ pub fn executer(
         | ["survie", "soif"]
         | ["survie", "maladie"]
         | ["survie", "tempete"]
+        | ["survie", "boussole"]
+        | ["survie", "boussole", "donner"]
             if !est_operateur(source) =>
         {
             dire_texte(host, message("cmd_operateur", vec![]))
         }
+        // Le retour garanti, comme au présage (lot « partir et revenir »).
+        ["survie", "boussole"] | ["survie", "boussole", "donner"] => match joueur {
+            Some(p) => {
+                if mots.len() == 3 {
+                    let fait = crate::jeu::boussole::garantir(host, p, true);
+                    serveur::journal(&format!("retour garanti ({fait:?}) demandé par {}", qui(source)));
+                }
+                for ligne in crate::jeu::boussole::lignes_etat(host, p) {
+                    dire_texte(host, ligne);
+                }
+            }
+            None => dire_texte(host, en_jeu()),
+        },
         // Une tempête de vent pour les essais (lot « vent ») : 10 minutes, partout ; 0 l'arrête.
         ["survie", "tempete"] => match commande.argument("kmh") {
             // Avant le premier tic du monde principal, l'horloge du mod est à 0 : la fin de la

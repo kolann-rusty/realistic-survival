@@ -119,6 +119,8 @@ impl Hooks for RealisticSurvival {
         jeu::vetements::retenir(registrar);
         // Lot « sol » : l'herbe reste de l'herbe sous la neige du mod.
         sol::retenir(registrar);
+        // Partir et revenir : le patron qui double un sac de couchage.
+        jeu::couchage::retenir(registrar);
     }
 
     fn blocks(&self, _context: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
@@ -158,6 +160,9 @@ impl Hooks for RealisticSurvival {
             bouilloire::appliquer(h, event.level);
             foyer::appliquer(h, event.level);
             reserves::appliquer(h, event.level);
+            // Partir et revenir : ce que rend un lit parti, et les magnétites du présage.
+            jeu::couchage::appliquer(h, event.level);
+            jeu::boussole::appliquer(h, event.level);
             jeu::thermique::garder_les_airs(h, event.level);
         }
     }
@@ -185,6 +190,9 @@ impl Hooks for RealisticSurvival {
             jeu::musique::seconde_serveur(h, joueur);
             // L'air après la chaleur : la zone de la pièce vient d'avancer (lot C).
             air::seconde(h, joueur);
+            // Partir et revenir : le chemin de la maison, le cœur doré d'une nuit au chaud.
+            jeu::boussole::seconde(h, joueur);
+            jeu::nuit::seconde(h, joueur);
             // Toutes les 10 s : les foyers allumés de sa zone sont suivis (lot C, revue F2).
             if (game_time / 20 + (joueur.uuid() % 10) as i64) % 10 == 0 {
                 foyer::retrouver(h, joueur);
@@ -261,6 +269,8 @@ impl Hooks for RealisticSurvival {
         sol::oublier(event.player);
         jeu::vent::oublier(event.player);
         jeu::musique::oublier_serveur(event.player);
+        jeu::boussole::oublier(event.player);
+        jeu::nuit::oublier(event.player);
     }
 
     fn block_changed(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockChangedEvent) {
@@ -269,6 +279,9 @@ impl Hooks for RealisticSurvival {
         cultures::bloc_change(level, event.dimension, [event.pos.x, event.pos.y, event.pos.z], event.old, event.new);
         // Un feu allumé sous une eau, un chaudron rempli, une bouilloire posée (lot B).
         bouilloire::bloc_change(level, &dimension, [event.pos.x, event.pos.y, event.pos.z], event.new);
+        // Un lit doublé, un sac ou une magnétite du présage partis (lot « partir et revenir »).
+        jeu::couchage::bloc_change(level, event.dimension, [event.pos.x, event.pos.y, event.pos.z], event.old, event.new);
+        jeu::boussole::bloc_change(level, &dimension, [event.pos.x, event.pos.y, event.pos.z], event.old, event.new);
         // Tout bloc changé (piston, explosion, commande, eau) : la chaleur relit sa tranche au tick
         // suivant, au lieu d'attendre son tour de balayage (O1).
         if jeu::thermique::aucune_zone() {
@@ -321,6 +334,7 @@ impl Hooks for RealisticSurvival {
             bloc_retire(host, event.pos);
             return Flow::Cancel;
         }
+        jeu::couchage::avant_la_casse(host, event.pos);
         Flow::Continue
     }
 
@@ -381,7 +395,8 @@ impl Hooks for RealisticSurvival {
                         || foyer::clic(h, joueur, c.hand, c.pos, c.stack)
                         || air::clic_pompe(h, joueur, c.hand, c.pos, c.stack, etat::game_time())
                         || cultures::clic(h, joueur, c.hand, c.pos, c.hit.face, c.stack)
-                        || reserves::clic(h, joueur, c.hand, c.pos, c.stack);
+                        || reserves::clic(h, joueur, c.hand, c.pos, c.stack)
+                        || jeu::couchage::clic(h, joueur, c.hand, c.pos, c.stack);
                     if pris {
                         return true;
                     }
@@ -403,6 +418,7 @@ impl Hooks for RealisticSurvival {
                         || air::clic_pompe_client(h, level, c.pos, c.stack)
                         || cultures::clic_client(h, level, c.pos, c.hit.face, c.stack)
                         || reserves::clic_client(h, level, c.hand, c.pos, c.stack)
+                        || jeu::couchage::clic_client(h, joueur, level, c.hand, c.pos, c.stack)
                 })
             }),
         };
@@ -451,6 +467,9 @@ impl Hooks for RealisticSurvival {
         fraicheur::oublier_le_monde();
         jeu::vent::oublier_le_monde();
         jeu::musique::oublier_le_monde();
+        jeu::couchage::oublier_le_monde();
+        jeu::boussole::oublier_le_monde();
+        jeu::nuit::oublier_le_monde();
     }
 
     fn client_disconnecting(
@@ -531,9 +550,49 @@ impl Hooks for RealisticSurvival {
         // La nuit saute vraiment : les pièces et les foyers la passent (lot C, revue S4), comptée
         // en temps réel (lot « jour ») sur le saut que `time_skip` entend, réglages des mods compris.
         if !event.cancelled {
+            // Le froid réveille avant l'aube : l'horloge ne saute que jusque-là (lot « partir et revenir »).
+            if let Some(t) = jeu::nuit::reveil_anticipe(host, event.dimension, event.current, event.new_time) {
+                *event.adjustment = mod_api::ClockAdjustment::Absolute(t);
+            }
             serveur::nuit_annoncee(host, event.dimension, event.current);
         }
         Flow::Continue
+    }
+
+    // ------------------------------------------------------------ partir et revenir
+
+    /// On ne se couche pas si froid qu'on se réveillerait aussitôt.
+    fn player_bed_enter(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerBedEnterEvent<'_>) -> Flow {
+        if jeu::nuit::coucher_refuse(host, event.player, event.pos) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    /// Un sac de couchage ne déplace pas le point de réapparition.
+    fn player_set_spawn(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerSetSpawnEvent<'_>) -> Flow {
+        if jeu::couchage::reapparition_refusee(host, event.dimension, event.pos, event.forced) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    /// La boussole reliée ne tombe pas à la mort.
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> Flow {
+        if let Some(uuid) = event.player {
+            jeu::boussole::mort(host, uuid, event.drops);
+        }
+        Flow::Continue
+    }
+
+    fn player_changed_dimension(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerChangedDimensionEvent<'_>) {
+        jeu::boussole::change_de_dimension(host, event.player, event.from, event.to);
+    }
+
+    fn block_drops(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockDropsEvent<'_>) -> Flow {
+        if jeu::boussole::est_magnetite(level, event.state) {
+            let dimension = cultures::nom_dimension(event.dimension);
+            jeu::boussole::casse(&dimension, [event.pos.x, event.pos.y, event.pos.z], event.breaker, event.drops);
+        }
+        Flow::Continue
+    }
+
+    fn explosion_detonate(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ExplosionDetonateEvent<'_>) {
+        jeu::boussole::epargner(event.dimension, event.blocks);
     }
 
     fn time_skip(&self, host: &mut dyn ServerHost, event: &mut mod_api::TimeSkipEvent<'_>) -> Flow {
@@ -673,6 +732,10 @@ impl Hooks for RealisticSurvival {
     fn entity_place(&self, host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> Flow {
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         let Some(placeur) = event.placer else { return Flow::Continue };
+        if !jeu::couchage::pose(host, event) {
+            return Flow::Cancel;
+        }
+        jeu::boussole::pose(host, event);
         let est_litiere = host.block_state_string(event.state).is_some_and(|t| t.split('[').next() == Some(reserves::LITIERE));
         if !est_litiere {
             return Flow::Continue;
@@ -739,6 +802,7 @@ impl Hooks for RealisticSurvival {
     fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
         ecran_titre::tick(host);
         client::tick(host);
+        jeu::couchage::reconnaitre(host);
         jeu::ciel::tick(host);
         jeu::musique::tick_client(host);
     }
@@ -939,6 +1003,11 @@ impl Hooks for RealisticSurvival {
             hud::carnet::infobulle_objet(Some(ligne), event.lines);
         }
         jeu::vetements::nom_cousu(host, event.stack, event.lines);
+        // Le froid que supporte un lit ou un sac, et la marque du présage (lot « partir et revenir »).
+        for ligne in jeu::couchage::infobulle(host, event.stack).into_iter().rev() {
+            hud::carnet::infobulle_objet(Some(ligne), event.lines);
+        }
+        hud::carnet::infobulle_objet(jeu::boussole::infobulle(event.stack), event.lines);
         // Les jours de fraîcheur d'un aliment (lot E).
         hud::carnet::infobulle_objet(fraicheur::infobulle(host, event.stack), event.lines);
         hud::carnet::infobulle_objet(fraicheur::infobulle_a_part(event.stack), event.lines);
