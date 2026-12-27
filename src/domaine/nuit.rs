@@ -260,8 +260,11 @@ mod tests {
         let r = Reglages::default();
         // Déjà gelé : il ne tient pas une étape, et son corps ne refroidit pas plus.
         let d = Dormeur { t_corps: 31.0, ..dormeur(Couchage::nu(Sorte::Lit)) };
-        let b = passer(&d, &nuit(-30.0), &r);
+        let b = passer(&d, &nuit(-60.0), &r);
         assert!(b.reveille && b.t_corps == 31.0 && b.secondes <= 1.0, "{b:?}");
+        // Là où le lit le réchauffe quand même, il dort, et se réveille moins gelé.
+        let b = passer(&d, &nuit(-30.0), &r);
+        assert!(!b.reveille && b.t_corps > 31.0, "{b:?}");
         // Une fournaise ne donne pas le coup de chaleur.
         let b = passer(&dormeur(Couchage::nu(Sorte::Lit)), &nuit(80.0), &r);
         assert!(b.t_corps < r.seuil_coup_de_chaleur, "{b:?}");
