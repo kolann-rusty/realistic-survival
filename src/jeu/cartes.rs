@@ -188,6 +188,11 @@ pub fn faveur(id: &str) -> Option<bool> {
     monde()?.faveur(id)
 }
 
+/// Où en est ce joueur avec une carte en jeu : lieux visités, conjurée ou non.
+pub(crate) fn suivi(uuid: u128, id: &str) -> Option<regles::SuiviJoueur> {
+    joueur_connu(uuid)?.suivi(id).cloned()
+}
+
 /// Le lieu retenu au tirage pour cette voie.
 pub fn lieu(id: &str, voie: Voie) -> Option<Lieu> {
     monde()?.trouver(id)?.lieu(voie, false).cloned()

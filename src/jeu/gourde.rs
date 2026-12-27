@@ -41,6 +41,8 @@ const CLE_CONTENU: &str = "realistic_survival:eau";
 const CLE_GORGEES: &str = "realistic_survival:gorgees";
 /// Tic de jeu où une tisane ou une boisson fraîche perd son effet ; 0 : déjà refroidie.
 const CLE_EFFET: &str = "realistic_survival:effet_jusqu_a";
+/// La source où la gourde vide s'est remplie (carte « Les eaux troubles », `cartes_printemps::Source`).
+const CLE_SOURCE: &str = "realistic_survival:source";
 /// Deux gestes d'un même joueur à moins de tant de tics : le second est refusé (revues E5, S6).
 const ECART_GESTES: i64 = 4;
 
@@ -142,6 +144,11 @@ fn donnees_de_gourde(contenu: Contenu, gorgees: u8) -> Compound {
 /// données de l'objet restent.
 fn avec(stack: &ItemStack, g: Gourde, effet: Option<i64>) -> Option<ItemStack> {
     donnees_changees(stack, |d| {
+        // Une gourde vidée ou complétée n'a plus l'eau de sa source.
+        let avant = texte(d, CLE_GORGEES).and_then(|n| n.parse::<u8>().ok()).unwrap_or(0);
+        if g.gorgees == 0 || g.gorgees > avant {
+            d.remove(&CLE_SOURCE.into());
+        }
         for cle in [CLE_CONTENU, CLE_GORGEES, CLE_EFFET] {
             d.remove(&cle.into());
         }
@@ -161,6 +168,18 @@ fn avec(stack: &ItemStack, g: Gourde, effet: Option<i64>) -> Option<ItemStack> {
 /// La gourde réécrite, la fin de l'effet de sa boisson gardée (bouilloire).
 pub(crate) fn avec_gourde(stack: &ItemStack, g: Gourde) -> Option<ItemStack> {
     avec(stack, g, effet_jusqu_a(stack))
+}
+
+/// La source notée sur une gourde (cartes du printemps).
+pub(crate) fn source_notee(stack: &ItemStack) -> Option<crate::domaine::cartes_printemps::Source> {
+    crate::domaine::cartes_printemps::Source::depuis_code(&texte(donnees(stack)?, CLE_SOURCE)?)
+}
+
+/// La gourde avec sa source notée.
+pub(crate) fn avec_source(stack: &ItemStack, s: crate::domaine::cartes_printemps::Source) -> Option<ItemStack> {
+    donnees_changees(stack, |d| {
+        d.insert(CLE_SOURCE.into(), Tag::String(s.code().into()));
+    })
 }
 
 /// Une boisson (tisane, boisson fraîche) avec la fin de son effet notée.
@@ -406,6 +425,8 @@ impl mod_api::ItemPart for GourdeObjet {
                     }
                     Geste::Remplir(p) => {
                         remplir(h, player, event.hand, event.stack, g, p, g.capacite());
+                        // Cartes du printemps : la source haute, l'eau trouble de la fonte.
+                        crate::jeu::cartes_printemps::gourde_remplie(h, player, event.hand, g.est_vide(), p);
                         InteractionResult::Success
                     }
                     Geste::Transvaser => {
@@ -467,6 +488,9 @@ impl mod_api::ItemPart for GourdeObjet {
         let Some(g) = gourde_lue(host, event.stack) else { return };
         for (texte, rouge) in lignes_gourde(g, effet_jusqu_a(event.stack)) {
             event.lines.push(ligne_grise(texte, rouge));
+        }
+        if let Some(s) = source_notee(event.stack) {
+            event.lines.push(ligne_grise(message(s.cle(), vec![]), false));
         }
     }
 

@@ -2097,6 +2097,106 @@ pub static COLLECTION: AttachmentType<crate::domaine::cartes::Collection> = Atta
     sync: true,
 };
 
+// ---------------------------------------------------------------- cartes du printemps
+
+/// Ce que les cartes du printemps gardent d'un joueur (`jeu::cartes_printemps`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PrintempsJoueur {
+    /// La saison absolue des comptes qui suivent ; `pays_dormis` les traverse.
+    pub saison: i64,
+    /// Bouteilles de miel prises dans un pays où il n'a jamais dormi, pas encore bues.
+    pub miel: u32,
+    /// Orges et seigles mûrs récoltés dans un pays froid, pas encore ressemés.
+    pub epis: u32,
+    /// Le tic du calendrier où une tique l'a piqué.
+    pub piqure: Option<i64>,
+    /// Les biomes où il a dormi ou habité.
+    pub pays_dormis: Vec<String>,
+}
+
+/// Plus que le jeu ne compte de biomes de surface.
+const MAX_PAYS_DORMIS: usize = 96;
+
+impl PrintempsJoueur {
+    pub fn noter_un_pays(&mut self, biome: String) {
+        if self.pays_dormis.len() < MAX_PAYS_DORMIS && !self.pays_dormis.contains(&biome) {
+            self.pays_dormis.push(biome);
+        }
+    }
+}
+
+pub static PRINTEMPS_JOUEUR: AttachmentType<PrintempsJoueur> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_printemps",
+    default: PrintempsJoueur::default,
+    codec: Some(AttachmentCodec {
+        encode: |p| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", 1);
+            ecrire_i64(&mut m, "saison", p.saison);
+            ecrire_i64(&mut m, "miel", i64::from(p.miel));
+            ecrire_i64(&mut m, "epis", i64::from(p.epis));
+            if let Some(t) = p.piqure {
+                ecrire_i64(&mut m, "piqure", t);
+            }
+            m.insert("pays".into(), Tag::List(p.pays_dormis.iter().map(|b| Tag::String(b.as_str().into())).collect()));
+            Ok(m)
+        },
+        decode: |m| {
+            let mut p = PrintempsJoueur {
+                saison: lire_i64(m, "saison", 0),
+                miel: lire_u32(m, "miel").min(64),
+                epis: lire_u32(m, "epis").min(64),
+                piqure: m.contains_key(&"piqure".into()).then(|| lire_i64(m, "piqure", 0)),
+                pays_dormis: Vec::new(),
+            };
+            if let Some(Tag::List(l)) = m.get(&"pays".into()) {
+                for t in l.iter().take(MAX_PAYS_DORMIS) {
+                    if let Tag::String(s) = t {
+                        p.noter_un_pays(s.to_string_lossy().to_string());
+                    }
+                }
+            }
+            Ok(p)
+        },
+    }),
+    copy_on_death: true,
+    sync: false,
+};
+
+/// Les places semées du grain ancien (« La rouille des blés »), sur l'Overworld.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PrintempsMonde {
+    pub grain_ancien: Vec<[i32; 3]>,
+}
+
+pub static PRINTEMPS_MONDE: AttachmentType<PrintempsMonde> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_printemps_monde",
+    default: PrintempsMonde::default,
+    codec: Some(AttachmentCodec {
+        encode: |p| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", 1);
+            m.insert("grain".into(), Tag::List(p.grain_ancien.iter().map(|q| Tag::IntArray(q.to_vec())).collect()));
+            Ok(m)
+        },
+        decode: |m| {
+            let grains: &[Tag] = match m.get(&"grain".into()) {
+                Some(Tag::List(l)) => l,
+                _ => &[],
+            };
+            let place = |t: &Tag| match t {
+                Tag::IntArray(p) => <[i32; 3]>::try_from(p.as_slice()).ok(),
+                _ => None,
+            };
+            Ok(PrintempsMonde { grain_ancien: grains.iter().take(256).filter_map(place).collect() })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
 // ---------------------------------------------------------------- état partagé en mémoire
 
 /// Ce que le serveur sait du monde à cet instant, pour les hooks qui ne lisent pas le temps.
@@ -2924,6 +3024,23 @@ mod tests {
         ecrire_i64(&mut futur, "v", 2);
         ecrire_i64(&mut futur, "combat", 9);
         assert_eq!((codec.decode)(&futur).unwrap(), ActiviteMusique::default());
+    }
+
+    #[test]
+    fn les_cartes_du_printemps_font_l_aller_retour() {
+        let c = PRINTEMPS_JOUEUR.codec.as_ref().unwrap();
+        let mut p = PrintempsJoueur { saison: 8, miel: 1, epis: 5, piqure: Some(48_000), pays_dormis: vec![] };
+        p.noter_un_pays("minecraft:plains".into());
+        p.noter_un_pays("minecraft:plains".into());
+        assert_eq!(p.pays_dormis.len(), 1);
+        assert_eq!((c.decode)(&(c.encode)(&p).unwrap()).unwrap(), p);
+        assert_eq!((c.decode)(&Compound::new()).unwrap(), PrintempsJoueur::default());
+        let c = PRINTEMPS_MONDE.codec.as_ref().unwrap();
+        let g = PrintempsMonde { grain_ancien: vec![[1, 70, -4]] };
+        assert_eq!((c.decode)(&(c.encode)(&g).unwrap()).unwrap(), g);
+        let mut m = Compound::new();
+        m.insert("grain".into(), Tag::List(vec![Tag::IntArray(vec![1])]));
+        assert_eq!((c.decode)(&m).unwrap(), PrintempsMonde::default());
     }
 
     #[test]

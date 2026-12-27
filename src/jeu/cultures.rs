@@ -23,7 +23,9 @@ use crate::domaine::cultures::{
     Cause, HAUTEUR_OMBRIERE, Plage, Situation, Verdict, cause, chaleur_mortelle, gel_menace, gel_protege, mure_meurt,
     plage, poudre_d_os_permise, verdict, vitesse_situee,
 };
+use crate::domaine::cartes_printemps::Sort;
 use crate::domaine::meteo::Hasard;
+use crate::jeu::cartes_printemps;
 use crate::jeu::bouilloire::{etat_texte, poser, proprietes};
 use crate::jeu::eau::{dire, ecrire, son};
 use crate::jeu::etat::{CULTURES, MAX_CULTURES_PAR_CHUNK};
@@ -38,6 +40,8 @@ enum Changement {
     Etat(BlockState),
     /// Elle meurt, de `cause`, à `t` °C, son seuil étant `seuil`.
     Mort { cause: Cause, t: f32, seuil: f32 },
+    /// Une carte du printemps l'emporte (rouille, crue) : la clé du message.
+    Malade(&'static str),
     /// Mûre, le gel la menace : les joueurs proches sont prévenus (le bloc ne change pas).
     Alerte { t: f32, seuil: f32 },
 }
@@ -158,11 +162,27 @@ pub fn pousse(
     let jour = crate::jeu::fumier::jour();
     let fumier = |p: [i32; 3]| crate::jeu::fumier::chaud(&*level, p, jour);
     let s = situation(&est, &fumier, humide, pos, &pl, t, jours_sans_ciel);
-    match verdict(&pl, t, &s, h.fraction()) {
+    let sort = h.fraction();
+    // Cartes du printemps : la rouille, la crue, les ruches muettes, la sève.
+    let age = level.state_property(state, "age").and_then(|a| a.parse::<u8>().ok());
+    let carte = cartes_printemps::sort(dimension, pos, &nom, &pl, age, lumiere_ciel, h.fraction());
+    if let Sort::Meurt(p) = carte {
+        mettre_en_file(dimension, pos, state, Changement::Malade(p.cle()));
+        return TriState::False;
+    }
+    match verdict(&pl, t, &s, sort) {
         Verdict::Pousse => {
+            let presse = match carte {
+                Sort::Pousse(v) => v,
+                Sort::SansAbeille => {
+                    cartes_printemps::sans_fruit(dimension, pos);
+                    return TriState::False;
+                }
+                _ => return TriState::False,
+            };
             // Moins de 1 : une tentative sur (1 − v) est refusée. Plus de 1 (biome favorable, orge) :
             // une tentative de plus sur (v − 1) pousse tout de suite.
-            let v = vitesse_situee(&pl, t, &biome, &s);
+            let v = vitesse_situee(&pl, t, &biome, &s) * presse;
             let tirage = h.fraction();
             if v < 1.0 && tirage >= v {
                 TriState::False
@@ -291,6 +311,11 @@ fn juger_la_mure(
 ) {
     let Some(pl) = plage(nom) else { return };
     let lumiere_ciel = level.brightness(host, LightLayer::Sky, pos).unwrap_or(15);
+    // Une culture mûre noircit ou pourrit comme les autres (cartes du printemps).
+    if let Sort::Meurt(p) = cartes_printemps::sort(dimension, pos, nom, &pl, None, lumiere_ciel, tirage) {
+        mettre_en_file(dimension, pos, state, Changement::Malade(p.cle()));
+        return;
+    }
     let pluie = level.is_raining_at(host, decale(pos, [0, 1, 0])).unwrap_or(false);
     let Some((t, _)) = temperature(dimension, pos, lumiere_ciel, pluie) else { return };
     let humide = etat_texte(host, level, decale(pos, [0, -1, 0]))
@@ -396,14 +421,21 @@ pub fn appliquer(host: &mut dyn ServerHost, ici: LevelRef) {
                 bilan.entry((chunk, "gel_menace", culture)).or_insert((t, seuil, pos));
                 None
             }
-            Changement::Mort { cause, t, seuil } => {
+            Changement::Mort { .. } | Changement::Malade(_) => {
                 // La culture morte quitte le suivi : une graine replantée là repart de zéro (G-F6).
                 oublier(host, pos);
-                let sorte = match cause {
-                    Cause::Gel => "mort_gel",
-                    Cause::Chaleur => "mort_chaleur",
-                    Cause::Secheresse => "mort_secheresse",
-                    Cause::Ombre => "mort_ombre",
+                let (sorte, t, seuil) = match c {
+                    Changement::Mort { cause, t, seuil } => {
+                        let sorte = match cause {
+                            Cause::Gel => "mort_gel",
+                            Cause::Chaleur => "mort_chaleur",
+                            Cause::Secheresse => "mort_secheresse",
+                            Cause::Ombre => "mort_ombre",
+                        };
+                        (sorte, t, seuil)
+                    }
+                    Changement::Malade(cle) => (cle, 0.0, 0.0),
+                    _ => continue,
                 };
                 bilan.entry((chunk, sorte, culture.clone())).or_insert((t, seuil, pos));
                 if remplacant(&culture) == CULTURE_MORTE {
@@ -853,6 +885,11 @@ fn meme_chunk(a: [i32; 3], b: [i32; 3]) -> bool {
     a[0] >> 4 == b[0] >> 4 && a[2] >> 4 == b[2] >> 4
 }
 
+/// Le stade de la culture en `pos`, s'il se compte.
+fn age_ici(host: &dyn mod_api::Host, level: LevelRef, pos: [i32; 3]) -> Option<u8> {
+    etat_texte(host, level, pos).and_then(|t| proprietes(&t).get("age").and_then(|a| a.parse().ok()))
+}
+
 /// Accroupi, main vide, clic droit sur une culture : son état, ses seuils et la température (E6).
 fn dire_l_etat(host: &mut dyn ServerHost, player: PlayerRef, level: LevelRef, pos: [i32; 3]) -> bool {
     let Some(nom) = nom_ici(host, level, pos) else { return false };
@@ -860,6 +897,11 @@ fn dire_l_etat(host: &mut dyn ServerHost, player: PlayerRef, level: LevelRef, po
     let dimension = level.dimension().id(host).map(|d| d.to_string()).unwrap_or_default();
     let lumiere_ciel = level.brightness(host, LightLayer::Sky, pos).unwrap_or(15);
     let pluie = level.is_raining_at(host, decale(pos, [0, 1, 0])).unwrap_or(false);
+    // Une carte du printemps l'arrête : c'est ce qu'il faut savoir d'abord.
+    if let Some(cle) = cartes_printemps::arret(&dimension, pos, &nom, &pl, age_ici(host, level, pos), lumiere_ciel) {
+        dire(host, player, cle, vec![nom_traduit(&nom)]);
+        return true;
+    }
     let Some((t, biome)) = temperature(&dimension, pos, lumiere_ciel, pluie) else {
         dire(host, player, "etat_culture_inconnu", vec![nom_traduit(&nom)]);
         return true;
@@ -891,6 +933,9 @@ pub fn poudre_d_os(host: &mut dyn ServerHost, dimension: LevelDimension, pos: [i
     let nom = host.block_state_string(state)?.split('[').next()?.to_string();
     let pl = plage(&nom)?;
     let lumiere_ciel = level.brightness(host, LightLayer::Sky, pos).unwrap_or(15);
+    if cartes_printemps::arret(&dim, pos, &nom, &pl, age_ici(host, level, pos), lumiere_ciel).is_some() {
+        return Some(false);
+    }
     let pluie = level.is_raining_at(host, decale(pos, [0, 1, 0])).unwrap_or(false);
     let (t, biome) = temperature(&dim, pos, lumiere_ciel, pluie)?;
     let mut jours_sans_ciel = 0.0;

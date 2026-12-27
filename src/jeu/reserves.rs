@@ -1074,6 +1074,13 @@ pub fn dans_une_etable(level: LevelRef, pos: [i32; 3]) -> bool {
     })
 }
 
+/// Une litière à moins de 16 blocs de `pos` ?
+pub fn litiere_proche(level: LevelRef, pos: [i32; 3]) -> bool {
+    suivis().get(&level).is_some_and(|n| {
+        n.autour(pos, reserves::PORTEE_ETABLE).iter().any(|(p, r)| matches!(r, Reserve::Litiere) && dans_l_etable(*p, pos))
+    })
+}
+
 /// La bête en `pos` est-elle sur une litière ?
 pub fn sur_litiere(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> bool {
     [pos, [pos[0], pos[1] - 1, pos[2]]].iter().any(|p| nom_en(host, level, *p).as_deref() == Some(LITIERE))

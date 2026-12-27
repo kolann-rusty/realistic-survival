@@ -559,6 +559,8 @@ pub fn sur_le_feu(
         Provenance::Mer => Feu::Refus("feu_mer"),
         // Le feu des âmes est une source froide dans tout le mod (G-F7).
         _ if ame => Feu::Refus("feu_ame"),
+        // L'eau d'une source (cartes du printemps) se boit telle quelle : bouillie, elle ne serait plus d'elle.
+        _ if gourde && crate::jeu::gourde::source_notee(stack).is_some() => Feu::Refus("printemps_feu_source"),
         // Le feu ne prend que ce qu'une recette reconnaît (revue F7).
         _ if gourde && !crate::jeu::gourde::reconnue_par_le_feu(host, stack) => Feu::Refus("feu_gourde_inconnue"),
         _ if !bloc.allume => Feu::Pose("feu_eteint"),

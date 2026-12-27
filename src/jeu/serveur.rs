@@ -305,7 +305,7 @@ pub fn date_et_meteo(m: &ContexteMonde, r: &Reglages) -> (Date, meteo::MeteoJour
     let meteo = if r.modules.meteo {
         m.meteo
     } else {
-        meteo::MeteoJour::default()
+        meteo::MeteoJour { gelee: m.meteo.gelee, ..meteo::MeteoJour::default() }
     };
     (d, meteo)
 }
@@ -512,6 +512,8 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
         // (`meteo::pleut_ici`), et le jeu, qui n'a qu'une météo, garde celle-ci.
         m.meteo = meteo::du_jour(m.graine, &aujourd_hui, &demain);
         m.meteo_demain = meteo::du_jour(m.graine, &demain, &apres);
+        // Cartes du printemps : crue, pluie douce, gelées tardives.
+        (m.meteo, m.meteo_demain) = crate::jeu::cartes_printemps::meteo(&m, m.meteo, m.meteo_demain);
         m.jour_meteo = jour;
         if r.modules.meteo {
             // Jusqu'au prochain lever, en tics réels : le temps du jeu se compte à la vitesse 1.
@@ -1539,7 +1541,7 @@ pub fn objet_consomme(host: &mut dyn ServerHost, entite: Option<i32>, stack: &It
                 contaminer(
                     &mut e,
                     uuid,
-                    p.risque(r.chance_contamination),
+                    crate::jeu::cartes_printemps::risque_de_l_eau(uuid, stack, p, p.risque(r.chance_contamination)),
                     p.gravite(),
                     &r,
                 );
@@ -1574,6 +1576,8 @@ pub fn objet_consomme(host: &mut dyn ServerHost, entite: Option<i32>, stack: &It
     if change {
         ecrire_si_change(host, &JOUEUR, Holder::Player(uuid), e);
     }
+    // Cartes du printemps : le miel d'ailleurs, la gourde d'une source.
+    crate::jeu::cartes_printemps::consomme(host, player, &objet, stack);
 }
 
 /// Tire au sort une contamination ; l'incubation dure de 4 à 8 minutes.
