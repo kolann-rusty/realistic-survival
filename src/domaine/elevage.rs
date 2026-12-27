@@ -19,8 +19,10 @@ pub enum Fourrage {
     Foin,
     /// Poules : le grain.
     Grain,
-    /// Cochons et lapins : les légumes.
+    /// Lapins : les légumes.
     Legumes,
+    /// Cochons : les restes (aliments avariés), sinon les légumes.
+    Restes,
     /// Faune sauvage, prédateurs, bêtes des caves : pas de faim d'hiver.
     Aucun,
 }
@@ -53,19 +55,21 @@ const ESPECES: &[Ligne] = &[
     // mortalité des vagues de chaleur vers 38 °C ; une vache tient -25 °C à l'abri du vent.
     // Revue F9 du lot des feuillus : le jeu fait naître les bêtes de ferme dans la taïga enneigée, où
     // l'aube d'hiver tombe à -47,7 °C à ×1,4 (vague moyenne) : survie à -49 °C.
-    (&["minecraft:cow", "minecraft:mooshroom"], 0.0, 24.0, -49.0, 49.0, Fourrage::Foin),
+    // Confort élargi à -3 °C (lot « animaux », 27/12/2026).
+    (&["minecraft:cow", "minecraft:mooshroom"], -3.0, 24.0, -49.0, 49.0, Fourrage::Foin),
     // Mouton en laine : à l'aise de -10 à 22 °C, résiste à -30 °C ; coup de chaleur vers 38 °C.
     // Revue F9 du lot des feuillus : le jeu fait naître les bêtes de ferme dans la taïga enneigée, où
     // l'aube d'hiver tombe à -47,7 °C à ×1,4 (vague moyenne) : survie à -49 °C.
-    (&["minecraft:sheep"], -10.0, 22.0, -49.0, 49.0, Fourrage::Foin),
+    // Confort resserré à -8 et 20 °C (lot « animaux ») : il n'est plus à l'aise partout.
+    (&["minecraft:sheep"], -8.0, 20.0, -49.0, 49.0, Fourrage::Foin),
     // Porc : ne transpire pas ; confort 8 à 26 °C, coups de chaleur mortels dès 35 °C.
     // Revue F9 du lot des feuillus : le jeu fait naître les bêtes de ferme dans la taïga enneigée, où
     // l'aube d'hiver tombe à -47,7 °C à ×1,4 (vague moyenne) : survie à -49 °C.
-    (&["minecraft:pig"], 8.0, 26.0, -49.0, 49.0, Fourrage::Legumes),
+    (&["minecraft:pig"], 5.0, 26.0, -49.0, 49.0, Fourrage::Restes),
     // Poule : confort 10 à 28 °C ; mortalité des élevages au-delà de 38 °C, gel des crêtes sous -10.
     // Revue F9 du lot des feuillus : le jeu fait naître les bêtes de ferme dans la taïga enneigée, où
     // l'aube d'hiver tombe à -47,7 °C à ×1,4 (vague moyenne) : survie à -49 °C.
-    (&["minecraft:chicken"], 10.0, 28.0, -49.0, 49.0, Fourrage::Grain),
+    (&["minecraft:chicken"], 5.0, 28.0, -49.0, 49.0, Fourrage::Grain),
     // Chèvre de montagne (bouquetin, chèvre des Rocheuses) : supporte -35 °C, souffre au-delà de 20.
     (&["minecraft:goat"], -15.0, 20.0, -50.0, 35.0, Fourrage::Foin),
     // Lapin et lièvre : vivent dans la neige (lièvre variable, -35 °C) ; coup de chaleur au-delà de
@@ -76,7 +80,9 @@ const ESPECES: &[Ligne] = &[
     // Dromadaire : désert chaud, supporte 49 °C à l'ombre, souffre sous 0 °C (demande de Kolann).
     (&["minecraft:camel"], 5.0, 42.0, -19.0, 62.0, Fourrage::Foin),
     // Cheval : zone de neutralité de 5 à 25 °C, supporte -30 °C avec son poil d'hiver.
-    (&["minecraft:horse", "minecraft:mule"], -5.0, 28.0, -30.0, 49.0, Fourrage::Foin),
+    (&["minecraft:horse"], -5.0, 28.0, -30.0, 49.0, Fourrage::Foin),
+    // Mule : la bête des expéditions d'hiver, à l'aise jusqu'à -15 °C (lot « animaux »).
+    (&["minecraft:mule"], -15.0, 28.0, -30.0, 49.0, Fourrage::Foin),
     // Âne : originaire des déserts d'Afrique du Nord, frileux et résistant à la chaleur.
     // Hiver franc des forêts tempérées (décision de Kolann du 16/12/2026) : prairie de montagne -26,0 °C à ×1,4.
     (&["minecraft:donkey"], 0.0, 32.0, -28.0, 49.0, Fourrage::Foin),
@@ -138,12 +144,35 @@ pub fn espece(kind: &str) -> Option<Espece> {
     Some(Espece { confort_bas, confort_haut, survie_bas, survie_haut, cave: false, fourrage })
 }
 
+/// L'espèce avec ou sans les rôles du lot « animaux » (`[elevage] roles`) : coupés, les plages de
+/// confort et le fourrage d'avant reviennent. Les plages de survie sont les mêmes.
+pub fn espece_selon(kind: &str, roles: bool) -> Option<Espece> {
+    let e = espece(kind)?;
+    if roles {
+        return Some(e);
+    }
+    let (confort_bas, confort_haut, fourrage) = match kind {
+        "minecraft:cow" | "minecraft:mooshroom" => (0.0, 24.0, e.fourrage),
+        "minecraft:sheep" => (-10.0, 22.0, e.fourrage),
+        "minecraft:pig" => (8.0, 26.0, Fourrage::Legumes),
+        "minecraft:chicken" => (10.0, 28.0, e.fourrage),
+        "minecraft:mule" => (-5.0, 28.0, e.fourrage),
+        _ => return Some(e),
+    };
+    Some(Espece { confort_bas, confort_haut, fourrage, ..e })
+}
+
 /// Toutes les espèces de la table (pour les tests et la documentation).
 pub fn especes() -> impl Iterator<Item = &'static str> {
     ESPECES.iter().flat_map(|l| l.0.iter().copied())
 }
 
 impl Espece {
+    /// La même bête sous une couverture : 10 °C de plus dans le froid.
+    pub fn avec_couverture(self) -> Espece {
+        Espece { confort_bas: self.confort_bas - CHALEUR_COUVERTURE, ..self }
+    }
+
     /// La température est-elle dans la plage de survie ? Une température illisible ne tue pas.
     pub fn survit(&self, t: f32) -> bool {
         !t.is_finite() || (self.survie_bas..=self.survie_haut).contains(&t)
@@ -172,7 +201,7 @@ pub fn nourriture_a_la_main(kind: &str, objet: &str) -> bool {
             matches!(objet, "minecraft:wheat" | "minecraft:hay_block" | "realistic_survival:barley" | "realistic_survival:rye")
         }
         (_, Fourrage::Grain) => est_du_grain(objet),
-        (_, Fourrage::Legumes) => est_un_legume(objet),
+        (_, Fourrage::Legumes | Fourrage::Restes) => est_un_legume(objet),
         (_, Fourrage::Aucun) => false,
     }
 }
@@ -202,6 +231,90 @@ pub fn est_un_legume(objet: &str) -> bool {
 /// caves s'en passent ; le Nether et l'End n'ont pas les saisons de l'Overworld.
 pub fn faim_d_hiver(e: &Espece, saison: Saison, elevage: bool, overworld: bool) -> bool {
     !e.cave && overworld && elevage && saison == Saison::Hiver && e.fourrage != Fourrage::Aucun
+}
+
+// ---------------------------------------------------------------- les rôles des bêtes (27/12/2026)
+
+/// Un jour de jeu, en tics du calendrier.
+const JOUR: i64 = 24_000;
+
+/// Ce qu'une couverture ajoute au confort d'un cheval dans le froid, en °C.
+pub const CHALEUR_COUVERTURE: f32 = 10.0;
+
+/// Les bêtes qui portent une couverture : le cheval seul, comme l'armure du jeu. La mule tient
+/// -15 °C d'elle-même.
+pub fn porte_une_couverture(kind: &str) -> bool {
+    kind == "minecraft:horse"
+}
+
+/// La part de ration d'une bête au râtelier : la vache mange une fois et demie la ration, le cheval
+/// deux fois, l'âne la moitié.
+pub fn ration(kind: &str) -> f32 {
+    match kind {
+        "minecraft:cow" | "minecraft:mooshroom" => 1.5,
+        "minecraft:horse" => 2.0,
+        "minecraft:donkey" => 0.5,
+        _ => 1.0,
+    }
+}
+
+/// La chaleur qu'une bête donne à la pièce où elle est, en watts : une vache ou un cheval, un
+/// septième de cheminée. Les bêtes des caves, la faune et les volières ne comptent pas.
+pub fn chaleur(kind: &str) -> f32 {
+    match kind.strip_prefix("minecraft:").unwrap_or_default() {
+        "cow" | "mooshroom" | "horse" | "mule" | "donkey" | "camel" | "llama" | "trader_llama" => 300.0,
+        "sheep" | "goat" | "pig" => 100.0,
+        "chicken" | "rabbit" => 10.0,
+        _ => 0.0,
+    }
+}
+
+/// Une tonte tous les quatre jours.
+pub const REPOS_TONTE: i64 = 4 * JOUR;
+/// Une poule nourrie perd une plume tous les deux jours, en automne.
+pub const REPOS_MUE: i64 = 2 * JOUR;
+/// Une bête se brosse une fois par semaine.
+pub const REPOS_BROSSAGE: i64 = 7 * JOUR;
+/// Une champimeuh donne un bol de soupe par jour.
+pub const REPOS_SOUPE: i64 = JOUR;
+
+/// Tics du calendrier à attendre encore, le geste d'avant étant daté `dernier` ; 0 : c'est l'heure.
+/// Une date à venir (calendrier reculé) ne bloque pas la bête.
+pub fn attente(dernier: Option<i64>, repos: i64, maintenant: i64) -> i64 {
+    match dernier.map(|d| maintenant.saturating_sub(d)) {
+        Some(ecoule) if ecoule >= 0 => (repos - ecoule).max(0),
+        _ => 0,
+    }
+}
+
+/// Ce que la brosse tire d'une bête.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Brossage {
+    /// Une fourrure, au printemps : la chèvre perd son poil d'hiver.
+    Fourrure,
+    /// Une laine, toute l'année : le lama.
+    Laine,
+    /// Deux crins, toute l'année : le cheval.
+    Crin,
+    /// La chèvre hors du printemps : son poil tient encore.
+    PasLaSaison,
+}
+
+/// Ce que donne une bête adulte à la brosse ; `None` si elle ne se brosse pas. Sans saisons (module
+/// coupé, autre dimension), la chèvre se brosse toute l'année.
+pub fn brossage(kind: &str, saison: Option<Saison>) -> Option<Brossage> {
+    Some(match kind {
+        "minecraft:goat" if matches!(saison, None | Some(Saison::Printemps)) => Brossage::Fourrure,
+        "minecraft:goat" => Brossage::PasLaSaison,
+        "minecraft:llama" | "minecraft:trader_llama" => Brossage::Laine,
+        "minecraft:horse" => Brossage::Crin,
+        _ => return None,
+    })
+}
+
+/// La poule mue-t-elle ? En automne seulement.
+pub fn mue(kind: &str, saison: Option<Saison>) -> bool {
+    kind == "minecraft:chicken" && saison == Some(Saison::Automne)
 }
 
 /// Conditions d'une bête sur la période écoulée.
@@ -475,7 +588,7 @@ mod tests {
         let couchee = Conditions { litiere: true, ..froid };
         assert_eq!(stress(&vache, 20.0, &couchee, 1.0), 10.0);
         // Elle ne réchauffe que jusqu'au bas du confort, et pas l'été (A4).
-        assert_eq!(temperature_sentie(&vache, &Conditions { litiere: true, ..c(-2.0) }), 0.0);
+        assert_eq!(temperature_sentie(&vache, &Conditions { litiere: true, ..c(vache.confort_bas - 2.0) }), vache.confort_bas);
         assert_eq!(temperature_sentie(&vache, &Conditions { litiere: true, ..c(30.0) }), 30.0);
     }
 
@@ -894,6 +1007,76 @@ mod tests {
         assert_eq!(confort_bas(&mouton, Saison::Hiver, true), mouton.confort_bas + 10.0);
         assert_eq!(confort_bas(&mouton, Saison::Hiver, false), mouton.confort_bas);
         assert_eq!(confort_bas(&mouton, Saison::Printemps, true), mouton.confort_bas);
+    }
+
+    #[test]
+    fn les_plages_de_confort_du_lot_animaux() {
+        // (bête, confort bas et haut avec les rôles, sans eux) : la table du document.
+        for (kind, avec, sans) in [
+            ("minecraft:cow", (-3.0, 24.0), (0.0, 24.0)),
+            ("minecraft:mooshroom", (-3.0, 24.0), (0.0, 24.0)),
+            ("minecraft:sheep", (-8.0, 20.0), (-10.0, 22.0)),
+            ("minecraft:pig", (5.0, 26.0), (8.0, 26.0)),
+            ("minecraft:chicken", (5.0, 28.0), (10.0, 28.0)),
+            ("minecraft:mule", (-15.0, 28.0), (-5.0, 28.0)),
+            ("minecraft:horse", (-5.0, 28.0), (-5.0, 28.0)),
+            ("minecraft:goat", (-15.0, 20.0), (-15.0, 20.0)),
+        ] {
+            let plage = |roles| espece_selon(kind, roles).map(|e| (e.confort_bas, e.confort_haut)).unwrap();
+            assert_eq!((plage(true), plage(false)), (avec, sans), "{kind}");
+            // La survie ne bouge pas, avec ou sans les rôles.
+            let survie = |roles| espece_selon(kind, roles).map(|e| (e.survie_bas, e.survie_haut));
+            assert_eq!(survie(true), survie(false), "{kind}");
+        }
+        assert_eq!(espece_selon("minecraft:pig", true).unwrap().fourrage, Fourrage::Restes);
+        assert_eq!(espece_selon("minecraft:pig", false).unwrap().fourrage, Fourrage::Legumes);
+        assert!(espece_selon("minecraft:zombie", false).is_none());
+    }
+
+    #[test]
+    fn une_couverture_mene_le_cheval_a_moins_quinze() {
+        let cheval = espece("minecraft:horse").unwrap();
+        let couvert = cheval.avec_couverture();
+        assert_eq!((couvert.confort_bas, couvert.confort_haut), (-15.0, 28.0));
+        assert_eq!((couvert.survie_bas, couvert.survie_haut), (cheval.survie_bas, cheval.survie_haut));
+        assert!(stress(&cheval, 0.0, &c(-12.0), 1.0) > 0.0);
+        assert_eq!(stress(&couvert, 0.0, &c(-12.0), 1.0), 0.0);
+        assert!(porte_une_couverture("minecraft:horse") && !porte_une_couverture("minecraft:mule"));
+    }
+
+    #[test]
+    fn la_ration_et_la_chaleur_suivent_la_bete() {
+        // Le foin d'un hiver de 28 jours : 2,6 balles pour la vache, 3,5 pour le cheval, 1,75 au mouton.
+        let balles = |kind| 28.0 * ration(kind) * crate::domaine::reserves::BALLE_PAR_BETE_JOUR;
+        assert_eq!(balles("minecraft:cow"), 2.625);
+        assert_eq!(balles("minecraft:horse"), 3.5);
+        assert_eq!(balles("minecraft:sheep"), 1.75);
+        assert_eq!(ration("minecraft:donkey"), 0.5);
+        assert_eq!((chaleur("minecraft:cow"), chaleur("minecraft:sheep"), chaleur("minecraft:chicken")), (300.0, 100.0, 10.0));
+        // « Un septième de cheminée ».
+        let part = crate::domaine::thermique::PUISSANCE_CHEMINEE / chaleur("minecraft:horse");
+        assert!((6.0..7.5).contains(&part), "{part}");
+        assert_eq!(chaleur("minecraft:zombie"), 0.0);
+    }
+
+    #[test]
+    fn les_soins_ont_leur_repos_et_leur_saison() {
+        assert_eq!(attente(None, REPOS_TONTE, 5), 0, "jamais tondue : elle peut l'être");
+        assert_eq!(attente(Some(0), REPOS_TONTE, 24_000), 3 * 24_000);
+        assert_eq!(attente(Some(0), REPOS_TONTE, 4 * 24_000), 0);
+        assert_eq!(attente(Some(1_000), REPOS_TONTE, 0), 0, "un calendrier reculé ne bloque pas la bête");
+        assert_eq!(attente(Some(i64::MIN), REPOS_MUE, i64::MAX), 0);
+        let printemps = Some(Saison::Printemps);
+        assert_eq!(brossage("minecraft:goat", printemps), Some(Brossage::Fourrure));
+        assert_eq!(brossage("minecraft:goat", Some(Saison::Ete)), Some(Brossage::PasLaSaison));
+        assert_eq!(brossage("minecraft:goat", None), Some(Brossage::Fourrure));
+        assert_eq!(brossage("minecraft:llama", Some(Saison::Hiver)), Some(Brossage::Laine));
+        assert_eq!(brossage("minecraft:horse", printemps), Some(Brossage::Crin));
+        assert_eq!(brossage("minecraft:cow", printemps), None);
+        // Dix poules nourries, un automne de 28 jours : 140 plumes.
+        assert_eq!(10 * 28 * JOUR / REPOS_MUE, 140);
+        assert!(mue("minecraft:chicken", Some(Saison::Automne)));
+        assert!(!mue("minecraft:chicken", printemps) && !mue("minecraft:chicken", None) && !mue("minecraft:parrot", Some(Saison::Automne)));
     }
 
     #[test]

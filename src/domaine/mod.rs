@@ -11,6 +11,7 @@ pub mod corps;
 pub mod cultures;
 pub mod eau;
 pub mod elevage;
+pub mod fumier;
 pub mod hydratation;
 pub mod jour;
 pub mod maladie;

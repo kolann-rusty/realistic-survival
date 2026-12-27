@@ -32,32 +32,66 @@ const ECART_SERVIETTE: i64 = 20;
 
 pub const SERVIETTE: &str = "realistic_survival:towel";
 
-/// Les pools ajoutés à une table de butin du jeu quand elle se charge, ou `None`.
+/// Un objet ajouté au butin d'une bête : de `min` à `max`, 0 ou 1 de plus par niveau de Butin si
+/// `butin` ; `grille` : cuit si la bête brûlait ou si l'arme cuit son butin, comme les viandes du jeu.
+fn pool_de_bete(nom: &str, min: u32, max: u32, butin: bool, grille: bool) -> Value {
+    let mut modifier = vec![json!({"type": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": min, "max": max}})];
+    if grille {
+        modifier.push(json!({"type": "minecraft:furnace_smelt", "condition": {"type": "minecraft:any_of", "terms": [
+            {"type": "minecraft:entity_properties", "entity": "this", "predicate": {"minecraft:flags": {"is_on_fire": true}}},
+            {"type": "minecraft:entity_properties", "entity": "direct_attacker", "predicate": {"minecraft:equipment": {"mainhand":
+                {"predicates": {"minecraft:enchantments": [{"enchantments": "#minecraft:smelts_loot"}]}}}}}
+        ]}}));
+    }
+    if butin {
+        modifier.push(json!({"type": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting",
+                             "count": {"type": "minecraft:uniform", "min": 0.0, "max": 1.0}}));
+    }
+    json!({"rolls": 1, "entries": [{"type": "minecraft:item", "name": nom, "modifier": modifier}]})
+}
+
+/// Ce que chaque bête laisse en plus du jeu (lot « animaux ») : (objet, min, max, Butin, cuit). Les
+/// pools s'ajoutent à ceux du jeu, donc visent les totaux du document : la vache, 1 à 3 bœufs et 0 à 2
+/// cuirs dans le jeu, passe à 2 à 4 et 1 à 3 ; la poule, 0 à 2 plumes, à 1 à 3. Butin ne compte qu'une
+/// fois : ces pièces-là l'ont déjà dans la table du jeu.
+fn chutes_du_lot(bete: &str) -> &'static [(&'static str, u32, u32, bool, bool)] {
+    match bete {
+        "cow" | "mooshroom" => &[("minecraft:beef", 1, 1, false, true), ("minecraft:leather", 1, 1, false, false)],
+        "pig" => &[(SAINDOUX, 1, 2, true, false)],
+        "chicken" => &[("minecraft:feather", 1, 1, false, false)],
+        "goat" => &[(CHEVRE, 1, 2, true, true)],
+        _ => &[],
+    }
+}
+
+/// Le saindoux du cochon et la viande de chèvre (lot « animaux »).
+pub const SAINDOUX: &str = "realistic_survival:lard";
+pub const CHEVRE: &str = "realistic_survival:goat_meat";
+
+/// Les pools ajoutés à une table de butin du jeu quand elle se charge, ou `None`. `roles` : les rôles
+/// des bêtes (`[elevage] roles`) ; coupés, seulement la fourrure d'avant.
 ///
 /// Format des tables de 26.x, relevé sur celles du jeu (`data/minecraft/loot_table/`) : une
 /// condition s'écrit `condition` avec sa clé `type`, une fonction `modifier` avec sa clé `type`.
 /// L'ancien format (`conditions`, `functions`) n'est pas lu : le pool tombe sans un mot (essai
 /// du 14/12/2026, aucune graine de lin en 260 tirages).
-pub fn pools_ajoutes(id: &str) -> Option<Vec<Value>> {
-    if let Some(bete) = id.strip_prefix("minecraft:entities/")
-        && ANIMAUX_A_FOURRURE.contains(&bete)
-    {
-        // Le lapin laisse déjà sa peau : 0 ou 1 fourrure seulement (revue E11).
-        let (min, max) = if bete == "rabbit" { (0, 1) } else { (1, 2) };
-        return Some(vec![json!({
-            "rolls": 1,
-            "entries": [{
-                "type": "minecraft:item",
-                "name": "realistic_survival:fur",
-                "modifier": [
-                    {"type": "minecraft:set_count",
-                     "count": {"type": "minecraft:uniform", "min": min, "max": max}},
-                    {"type": "minecraft:enchanted_count_increase",
-                     "enchantment": "minecraft:looting",
-                     "count": {"type": "minecraft:uniform", "min": 0.0, "max": 1.0}}
-                ]
-            }]
-        })]);
+pub fn pools_ajoutes(id: &str, roles: bool) -> Option<Vec<Value>> {
+    if let Some(bete) = id.strip_prefix("minecraft:entities/") {
+        let mut pools = Vec::new();
+        if ANIMAUX_A_FOURRURE.contains(&bete) {
+            let (min, max) = match bete {
+                // Le lapin laisse déjà sa peau : 0 ou 1 fourrure seulement (revue E11).
+                "rabbit" => (0, 1),
+                // La fourrure à risque : l'ours en donne 3 à 4 (lot « animaux »).
+                "polar_bear" if roles => (3, 4),
+                _ => (1, 2),
+            };
+            pools.push(pool_de_bete("realistic_survival:fur", min, max, true, false));
+        }
+        if roles {
+            pools.extend(chutes_du_lot(bete).iter().map(|&(nom, min, max, butin, grille)| pool_de_bete(nom, min, max, butin, grille)));
+        }
+        return (!pools.is_empty()).then_some(pools);
     }
     if !TABLES_D_HERBE.contains(&id) {
         return None;
@@ -139,8 +173,8 @@ pub fn filtrer_chute(host: &mut dyn ServerHost, contexte: &mod_api::LootDrops<'_
 /// Hook `loot_table_load` : ajoute les pools du mod à une table qui se charge. `existe` dit si un
 /// objet est au registre : un pool qui nomme un objet absent (contenu du mod refusé) n'est pas
 /// ajouté, pour que la table du jeu reste valable (revue S1 du lot D).
-pub fn completer_butin(id: &str, table: &mut Value, existe: &dyn Fn(&str) -> bool) {
-    let Some(mut ajouts) = pools_ajoutes(id) else {
+pub fn completer_butin(id: &str, table: &mut Value, roles: bool, existe: &dyn Fn(&str) -> bool) {
+    let Some(mut ajouts) = pools_ajoutes(id, roles) else {
         return;
     };
     ajouts.retain(|pool| noms_du_pool(pool).iter().all(|n| existe(n)));
@@ -253,6 +287,13 @@ pub fn infobulle_traduite(id: &str) -> Option<&'static str> {
         SERVIETTE => "towel",
         "realistic_survival:fur" => "fur",
         "realistic_survival:flax" => "flax",
+        // Lot « animaux ».
+        SAINDOUX => "lard",
+        "realistic_survival:linen_cloth" => "linen_cloth",
+        crate::jeu::produits::CRIN => "horsehair",
+        crate::jeu::produits::COUVERTURE => "horse_blanket",
+        crate::jeu::produits::BROSSE if crate::jeu::etat::reglages().roles_des_betes => "brush",
+        crate::jeu::fumier::FUMIER => "manure",
         // Lot A2 : les vêtements du mod (leurs valeurs, et celles des doublures et de l'enduit,
         // viennent de `jeu::vetements::infobulle`).
         "realistic_survival:linen_shirt"
@@ -394,12 +435,29 @@ pub fn blocs() -> Vec<mod_api::Block> {
     let socle = [2.0 / 16.0, 0.0, 2.0 / 16.0, 14.0 / 16.0, 6.0 / 16.0, 14.0 / 16.0];
     let corps_pompe = [5.0 / 16.0, 6.0 / 16.0, 5.0 / 16.0, 11.0 / 16.0, 1.0, 11.0 / 16.0];
     pompe.shapes = Some(BlockShapes { properties: Vec::new(), values: BTreeMap::new(), default: Some(vec![socle, corps_pompe]) });
-    let mut tous = vec![bouilloire, sel_gemme];
+    let mut tous = vec![bouilloire, sel_gemme, fumier()];
     tous.extend(foyers);
     tous.push(pompe);
     tous.extend(blocs_des_champs());
     tous.extend(blocs_des_reserves());
     tous
+}
+
+/// Lot « animaux » : le fumier, un bloc plein qui se prend à la pelle. Son état garde le jour de sa pose
+/// (`domaine::fumier`) ; ses tics aléatoires le marquent, puis le rendent à la terre.
+fn fumier() -> mod_api::Block {
+    use std::collections::BTreeMap;
+    let mut b = mod_api::Block::new(crate::jeu::fumier::FUMIER, "minecraft:coarse_dirt");
+    b.properties = mod_api::BlockProperties {
+        hardness: Some(0.5),
+        random_ticks: Some(mod_api::RandomTicks::All(true)),
+        ..mod_api::BlockProperties::default()
+    };
+    let etats = crate::domaine::fumier::etats();
+    b.default_state = BTreeMap::from([(crate::jeu::fumier::PROPRIETE.to_string(), etats[0].clone())]);
+    b.state_properties =
+        BTreeMap::from([(crate::jeu::fumier::PROPRIETE.to_string(), mod_api::BlockStateProperty::Enum { values: etats })]);
+    b
 }
 
 /// Lot E : la meule, le tonneau, le séchoir, le râtelier et la litière. Leurs formes sont les
@@ -534,16 +592,49 @@ mod tests {
     #[test]
     fn les_animaux_a_fourrure_en_laissent_et_pas_les_autres() {
         for bete in ANIMAUX_A_FOURRURE {
-            let pools = pools_ajoutes(&format!("minecraft:entities/{bete}")).unwrap();
+            let pools = pools_ajoutes(&format!("minecraft:entities/{bete}"), true).unwrap();
             assert_eq!(pools[0]["entries"][0]["name"], "realistic_survival:fur");
         }
-        assert!(pools_ajoutes("minecraft:entities/cow").is_none());
-        assert!(pools_ajoutes("minecraft:blocks/stone").is_none());
+        assert!(pools_ajoutes("minecraft:entities/zombie", true).is_none());
+        assert!(pools_ajoutes("minecraft:blocks/stone", true).is_none());
+    }
+
+    #[test]
+    fn chaque_bete_laisse_ce_que_dit_le_document() {
+        // (bête, objet, ce que laisse le jeu, total voulu) ; les tables du jeu ont été relevées dans la
+        // version 26.4.1.
+        for (bete, objet, jeu, total) in [
+            ("cow", "minecraft:beef", (1, 3), (2, 4)),
+            ("mooshroom", "minecraft:beef", (1, 3), (2, 4)),
+            ("cow", "minecraft:leather", (0, 2), (1, 3)),
+            ("chicken", "minecraft:feather", (0, 2), (1, 3)),
+            ("pig", SAINDOUX, (0, 0), (1, 2)),
+            ("goat", CHEVRE, (0, 0), (1, 2)),
+            ("goat", "realistic_survival:fur", (0, 0), (1, 2)),
+            ("polar_bear", "realistic_survival:fur", (0, 0), (3, 4)),
+            ("wolf", "realistic_survival:fur", (0, 0), (1, 2)),
+        ] {
+            let pools = pools_ajoutes(&format!("minecraft:entities/{bete}"), true).unwrap();
+            let e = pools.iter().map(|p| &p["entries"][0]).find(|e| e["name"] == objet).unwrap_or_else(|| panic!("{bete} {objet}"));
+            let compte = &e["modifier"][0]["count"];
+            let borne = |b: &str| compte[b].as_u64().unwrap();
+            assert_eq!((jeu.0 + borne("min"), jeu.1 + borne("max")), total, "{bete} {objet}");
+            let types: Vec<&str> = e["modifier"].as_array().unwrap().iter().filter_map(|m| m["type"].as_str()).collect();
+            // Butin compte une fois : par la table du jeu, ou par la nôtre s'il n'y en a pas.
+            assert_eq!(types.contains(&"minecraft:enchanted_count_increase"), jeu == (0, 0), "{bete} {objet}");
+            let viande = objet == "minecraft:beef" || objet == CHEVRE;
+            assert_eq!(types.contains(&"minecraft:furnace_smelt"), viande, "{bete} {objet}");
+        }
+        // Rôles coupés : la fourrure d'avant, et rien d'autre.
+        assert!(pools_ajoutes("minecraft:entities/cow", false).is_none());
+        let ours = pools_ajoutes("minecraft:entities/polar_bear", false).unwrap();
+        assert_eq!(ours[0]["entries"][0]["modifier"][0]["count"]["max"], 2);
+        assert_eq!(pools_ajoutes("minecraft:entities/goat", false).unwrap().len(), 1);
     }
 
     #[test]
     fn l_herbe_des_plaines_donne_des_graines_de_lin_sauf_a_la_cisaille() {
-        let pools = pools_ajoutes("minecraft:blocks/short_grass").unwrap();
+        let pools = pools_ajoutes("minecraft:blocks/short_grass", true).unwrap();
         let p = &pools[0];
         assert_eq!(p["entries"][0]["name"], "realistic_survival:flax_seeds");
         let c = &p["condition"]["terms"];
@@ -564,10 +655,10 @@ mod tests {
     #[test]
     fn l_herbe_et_les_fougeres_donnent_orge_ou_seigle_filtres_par_le_biome() {
         // l'herbe : le lin d'abord, puis l'orge ou le seigle ; les fougères : l'orge ou le seigle
-        let herbe = pools_ajoutes("minecraft:blocks/short_grass").unwrap();
+        let herbe = pools_ajoutes("minecraft:blocks/short_grass", true).unwrap();
         assert_eq!(herbe.len(), 2);
         for table in ["minecraft:blocks/fern", "minecraft:blocks/large_fern"] {
-            let p = pools_ajoutes(table).unwrap();
+            let p = pools_ajoutes(table, true).unwrap();
             assert_eq!(p.len(), 1, "{table}");
             assert_eq!(p[0], herbe[1]);
         }
@@ -594,22 +685,22 @@ mod tests {
     fn les_pools_s_ajoutent_sans_effacer_ceux_du_jeu() {
         let tout = |_: &str| true;
         let mut table = json!({"type": "minecraft:entity", "pools": [{"rolls": 1}], "random_sequence": "x"});
-        completer_butin("minecraft:entities/fox", &mut table, &tout);
+        completer_butin("minecraft:entities/fox", &mut table, true, &tout);
         assert_eq!(table["pools"].as_array().unwrap().len(), 2);
         assert_eq!(table["random_sequence"], "x");
         let mut vide = json!({"type": "minecraft:entity"});
-        completer_butin("minecraft:entities/wolf", &mut vide, &tout);
+        completer_butin("minecraft:entities/wolf", &mut vide, true, &tout);
         assert_eq!(vide["pools"].as_array().unwrap().len(), 1);
         let mut autre = json!({"pools": []});
-        completer_butin("minecraft:entities/zombie", &mut autre, &tout);
+        completer_butin("minecraft:entities/zombie", &mut autre, true, &tout);
         assert!(autre["pools"].as_array().unwrap().is_empty());
         // un objet absent du registre : son pool n'est pas ajouté, la table du jeu reste entière
         let sans_orge = |n: &str| !n.contains("barley");
         let mut herbe = json!({"pools": [{"rolls": 1}]});
-        completer_butin("minecraft:blocks/short_grass", &mut herbe, &sans_orge);
+        completer_butin("minecraft:blocks/short_grass", &mut herbe, true, &sans_orge);
         assert_eq!(herbe["pools"].as_array().unwrap().len(), 2); // celui du jeu et le lin
         let mut fougere = json!({"pools": [{"rolls": 1}]});
-        completer_butin("minecraft:blocks/fern", &mut fougere, &sans_orge);
+        completer_butin("minecraft:blocks/fern", &mut fougere, true, &sans_orge);
         assert_eq!(fougere["pools"].as_array().unwrap().len(), 1);
     }
 
@@ -631,8 +722,9 @@ mod tests {
         for table in [
             "minecraft:blocks/short_grass", "minecraft:blocks/tall_grass", "minecraft:blocks/fern",
             "minecraft:blocks/large_fern", "minecraft:entities/fox", "minecraft:entities/rabbit",
+            "minecraft:entities/goat", "minecraft:entities/pig", "minecraft:entities/cow",
         ] {
-            for pool in pools_ajoutes(table).unwrap() {
+            for pool in pools_ajoutes(table, true).unwrap() {
                 noms.extend(noms_du_pool(&pool).iter().map(|s| s.to_string()));
             }
         }
@@ -654,9 +746,9 @@ mod tests {
 
     #[test]
     fn le_lapin_laisse_moins_de_fourrure_que_le_loup() {
-        let lapin = pools_ajoutes("minecraft:entities/rabbit").unwrap();
+        let lapin = pools_ajoutes("minecraft:entities/rabbit", true).unwrap();
         assert_eq!(lapin[0]["entries"][0]["modifier"][0]["count"]["max"], 1);
-        let loup = pools_ajoutes("minecraft:entities/wolf").unwrap();
+        let loup = pools_ajoutes("minecraft:entities/wolf", true).unwrap();
         assert_eq!(loup[0]["entries"][0]["modifier"][0]["count"]["max"], 2);
     }
 
@@ -675,12 +767,17 @@ mod tests {
             // Lot E : réserves et élevage.
             "millstone", "cask", "drying_rack", "hay_rack", "bedding", "jar", "flour", "cheese", "salted_meat",
             "salted_fish", "smoked_meat", "smoked_fish", "jerky", "dried_fruit", "preserves",
+            // Lot « animaux ».
+            "lard", "linen_cloth", "horsehair", "horse_blanket", "manure",
         ] {
             let cle = infobulle_traduite(&format!("realistic_survival:{id}")).unwrap();
             let cle = format!("infobulle.realistic_survival.{cle}");
             assert!(fr[&cle].is_string() && en[&cle].is_string(), "{cle}");
         }
         assert!(infobulle_traduite("minecraft:bread").is_none());
+        for cle in ["brush", "viande_de"].map(|c| format!("infobulle.realistic_survival.{c}")) {
+            assert!(fr[&cle].is_string() && en[&cle].is_string(), "{cle}");
+        }
         // Les lignes de fraîcheur (lot E).
         for cle in ["fraicheur_jours", "fraicheur_moins_d_un_jour", "fraicheur_avarie"] {
             let cle = format!("infobulle.realistic_survival.{cle}");
@@ -696,9 +793,10 @@ mod tests {
         let source = include_str!("reserves.rs").to_string()
             + include_str!("../domaine/reserves.rs")
             + include_str!("fraicheur.rs")
-            + include_str!("serveur.rs");
+            + include_str!("serveur.rs")
+            + include_str!("produits.rs");
         let mut cles: Vec<&str> = Vec::new();
-        for prefixe in ["\"tonneau_", "\"sechoir_", "\"ratelier_", "\"meule_", "\"reserves_", "\"aliment_"] {
+        for prefixe in ["\"tonneau_", "\"sechoir_", "\"ratelier_", "\"meule_", "\"reserves_", "\"aliment_", "\"brosse_", "\"soupe_", "\"laine_", "\"couverture_"] {
             let mut reste = source.as_str();
             while let Some(i) = reste.find(prefixe) {
                 reste = &reste[i + 1..];
@@ -716,8 +814,8 @@ mod tests {
 
     #[test]
     fn l_herbe_haute_aussi_et_le_butin_ajoute_une_fourrure_au_plus_par_niveau() {
-        assert!(pools_ajoutes("minecraft:blocks/tall_grass").is_some());
-        let f = &pools_ajoutes("minecraft:entities/fox").unwrap()[0]["entries"][0]["modifier"][1];
+        assert!(pools_ajoutes("minecraft:blocks/tall_grass", true).is_some());
+        let f = &pools_ajoutes("minecraft:entities/fox", true).unwrap()[0]["entries"][0]["modifier"][1];
         assert_eq!(f["enchantment"], "minecraft:looting");
         assert_eq!(f["count"]["max"], 1.0);
     }
@@ -780,13 +878,14 @@ mod tests {
             ("drying_rack", include_str!("../../data/realistic_survival/loot_table/blocks/drying_rack.json")),
             ("hay_rack", include_str!("../../data/realistic_survival/loot_table/blocks/hay_rack.json")),
             ("bedding", include_str!("../../data/realistic_survival/loot_table/blocks/bedding.json")),
+            ("manure", include_str!("../../data/realistic_survival/loot_table/blocks/manure.json")),
         ] {
             let v: Value = mod_api::serde_json::from_str(texte).unwrap();
             assert_eq!(ancien_format(&v, nom), None);
             assert!(v["pools"].as_array().is_some_and(|p| !p.is_empty()), "{nom}");
         }
-        for bete in ["fox", "rabbit", "wolf"] {
-            let pools = pools_ajoutes(&format!("minecraft:entities/{bete}")).unwrap();
+        for bete in ["fox", "rabbit", "wolf", "goat", "cow", "pig", "chicken"] {
+            let pools = pools_ajoutes(&format!("minecraft:entities/{bete}"), true).unwrap();
             assert_eq!(ancien_format(&Value::Array(pools), bete), None);
         }
         // l'ancien format est bien repéré

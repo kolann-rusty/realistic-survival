@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": "realistic_survival:cooked_goat_meat",
+  "result": {
+    "id": "realistic_survival:smoked_meat",
+    "components": {
+      "minecraft:food": {
+        "nutrition": 6,
+        "saturation": 9.6
+      },
+      "minecraft:custom_data": {
+        "realistic_survival:viande": "realistic_survival:goat_meat"
+      }
+    }
+  }
+}

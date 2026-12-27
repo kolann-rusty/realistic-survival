@@ -10,6 +10,7 @@
 
 use crate::domaine::corps::{self, EtatCorps};
 use crate::domaine::cultures;
+use crate::domaine::fumier;
 use crate::domaine::hydratation;
 use crate::domaine::maladie::SEUIL_MANQUE;
 use crate::domaine::nutrition::{self, GROUPES};
@@ -222,7 +223,7 @@ pub fn carte_soif(e: &EtatJoueur, r: &Reglages, l: &Langue) -> Carte {
 }
 
 /// Une ligne de la carte Nutrition : « Glucides 55 % », « ! Protéines 26 % : bientôt en manque »,
-/// « ! Glucides 12 % : en manque », « Végétaux 26 % : pas de cœur doré ».
+/// « ! Glucides 12 % : en manque ».
 pub fn ligne_nutrition(groupe: usize, v: f32, l: &Langue) -> (String, Ton) {
     let v = if v.is_finite() { v.clamp(0.0, 100.0) } else { 0.0 };
     let nom = majuscule(&l.texte(langue::CLES_GROUPES[groupe.min(GROUPES.len() - 1)]));
@@ -474,6 +475,7 @@ fn effet_du_manque(groupe: usize, l: &Langue) -> String {
     match groupe {
         0 => l.texte("manque_glucides"),
         1 => l.texte("manque_proteines"),
+        2 => l.texte("manque_vegetaux"),
         3 => l.texte("manque_graisses"),
         _ => String::new(),
     }
@@ -519,6 +521,10 @@ pub fn page_saison(e: &EtatJoueur, r: &Reglages, d: &Date, ciel: Option<CielVu>,
             Bloc::Texte(l.remplir(
                 "regle_voile",
                 &[&deg(cultures::PROTECTION_VOILE), &pourcent_de(cultures::PERTE_POUSSE_VOILE)],
+            )),
+            Bloc::Texte(l.remplir(
+                "regle_couche_chaude",
+                &[&deg(cultures::PROTECTION_COUCHE_CHAUDE), &fumier::JOURS_DE_CHALEUR.to_string()],
             )),
             Bloc::Texte(l.remplir("regle_ombriere", &[&deg(cultures::PROTECTION_OMBRIERE)])),
             // Les quatre morts, et ce qu'il en reste (revue E1 du lot D).
@@ -627,6 +633,7 @@ mod tests {
         assert_eq!(sa[0], format!("Cultures{NB}: hors de leur plage (gel, chaleur), elles perdent un stade une fois sur 4."));
         assert_eq!(sa[1], format!("Paillage{NB}: +3{NB}°C"));
         assert_eq!(sa[2], format!("Voile d'hivernage{NB}: +4{NB}°C, pousse -20{NB}%"));
+        assert_eq!(sa[3], format!("Fumier sous le champ{NB}: +5{NB}°C pendant 10 jours"));
         // conseils calculés : le froid d'après le seuil du blé, l'automne, la chaleur
         let ble = plage("minecraft:wheat").unwrap();
         let gel = conseil_cultures(ble.gel, Saison::Printemps, &fr);
@@ -737,13 +744,13 @@ mod tests {
         assert_eq!(c.titre, "Nutrition");
         assert_eq!(c.lignes[0], (format!("Glucides 55{NB}%"), Ton::Normal));
         assert_eq!(c.lignes[1], (format!("! Protéines 26{NB}%{NB}: bientôt en manque"), Ton::Carence));
-        assert_eq!(c.lignes[2], (format!("Végétaux 26{NB}%{NB}: pas de cœur doré"), Ton::Normal));
+        assert_eq!(c.lignes[2], (format!("! Végétaux 26{NB}%{NB}: bientôt en manque"), Ton::Carence));
         assert_eq!(c.lignes[3], (format!("! Graisses 12{NB}%{NB}: en manque"), Ton::Carence));
         let en = carte_nutrition(&e, &anglais());
         // En anglais, pas d'espace avant « % ».
         assert_eq!(en.lignes[0], ("Carbohydrates 55%".into(), Ton::Normal));
         assert_eq!(en.lignes[1], ("! Proteins 26%: running low".into(), Ton::Carence));
-        assert_eq!(en.lignes[2], ("Vegetables 26%: no golden heart".into(), Ton::Normal));
+        assert_eq!(en.lignes[2], ("! Vegetables 26%: running low".into(), Ton::Carence));
         assert_eq!(en.lignes[3], ("! Fats 12%: lacking".into(), Ton::Carence));
     }
 

@@ -285,6 +285,8 @@ fn famille_du_nom(nom: &str) -> Famille {
             "dirt"
                 | "grass_block"
                 | "coarse_dirt"
+                // Le fumier du mod (lot « animaux ») isole comme la terre.
+                | "realistic_survival:manure"
                 | "podzol"
                 | "mycelium"
                 | "rooted_dirt"
@@ -653,6 +655,8 @@ pub struct Air {
     pub volume: u32,
     /// Puissance des sources versée dans ce volume (feux, lampes, bougies ; négative pour la glace d'âme), en W.
     pub puissance: f32,
+    /// Chaleur des bêtes dans ce volume, en W.
+    pub betes: f32,
     /// Le soleil entre par des vitres et chauffe ce volume.
     pub vitrage: bool,
     /// Qualité de l'air de ce volume, de 0 à 100 % (§8.4).
@@ -770,6 +774,9 @@ pub struct Zone {
     /// chaque reclassement, qui refait les pièces.
     plantes_notees: Vec<([i32; 3], f32)>,
     occupants_notes: Vec<[i32; 3]>,
+    /// Les bêtes et la chaleur qu'elles donnent, en watts, notées par le jeu toutes les 10 s : relues à
+    /// chaque pas, elles suivent la pièce où elles sont (lot « animaux »).
+    betes_notees: Vec<([i32; 3], f32)>,
     tampons: Tampons,
 }
 
@@ -814,6 +821,7 @@ impl Zone {
             gel: HashMap::new(),
             plantes_notees: Vec::new(),
             occupants_notes: Vec::new(),
+            betes_notees: Vec::new(),
             tampons: Tampons::default(),
         };
         for i in 0..n {
@@ -942,6 +950,7 @@ impl Zone {
             piece: !p.exterieure,
             volume: p.volume,
             puissance: p.puissance,
+            betes: self.chaleur_des_betes(self.piece_de[i]),
             vitrage: p.soleil > 0.0,
             qualite: p.air,
             close: p.close(),
@@ -1457,6 +1466,14 @@ impl Zone {
             .map(|i| self.piece_de[i])
             .unwrap_or(AUCUNE);
         self.fuites_des_trous(c.t_dehors, &mut tp.g_piece, &mut tp.gt_piece);
+        // Les bêtes chauffent leur pièce comme le joueur la sienne ; dehors, leur chaleur se perd.
+        for &(pos, watts) in &self.betes_notees {
+            if let Some(i) = self.indice_de(pos)
+                && let Some(gt) = tp.gt_piece.get_mut(self.piece_de[i] as usize)
+            {
+                *gt += watts;
+            }
+        }
         for (k, p) in self.pieces.iter_mut().enumerate() {
             if p.exterieure {
                 p.t = c.t_dehors;
@@ -1841,6 +1858,23 @@ impl Zone {
                 self.occupants_notes.push(pos);
             }
         }
+    }
+
+    /// Les bêtes de la zone et la chaleur de chacune, en watts ; une position hors de l'air ou une
+    /// puissance illisible ne compte pas.
+    pub fn noter_betes(&mut self, betes: &[([i32; 3], f32)]) {
+        self.betes_notees.clear();
+        for &(pos, watts) in betes {
+            if watts.is_finite() && watts > 0.0 && self.indice_de(pos).is_some_and(|i| self.blocs[i].est_air()) {
+                self.betes_notees.push((pos, watts));
+            }
+        }
+    }
+
+    /// La chaleur que les bêtes donnent à la pièce `k`, en watts.
+    fn chaleur_des_betes(&self, k: u32) -> f32 {
+        let ici = |pos: &[i32; 3]| self.indice_de(*pos).is_some_and(|i| self.piece_de[i] == k);
+        self.betes_notees.iter().filter(|(pos, _)| ici(pos)).map(|(_, w)| w).sum()
     }
 
     /// Plantes à `rayon` blocs au plus de `centre` (boîte), pour l'air du lieu.
@@ -3535,6 +3569,30 @@ mod tests {
         z.pas_air(1.0);
         let attendu = avant + (0.5 - 0.6) * 100.0 / volume + qualite::FUITE * (50.0 - avant);
         assert!((z.air_a(TETE).unwrap().qualite - attendu).abs() < 0.01);
+    }
+
+    #[test]
+    fn une_vache_rechauffe_son_etable_et_pas_le_dehors() {
+        let c = Conditions::calmes(-5.0, 10.0);
+        let etable = |betes: &[([i32; 3], f32)]| {
+            let mut z = zone(maison("stone", None, "stone"), &c);
+            z.noter_betes(betes);
+            z.avancer_longtemps(&c, 1_200.0, None);
+            z.air_a(TETE).unwrap()
+        };
+        let vide = etable(&[]);
+        let une = etable(&[(TETE, 300.0)]);
+        let deux = etable(&[(TETE, 300.0), ([1, 1, 1], 300.0)]);
+        assert!(vide.piece && vide.betes == 0.0 && une.betes == 300.0 && deux.betes == 600.0);
+        assert!(une.t > vide.t + 0.5, "{} contre {}", une.t, vide.t);
+        assert!(deux.t > une.t + 0.4, "{} contre {}", deux.t, une.t);
+        // Une bête dehors, dans un mur, hors de la zone ou de puissance illisible ne chauffe rien.
+        let ailleurs = etable(&[([7, 6, 7], 300.0), ([60, 0, 0], 300.0), (TETE, f32::NAN), (TETE, -50.0)]);
+        assert!((ailleurs.t - vide.t).abs() < 1e-3, "{} contre {}", ailleurs.t, vide.t);
+        // Elle respire aussi : son occupant se note à part (`noter_occupants`).
+        assert_eq!(une.puissance, vide.puissance, "les bêtes ne sont pas des feux");
+        // Le fumier du mod isole comme la terre.
+        assert_eq!(b("realistic_survival:manure").famille, Some(Famille::Terre));
     }
 
     /// Revue F1 : une galerie de mine coupée par le bord de la zone n'est pas une pièce close ; ses

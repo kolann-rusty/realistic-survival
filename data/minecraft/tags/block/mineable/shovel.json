@@ -4,6 +4,10 @@
     {
       "id": "realistic_survival:mulch",
       "required": false
+    },
+    {
+      "id": "realistic_survival:manure",
+      "required": false
     }
   ]
 }

@@ -17,6 +17,8 @@ from blocs import (plante, fleur_lin, BLOCS, FER_BOUILLOIRE, CHENE, CHENE_V, SEL
                    POELE_PORTE_ETEINTE, CUIVRE, epi, ORGE_JEUNE, ORGE_MUR, SEIGLE_JEUNE, SEIGLE_MUR,
                    CULTURE_MORTE, CULTURE_MORTE_FANEE, PAILLAGE, PAILLAGE_COTE, VOILE, OMBRIERE_TOILE, ETATS)
 
+import dessins_animaux  # noqa: E402  (à côté de ce script)
+
 NS = "realistic_survival"
 DATA = MOD / "data" / NS
 ASSETS = MOD / "assets" / NS
@@ -376,6 +378,9 @@ def ecrire_dessin_d_objet(ident, dessin):
            {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{ident}"}})
     dest = ASSETS / "textures" / "item" / f"{ident}.png"
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if hasattr(dessin, "save"):  # dessiné par un script de `outils/` (lot « animaux »)
+        dessin.save(dest)
+        return
     shutil.copyfile(OBJETS / "textures" / f"{dessin}.png", dest)
 
 
@@ -1002,7 +1007,9 @@ def blocs_d():
         })
     tags = MOD / "data" / "minecraft" / "tags"
     # La terre paillée se prend à la pelle, comme la terre labourée.
-    ecrire(tags / "block" / "mineable" / "shovel.json", {"replace": False, "values": facultatifs([f"{NS}:mulch"])})
+    # Le fumier aussi (lot « animaux »).
+    ecrire(tags / "block" / "mineable" / "shovel.json",
+           {"replace": False, "values": facultatifs([f"{NS}:mulch", f"{NS}:manure"])})
     ecrire(DATA / "tags" / "item" / "cereales_rustiques.json",
            {"replace": False, "values": facultatifs([f"{NS}:barley", f"{NS}:rye"])})
     # La terre paillée fait pousser comme une terre humide (F1 : `SolPaille::is_fertile`), et porte
@@ -1315,6 +1322,8 @@ SOURCES_E = [
     ("minecraft:sweet_berries", None, "Fruit", 3, 1.0, None),
     ("minecraft:glow_berries", None, "Fruit", 3, 1.0, None),
     ("minecraft:melon_slice", None, "Fruit", 3, 1.8, None),
+    # Lot « animaux ». Toujours à la fin : un tonneau ou un séchoir garde le rang de sa source.
+    (f"{NS}:goat_meat", "Viande", "Viande", 6, 9.6, f"{NS}:cooked_goat_meat"),
 ]
 
 
@@ -1373,11 +1382,13 @@ def recettes_e():
     for ancien in ("smoked_meat", "smoked_fish"):
         (DATA / "recipe" / f"{ancien}.json").unlink(missing_ok=True)
         (DATA / "advancement" / "recipes" / "misc" / f"{ancien}.json").unlink(missing_ok=True)
-    for _, sale, _, faim, sat, cuit in SOURCES_E:
+    for cru, sale, _, faim, sat, cuit in SOURCES_E:
         if cuit:
             produit = "smoked_meat" if sale == "Viande" else "smoked_fish"
             fumage(f"{produit}_from_{cuit.split(':')[1]}", cuit, f"{NS}:{produit}",
-                   {"minecraft:food": {"nutrition": faim, "saturation": sat}})
+                   # La viande crue d'origine (`reserves::CLE_VIANDE`) : la réserve nourrit comme elle.
+                   {"minecraft:food": {"nutrition": faim, "saturation": sat},
+                    "minecraft:custom_data": {f"{NS}:viande": cru}})
 
 
 # ---------------------------------------------------------------- lot A2, vêtements (15/12/2026)
@@ -2482,9 +2493,10 @@ def onglets():
     """Les onglets du mode créatif de chaque objet et bloc du mod, tirés de leurs déclarations, pour
     le code (`contenu::remplir_onglet`)."""
     par_onglet = {}
-    entrees = [(o[0], o[-1]) for o in OBJETS_A1 + OBJETS_B + OBJETS_C + OBJETS_D + OBJETS_E]
+    entrees = [(o[0], o[-1]) for o in OBJETS_A1 + OBJETS_B + OBJETS_C + OBJETS_D + OBJETS_E + OBJETS_ANIMAUX]
     entrees += [(v[0], COMBAT) for v in VETEMENTS_A2]
     entrees += list(BLOCS_B.items()) + list(BLOCS_C.items()) + list(BLOCS_E.items())
+    entrees += list(BLOCS_ANIMAUX.items())
     for ident, onglet in entrees:
         par_onglet.setdefault(onglet, []).append(f"{NS}:{ident}")
     # Un fichier Rust : la construction du jeu ne recopie que les sources Rust du mod.
@@ -2498,6 +2510,160 @@ def onglets():
     ancien = MOD / "src" / "jeu" / "onglets.json"
     if ancien.exists():
         ancien.unlink()
+
+
+# ---------------------------------------------------------------- lot « animaux » (27/12/2026)
+
+# Un rôle par bête : `docs/conception-cartes/animaux.md`. Les butins sont dans le code
+# (`contenu::chutes_du_lot`), les apports et les rations dans le domaine ; les dessins, dans
+# `outils/dessins_animaux.py`. La toile de lin et la doublure de duvet servent aussi au couchage.
+OBJETS_ANIMAUX = [
+    ("goat_meat", "minecraft:leather", 64, aliment(2, 1.2), dessins_animaux.objet("goat_meat"),
+     "Chèvre crue", "Raw Goat", NOURRITURE),
+    ("cooked_goat_meat", "minecraft:leather", 64, aliment(6, 9.6), dessins_animaux.objet("cooked_goat_meat"),
+     "Chèvre rôtie", "Cooked Goat", NOURRITURE),
+    ("lard", "minecraft:sugar", None, {}, dessins_animaux.objet("lard"), "Saindoux", "Lard", INGREDIENTS),
+    ("linen_cloth", "minecraft:leather", None, {}, dessins_animaux.objet("linen_cloth"), "Toile de lin", "Linen Cloth",
+     INGREDIENTS),
+    ("down_lining", "minecraft:leather", 16, {}, dessins_animaux.objet("down_lining"), "Doublure de duvet", "Down Lining",
+     INGREDIENTS),
+    ("horsehair", "minecraft:string", None, {}, dessins_animaux.objet("horsehair"), "Crin de cheval", "Horsehair",
+     INGREDIENTS),
+    # Une couverture se met à la place de l'armure du cheval (`produits::couvrir`).
+    ("horse_blanket", "minecraft:leather", 1,
+     {"minecraft:equippable": {"slot": "body", "equip_sound": "minecraft:item.armor.equip_leather",
+                               "asset_id": f"{NS}:horse_blanket", "allowed_entities": ["minecraft:horse"],
+                               "damage_on_hurt": False}},
+     dessins_animaux.objet("horse_blanket"), "Couverture de cheval", "Horse Blanket", OUTILS),
+]
+BLOCS_ANIMAUX = {"manure": NATURELS}
+
+MESSAGES_ANIMAUX = {
+    "laine_courte": ("Laine trop courte : à tondre dans %s jours environ.", "Wool too short: ready to shear in about %s days."),
+    "brosse_faite": ("Brossé.", "Brushed."),
+    "brosse_saison": ("Sa fourrure tient encore : brossez-la au printemps.", "Its fur still holds: brush it in spring."),
+    "brosse_sauvage": ("Trop sauvage pour se laisser brosser : apprivoisez-le d'abord.",
+                       "Too wild to be brushed: tame it first."),
+    "brosse_attente": ("Déjà brossé : à reprendre dans %s jours environ.", "Already brushed: ready again in about %s days."),
+    "brosse_stress": ("Trop stressé pour se laisser brosser : %s.", "Too stressed to be brushed: %s."),
+    "soupe_attente": ("Plus de soupe aujourd'hui : un bol dans %s h de jeu environ.",
+                      "No more stew today: a bowl in about %s in-game h."),
+    "couverture_mise": ("Couverture mise : %s °C de mieux contre le froid.", "Blanket on: %s °C better against the cold."),
+    "meule_cheval": ("La bête attelée tourne la meule : %s grains d'un coup.", "The hitched animal turns the millstone: %s grains at once."),
+    "ratelier_vide": ("Râtelier vide : du foin pour les herbivores, du grain pour les poules, des légumes pour les cochons et les lapins, "
+                      "des aliments avariés pour les cochons. Accroupi, toute la pile.",
+                      "Empty hay rack: hay for grazers, seeds for chickens, vegetables for pigs and rabbits, spoiled food for pigs. "
+                      "Sneak for the whole stack."),
+    "ratelier_contenu_restes": ("Râtelier : %s balles de foin sur %s, %s grains, %s légumes, %s restes pour les cochons.",
+                                "Hay rack: %s of %s hay bales, %s seeds, %s vegetables, %s scraps for pigs."),
+    "cmd_chaleur_betes": ("bêtes %s W", "animals %s W"),
+    "avert_vegetaux": ("Manque de végétaux : vos blessures guérissent deux fois moins vite.",
+                       "Low on vegetables: your wounds heal half as fast."),
+    "avert_vegetaux_remede": ("Mangez fruits, légumes ou soupe.", "Eat fruit, vegetables or stew."),
+    "manque_vegetaux": ("guérison lente", "slow healing"),
+    "regle_couche_chaude": ("Fumier sous le champ : +%s °C pendant %s jours", "Manure under the field: +%s °C for %s days"),
+}
+INFOBULLES_ANIMAUX = {
+    "lard": ("Graisse du cochon. Avec un cuir : un enduit imperméable.", "Pig fat. With leather: a waterproof coating."),
+    "linen_cloth": ("Quatre fibres de lin en font deux. Doublure de duvet, masque, voile d'hivernage, couchage.",
+                    "Four flax fibers make two. Down lining, mask, winter fleece, bedding."),
+    "horsehair": ("Du cheval, à la brosse. Fait de la ficelle.", "From a horse, with a brush. Makes string."),
+    "horse_blanket": ("Clic droit sur un cheval apprivoisé, sans armure : à l'aise jusqu'à -15 °C.",
+                      "Right-click a tamed horse with no armor: comfortable down to -15 °C."),
+    "manure": ("Posé sous la terre d'un champ : +5 °C contre le gel pendant 10 jours, pour 9 cases. Puis il devient de la terre. "
+               "Une vache ou un cheval sur sa litière en donne un tous les deux jours.",
+               "Placed under a field's soil: +5 °C against frost for 10 days, over 9 squares. Then it turns to dirt. "
+               "A cow or horse on its bedding gives one every two days."),
+    "brush": ("Une fois par semaine : fourrure de chèvre au printemps, laine de lama, crin de cheval.",
+              "Once a week: goat fur in spring, llama wool, horsehair."),
+    "viande_de": ("Viande d'origine : %s", "Made from: %s"),
+    "fur": ("Matière des vêtements fourrés et de la doublure de fourrure. Deux peaux de lapin en font une.",
+            "Material for fur clothes and fur lining. Two rabbit hides make one."),
+    "flax": ("Matière des vêtements de lin, de l'ombrière et de la toile.", "Material for linen clothes, shade cloth and linen cloth."),
+    "hay_rack": ("L'hiver, nourrit les bêtes à 8 blocs qui le voient : foin, grain, légumes, aliments avariés pour les cochons. "
+                 "Une balle : 4 moutons, 4 jours ; la vache mange une fois et demie, le cheval deux fois.",
+                 "In winter, feeds animals within 8 blocks that can see it: hay, seeds, vegetables, spoiled food for pigs. "
+                 "One bale: 4 sheep, 4 days; a cow eats one and a half times that, a horse twice."),
+    "vetement_matiere_duvet": ("duvet", "down"),
+    "vetement_etiquette_duvet": ("doublure de duvet", "down lining"),
+    "vetement_doublure_trempee": ("Trempée, la doublure garde %s %% de sa chaleur", "Soaked, the lining keeps %s%% of its warmth"),
+    "doublure_objet_trempee": ("Trempée, elle garde %s %% de sa chaleur", "Soaked, it keeps %s%% of its warmth"),
+}
+
+
+def objets_animaux():
+    langues = objets_declares(OBJETS_ANIMAUX)
+    # La couverture sur le cheval : la couche de son armure.
+    ecrire(ASSETS / "equipment" / "horse_blanket.json",
+           {"layers": {"horse_body": [{"texture": f"{NS}:horse_blanket"}]}})
+    dest = ASSETS / "textures" / "entity" / "equipment" / "horse_body" / "horse_blanket.png"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dessins_animaux.couverture_portee().save(dest)
+    # La chèvre est une viande : les loups la mangent.
+    ecrire(MOD / "data" / "minecraft" / "tags" / "item" / "meat.json",
+           {"replace": False, "values": facultatifs([f"{NS}:goat_meat", f"{NS}:cooked_goat_meat"])})
+    return langues
+
+
+def blocs_animaux():
+    """Le fumier : le code le déclare (`contenu::fumier`), son état garde le jour de sa pose. Neuf, il se
+    reprend ; entamé, il ne rend que de la terre (repris et reposé, il chaufferait sans fin)."""
+    image("manure", dessins_animaux.bloc())
+    ecrire(ASSETS / "models" / "block" / "manure.json",
+           {"parent": "minecraft:block/cube_all", "textures": {"all": f"{NS}:block/manure"}})
+    ecrire(ASSETS / "blockstates" / "manure.json", {"variants": {"": {"model": f"{NS}:block/manure"}}})
+    ecrire(ASSETS / "items" / "manure.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/manure"}})
+    neuf = {"type": "minecraft:match_block", "blocks": f"{NS}:manure", "state": {"pose": "neuf"}}
+    ecrire(DATA / "loot_table" / "blocks" / "manure.json", {
+        "type": "minecraft:block",
+        "pools": [{"rolls": 1, "condition": {"type": "minecraft:survives_explosion"},
+                   "entries": [{"type": "minecraft:alternatives", "children": [
+                       {"type": "minecraft:item", "name": f"{NS}:manure", "condition": neuf},
+                       {"type": "minecraft:item", "name": "minecraft:dirt"}]}]}],
+        "random_sequence": f"{NS}:blocks/manure",
+    })
+    return {"fr_fr": {f"block.{NS}.manure": "Fumier"}, "en_us": {f"block.{NS}.manure": "Manure"}}
+
+
+def textes_animaux():
+    langues = textes_de(MESSAGES_ANIMAUX)
+    for cle, (fr, en) in INFOBULLES_ANIMAUX.items():
+        langues["fr_fr"][f"infobulle.{NS}.{cle}"] = insecables(fr)
+        langues["en_us"][f"infobulle.{NS}.{cle}"] = insecables_en(en)
+    return langues
+
+
+def cuisson(nom, sorte, duree, cru, cuit):
+    """Une cuisson du jeu (four, fumoir, feu de camp), au format de 26.x."""
+    avancement(nom, cru)
+    ecrire(DATA / "recipe" / f"{nom}.json", {
+        "type": f"minecraft:{sorte}", "category": "food", "cookingtime": duree, "experience": 0.35,
+        "ingredient": cru, "result": {"id": cuit},
+    })
+
+
+def recettes_animaux():
+    """Recettes du lot « animaux » : la laine n'est plus obligatoire partout. Aucune ne recouvre une
+    recette du jeu (quatre peaux de lapin font toujours un cuir)."""
+    lin, toile, plume, cuir = f"{NS}:flax", f"{NS}:linen_cloth", "minecraft:feather", "minecraft:leather"
+    avec_forme("linen_cloth", ["FF", "FF"], {"F": lin}, toile, 2)
+    sans_forme("down_lining", [plume] * 8 + [toile], f"{NS}:down_lining")
+    sans_forme("fur_from_rabbit_hides", ["minecraft:rabbit_hide"] * 2, f"{NS}:fur")
+    # Libérer la laine : une autre matière pour chaque objet.
+    sans_forme("towel_from_flax", [lin] * 3, f"{NS}:towel")
+    sans_forme("filter_mask_from_linen", [toile, "minecraft:charcoal", "minecraft:string"], f"{NS}:filter_mask")
+    avec_forme("winter_fleece_from_linen", ["TT", "TT", "SS"], {"T": toile, "S": "minecraft:stick"}, f"{NS}:winter_fleece", 6)
+    sans_forme("insulated_canteen_from_feathers", [plume] * 4 + ["minecraft:iron_ingot", f"{NS}:leather_canteen"],
+               f"{NS}:insulated_canteen")
+    sans_forme("insulated_canteen_from_fur", [f"{NS}:fur", "minecraft:iron_ingot", f"{NS}:leather_canteen"],
+               f"{NS}:insulated_canteen")
+    sans_forme("waterproof_coating_from_lard", [f"{NS}:lard", cuir], f"{NS}:waterproof_coating")
+    sans_forme("string_from_horsehair", [f"{NS}:horsehair"], "minecraft:string")
+    # Quatre laines et deux ficelles : une couverture et ses sangles.
+    avec_forme("horse_blanket", ["WWW", "SWS"], {"W": "#minecraft:wool", "S": "minecraft:string"}, f"{NS}:horse_blanket")
+    for suffixe, sorte, duree in (("", "smelting", 200), ("_from_smoking", "smoking", 200),
+                                  ("_from_campfire_cooking", "campfire_cooking", 600)):
+        cuisson(f"cooked_goat_meat{suffixe}", sorte, duree, f"{NS}:goat_meat", f"{NS}:cooked_goat_meat")
 
 
 # Jour des saisons (lot « jour ») : le soleil et la lune du jeu sont toujours au zénith à midi ; le
@@ -2529,7 +2695,9 @@ def main():
     langues(objets(), culture_lin(), objets_b(), blocs_b(), textes_b(), objets_c(), blocs_c(), textes_c(),
             objets_d(), cultures_d(), blocs_d(), textes_d(), objets_e(), blocs_e(), textes_e(), objets_a2(),
             textes_a2(), textes_sol(), textes_jour(), textes_amplitudes(), textes_langue(), textes_passe5(),
-            textes_restants(), textes_vent(), textes_anglais_alpha())
+            textes_restants(), textes_vent(), textes_anglais_alpha(),
+            # Lot « animaux », en dernier : il redit quelques textes d'avant.
+            objets_animaux(), blocs_animaux(), textes_animaux())
     onglets()
     sources()
     fermiers()
@@ -2539,7 +2707,8 @@ def main():
     recettes_d()
     recettes_e()
     recettes_a2()
-    print("contenu des lots A1, A2, B, C, D, E, du sol et du jour écrit")
+    recettes_animaux()
+    print("contenu des lots A1, A2, B, C, D, E, du sol, du jour et des animaux écrit")
 
 
 if __name__ == "__main__":

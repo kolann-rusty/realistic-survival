@@ -535,11 +535,16 @@ pub struct EtatBete {
     pub dit_jour: i64,
     /// Tic du calendrier de sa dernière traite, ou tic du jeu de sa dernière ponte ; `None` : jamais.
     pub traite: Option<i64>,
+    /// Tic du calendrier de sa dernière tonte, mue, soupe ou de son dernier brossage (lot
+    /// « animaux ») ; `None` : jamais. Une espèce n'en a qu'un.
+    pub soin: Option<i64>,
+    /// Tic du calendrier de son dernier fumier, ou de son arrivée sur une litière ; `None` : jamais.
+    pub fumier: Option<i64>,
 }
 
 /// Version du format de `EtatBete` (2 : nourriture, causes et avertissement, lot E après revue). La
-/// traite s'y ajoute sans changer de version : absente, la bête n'a jamais été traite, et une
-/// version plus ancienne du mod relit le reste.
+/// traite, le soin et le fumier s'y ajoutent sans changer de version : absents, la bête n'a jamais été
+/// traite, tondue ni brossée, et une version plus ancienne du mod relit le reste.
 const VERSION_BETE: i64 = 2;
 
 pub static BETE: AttachmentType<EtatBete> = AttachmentType {
@@ -556,8 +561,10 @@ pub static BETE: AttachmentType<EtatBete> = AttachmentType {
             ecrire_i64(&mut m, "nourrie", b.nourrie_jusqua);
             ecrire_i64(&mut m, "causes", b.causes as i64);
             ecrire_i64(&mut m, "dit", b.dit_jour);
-            if let Some(t) = b.traite {
-                ecrire_i64(&mut m, "traite", t);
+            for (cle, date) in [("traite", b.traite), ("soin", b.soin), ("fumier", b.fumier)] {
+                if let Some(t) = date {
+                    ecrire_i64(&mut m, cle, t);
+                }
             }
             Ok(m)
         },
@@ -567,6 +574,7 @@ pub static BETE: AttachmentType<EtatBete> = AttachmentType {
             if lire_i64(m, "v", 0) > VERSION_BETE {
                 return Ok(EtatBete { dit_jour: i64::MIN, ..EtatBete::default() });
             }
+            let date = |cle: &str| Some(lire_i64(m, cle, i64::MIN)).filter(|t| *t != i64::MIN);
             Ok(EtatBete {
                 stress: lire_f32(m, "stress", 0.0).clamp(0.0, 100.0),
                 dernier: lire_i64(m, "dernier", 0).max(0),
@@ -574,7 +582,9 @@ pub static BETE: AttachmentType<EtatBete> = AttachmentType {
                 nourrie_jusqua: lire_i64(m, "nourrie", 0),
                 causes: lire_i64(m, "causes", 0).clamp(0, u8::MAX as i64) as u8,
                 dit_jour: lire_i64(m, "dit", i64::MIN),
-                traite: Some(lire_i64(m, "traite", i64::MIN)).filter(|t| *t != i64::MIN),
+                traite: date("traite"),
+                soin: date("soin"),
+                fumier: date("fumier"),
             })
         },
     }),
@@ -1928,7 +1938,18 @@ mod tests {
         ecrire_f32(&mut m, "stress", 40.0);
         let b = (BETE.codec.as_ref().unwrap().decode)(&m).unwrap();
         assert_eq!((b.stress, b.nourrie_jusqua, b.dit_jour, b.traite), (40.0, 0, i64::MIN, None));
-        let b = EtatBete { stress: 12.0, dernier: 5, degats: 1.0, nourrie_jusqua: 48_000, causes: 5, dit_jour: 3, traite: Some(24_000) };
+        assert_eq!((b.soin, b.fumier), (None, None), "une bête d'avant le lot n'a eu ni soin ni fumier");
+        let b = EtatBete {
+            stress: 12.0,
+            dernier: 5,
+            degats: 1.0,
+            nourrie_jusqua: 48_000,
+            causes: 5,
+            dit_jour: 3,
+            traite: Some(24_000),
+            soin: Some(-3),
+            fumier: Some(48_000),
+        };
         let c = BETE.codec.as_ref().unwrap();
         assert_eq!((c.decode)(&(c.encode)(&b).unwrap()).unwrap(), b);
     }

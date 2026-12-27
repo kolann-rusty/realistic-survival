@@ -133,6 +133,8 @@ pub fn vitesse(pl: &Plage, t: f32, biome: &str) -> f32 {
 
 /// Degrés gagnés contre le gel par le paillage.
 pub const PROTECTION_PAILLAGE: f32 = 3.0;
+/// Degrés gagnés contre le gel au-dessus d'un fumier encore chaud (`domaine::fumier`).
+pub const PROTECTION_COUCHE_CHAUDE: f32 = 5.0;
 /// Degrés gagnés contre le gel par le voile d'hivernage.
 pub const PROTECTION_VOILE: f32 = 4.0;
 /// Le voile d'hivernage prend de la lumière : 20 % de pousse en moins.
@@ -164,6 +166,8 @@ pub struct Situation {
     pub paillage: bool,
     /// Voile d'hivernage : +4 °C contre le gel, 20 % de pousse en moins.
     pub voile: bool,
+    /// Couche chaude : du fumier de moins de dix jours sous la terre, +5 °C contre le gel.
+    pub couche_chaude: bool,
     /// Ombrière au-dessus : -5 °C contre la chaleur.
     pub ombriere: bool,
     /// Jours passés sans lumière du ciel.
@@ -247,9 +251,12 @@ impl Cause {
     }
 }
 
-/// Le seuil de gel d'une culture avec ses protections (paillage, voile).
+/// Le seuil de gel d'une culture avec ses protections (paillage, voile, couche chaude).
 pub fn gel_protege(pl: &Plage, s: &Situation) -> f32 {
-    pl.gel - if s.paillage { PROTECTION_PAILLAGE } else { 0.0 } - if s.voile { PROTECTION_VOILE } else { 0.0 }
+    pl.gel
+        - if s.paillage { PROTECTION_PAILLAGE } else { 0.0 }
+        - if s.voile { PROTECTION_VOILE } else { 0.0 }
+        - if s.couche_chaude { PROTECTION_COUCHE_CHAUDE } else { 0.0 }
 }
 
 /// Le seuil de chaleur d'une culture, irrigation comprise (`None` : pas de chaleur mortelle).
@@ -339,6 +346,21 @@ mod tests {
         assert_eq!(verdict(&ble, -8.0, &s, 0.5), Verdict::Arret);
         let voile = Situation { voile: true, ..s };
         assert_eq!(verdict(&ble, -8.0, &voile, 0.1), Verdict::Pousse);
+    }
+
+    #[test]
+    fn la_couche_chaude_repousse_le_gel_de_cinq_degres() {
+        let ble = plage("minecraft:wheat").unwrap();
+        let couche = Situation { couche_chaude: true, ..Situation::default() };
+        assert_eq!(gel_protege(&ble, &couche), ble.gel - PROTECTION_COUCHE_CHAUDE);
+        assert_eq!(verdict(&ble, ble.gel - 4.5, &couche, 0.1), Verdict::Pousse);
+        assert_eq!(verdict(&ble, ble.gel - 5.5, &couche, 0.1), Verdict::Recule);
+        // Les trois protections s'ajoutent : le blé tient jusqu'à -18 °C.
+        let toutes = Situation { paillage: true, voile: true, ..couche };
+        assert_eq!(gel_protege(&ble, &toutes), -18.0);
+        // Elle ne change rien à la chaleur.
+        let chaud = ble.chaleur.unwrap() + 1.0;
+        assert_eq!(cause(&ble, chaud, &couche), Some(Cause::Chaleur));
     }
 
     #[test]

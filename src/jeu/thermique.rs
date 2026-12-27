@@ -613,6 +613,20 @@ pub fn noter_air(uuid: u128, dimension: &str, eclairees: &[[i32; 3]], tetes: &[[
     }
 }
 
+/// La boîte de la zone du joueur, où chercher les bêtes ; `None` sans zone dans cette dimension.
+pub fn boite(uuid: u128, dimension: &str) -> Option<([f64; 3], [f64; 3])> {
+    let e = etat();
+    let o = e.zones.get(&uuid).filter(|z| z.dimension == dimension)?.zone.origine();
+    Some(([0, 1, 2].map(|a| o[a] as f64), [0, 1, 2].map(|a| o[a] as f64 + DIMENSIONS[a] as f64)))
+}
+
+/// Les bêtes de la zone du joueur et leur chaleur, vues par le jeu (`produits::chaleur_des_betes`).
+pub fn noter_betes(uuid: u128, dimension: &str, betes: &[([i32; 3], f32)]) {
+    if let Some(z) = etat().zones.get_mut(&uuid).filter(|z| z.dimension == dimension) {
+        z.zone.noter_betes(betes);
+    }
+}
+
 /// L'air de la pièce close du joueur en `pos` et son volume ; `None` hors d'une pièce close.
 pub fn piece_close(uuid: u128, dimension: &str, pos: [i32; 3]) -> Option<(f32, u32)> {
     let e = etat();
@@ -861,6 +875,9 @@ pub fn resume(uuid: u128, operateur: bool) -> Option<Vec<mod_api::Text>> {
                 recu.push(message("cmd_chaleur_feux", vec![nombre_texte(a.puissance, 0)]));
             } else if a.puissance < -0.5 {
                 recu.push(message("cmd_chaleur_froid_ame", vec![nombre_texte(a.puissance, 0)]));
+            }
+            if a.betes > 0.5 {
+                recu.push(message("cmd_chaleur_betes", vec![nombre_texte(a.betes, 0)]));
             }
             if a.vitrage {
                 recu.push(message("cmd_chaleur_soleil", vec![]));
@@ -1213,6 +1230,7 @@ mod tests {
             t: 19.0,
             piece: true,
             volume: 17,
+            betes: 0.0,
             puissance: 1200.0,
             vitrage: true,
             close: true,

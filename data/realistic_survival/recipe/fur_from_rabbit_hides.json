@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:rabbit_hide",
+    "minecraft:rabbit_hide"
+  ],
+  "result": {
+    "id": "realistic_survival:fur",
+    "count": 1
+  }
+}

@@ -64,9 +64,11 @@ fn decale(pos: [i32; 3], d: [i32; 3]) -> [i32; 3] {
 
 /// Ce que la culture a autour d'elle. `est(p, nom)` : le bloc en `p` est-il `nom` ? `humide(p)` :
 /// la terre en `p` est-elle au plus humide ? `t` : la température, pour ne chercher l'ombrière que
-/// quand il fait plus chaud que l'optimum (revue S9).
+/// quand il fait plus chaud que l'optimum (revue S9). `fumier(p)` : le bloc en `p` est-il un fumier
+/// encore chaud (lot « animaux ») ?
 fn situation(
     est: &dyn Fn([i32; 3], &str) -> bool,
+    fumier: &dyn Fn([i32; 3]) -> bool,
     humide: bool,
     pos: [i32; 3],
     pl: &Plage,
@@ -78,6 +80,7 @@ fn situation(
         irriguee: humide,
         paillage: est(decale(pos, [0, -1, 0]), PAILLAGE),
         voile: est(decale(pos, [0, 1, 0]), VOILE),
+        couche_chaude: pl.terre_labouree && crate::domaine::fumier::sous_la_culture(pos).any(fumier),
         ombriere,
         jours_sans_ciel,
     }
@@ -152,7 +155,9 @@ pub fn pousse(
         .and_then(|s| level.state_property(s, "moisture"))
         .is_some_and(|m| m == "7");
     let est = |p: [i32; 3], n: &str| nom_en(&*level, p) == Some(n);
-    let s = situation(&est, humide, pos, &pl, t, jours_sans_ciel);
+    let jour = crate::jeu::fumier::jour();
+    let fumier = |p: [i32; 3]| crate::jeu::fumier::chaud(&*level, p, jour);
+    let s = situation(&est, &fumier, humide, pos, &pl, t, jours_sans_ciel);
     match verdict(&pl, t, &s, h.fraction()) {
         Verdict::Pousse => {
             // Moins de 1 : une tentative sur (1 − v) est refusée. Plus de 1 (biome favorable, orge) :
@@ -291,7 +296,8 @@ fn juger_la_mure(
     let humide = etat_texte(host, level, decale(pos, [0, -1, 0]))
         .is_some_and(|e| proprietes(&e).get("moisture") == Some(&"7"));
     let est = |p: [i32; 3], n: &str| nom_ici(host, level, p).as_deref() == Some(n);
-    let s = situation(&est, humide, pos, &pl, t, 0.0);
+    let fumier = |p: [i32; 3]| crate::jeu::fumier::chaud_ici(host, level, p);
+    let s = situation(&est, &fumier, humide, pos, &pl, t, 0.0);
     if mure_meurt(&pl, t, &s, tirage).is_some() {
         mettre_en_file(dimension, pos, state, mort(&pl, t, &s));
     } else if alerte_de_gel(&pl, t, &s) {
@@ -861,7 +867,8 @@ fn dire_l_etat(host: &mut dyn ServerHost, player: PlayerRef, level: LevelRef, po
     let humide = etat_texte(host, level, decale(pos, [0, -1, 0]))
         .is_some_and(|e| proprietes(&e).get("moisture") == Some(&"7"));
     let est = |p: [i32; 3], n: &str| nom_ici(host, level, p).as_deref() == Some(n);
-    let s = situation(&est, humide, pos, &pl, t, 0.0);
+    let fumier = |p: [i32; 3]| crate::jeu::fumier::chaud_ici(host, level, p);
+    let s = situation(&est, &fumier, humide, pos, &pl, t, 0.0);
     let vitesse = (vitesse_situee(&pl, t, &biome, &s) * 100.0).round();
     let chaleur = chaleur_mortelle(&pl, &s).map_or_else(|| Text::literal("—"), degres);
     dire(
@@ -898,7 +905,8 @@ pub fn poudre_d_os(host: &mut dyn ServerHost, dimension: LevelDimension, pos: [i
     let humide = etat_texte(host, level, decale(pos, [0, -1, 0]))
         .is_some_and(|e| proprietes(&e).get("moisture") == Some(&"7"));
     let est = |p: [i32; 3], n: &str| nom_ici(host, level, p).as_deref() == Some(n);
-    let s = situation(&est, humide, pos, &pl, t, jours_sans_ciel);
+    let fumier = |p: [i32; 3]| crate::jeu::fumier::chaud_ici(host, level, p);
+    let s = situation(&est, &fumier, humide, pos, &pl, t, jours_sans_ciel);
     Some(poudre_d_os_permise(&pl, t, &biome, &s))
 }
 

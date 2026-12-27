@@ -40,6 +40,24 @@ pub const LITIERE: &str = "realistic_survival:bedding";
 const SEL: &str = "realistic_survival:salt";
 const SEAU: &str = "minecraft:bucket";
 
+/// Clé de la viande crue d'origine dans les données d'une viande salée, séchée ou fumée (lot
+/// « animaux ») : elle nourrit comme elle. `outils/contenu.py` pose la même sur ce que rend le fumoir.
+pub const CLE_VIANDE: &str = "realistic_survival:viande";
+
+/// La viande crue dont vient cette réserve, si l'objet la connaît.
+pub fn viande_de(stack: &ItemStack) -> Option<String> {
+    let Some(Tag::Compound(d)) = crate::jeu::eau::composant(stack, "minecraft:custom_data") else { return None };
+    match d.get(&CLE_VIANDE.into()) {
+        Some(Tag::String(s)) => Some(s.to_string_lossy()).filter(|v| source(v).is_some()),
+        _ => None,
+    }
+}
+
+/// La ligne d'infobulle qui dit de quelle bête vient une réserve : deux viandes ne s'empilent plus.
+pub fn infobulle_viande(stack: &ItemStack) -> Option<Text> {
+    viande_de(stack).map(|v| Text::translate("infobulle.realistic_survival.viande_de", vec![nom_objet(&v)]))
+}
+
 /// Les réserves suivies d'un niveau.
 #[derive(Default)]
 struct Niveau {
@@ -183,7 +201,7 @@ fn nom_objet(id: &str) -> Text {
 }
 
 /// Les piles de ce que rend un bloc : par piles pleines, marquées de leur âge (A8) ; un produit
-/// garde la faim de sa source (E19).
+/// garde la faim de sa source (E19), et le nom de sa viande.
 fn piles(host: &dyn Host, r: &Rendu) -> Vec<ItemStack> {
     let Some(un) = objet(host, r.id, 1) else { return Vec::new() };
     let max = host.max_stack_size(un.item()).unwrap_or(64).max(1);
@@ -193,6 +211,11 @@ fn piles(host: &dyn Host, r: &Rendu) -> Vec<ItemStack> {
         food.insert("saturation".into(), Tag::Float(s.saturation.to_bits()));
         let mut patch = Compound::new();
         patch.insert("minecraft:food".into(), Tag::Compound(food));
+        if s.sale.is_some() {
+            let mut donnees = Compound::new();
+            donnees.insert(CLE_VIANDE.into(), Tag::String(s.id.into()));
+            patch.insert("minecraft:custom_data".into(), Tag::Compound(donnees));
+        }
         patch
     });
     let mut v = Vec::new();
@@ -508,14 +531,19 @@ impl Geste {
             self.dire(host, "meule_refuse", vec![nom_objet(&id)]);
             return;
         }
-        // Accroupi, toute la poignée ; sinon un grain. La farine garde l'âge du grain.
-        let k = if self.accroupi { s.count() } else { 1 };
+        // Accroupi, toute la poignée ; sinon un grain, ou deux si un cheval tourne la meule. La farine
+        // garde l'âge du grain.
+        let cheval = !self.accroupi && attelage(host, self.level, self.pos);
+        let k = if self.accroupi { s.count() } else if cheval { reserves::GRAINS_ATTELES.min(s.count()) } else { 1 };
         let age = self.age(host, s);
         if !self.prendre(host, s, k) {
             return;
         }
         donner(host, self.player, &Rendu { id: reserves::FARINE, n: k, age, source: None });
         son(host, self.player, "minecraft:block.grindstone.use");
+        if cheval {
+            self.dire(host, "meule_cheval", vec![n(k)]);
+        }
     }
 
     fn tonneau(&self, host: &mut dyn ServerHost, stack: Option<&ItemStack>) {
@@ -724,7 +752,9 @@ impl Geste {
         let id = s.item().id(host);
         // Accroupi, toute la pile (E20).
         let offerts = if self.accroupi { s.count() } else { 1 };
-        match r.remplir(&id, offerts) {
+        // Un aliment gâté n'est plus que des restes, pour les cochons (lot « animaux »).
+        let restes = crate::jeu::etat::reglages().roles_des_betes && self.gate(host, s);
+        match if restes { r.ajouter_restes(offerts) } else { r.remplir(&id, offerts) } {
             Ok((apres, pris)) => {
                 if !self.peut_ecrire(host, &Reserve::Ratelier(apres)) || !self.prendre(host, s, pris) {
                     return;
@@ -744,9 +774,29 @@ impl Geste {
         if r.vide() {
             self.dire(host, "ratelier_vide", vec![]);
         } else {
-            self.dire(host, "ratelier_contenu", vec![decimal(r.foin), n(reserves::BALLES_MAX), n(r.grain), n(r.legumes)]);
+            let mut args = vec![decimal(r.foin), n(reserves::BALLES_MAX), n(r.grain), n(r.legumes)];
+            let cle = if r.restes > 0 { "ratelier_contenu_restes" } else { "ratelier_contenu" };
+            if r.restes > 0 {
+                args.push(n(r.restes));
+            }
+            self.dire(host, cle, args);
         }
     }
+}
+
+/// Un cheval, un âne ou une mule attaché à un piquet tourne-t-il la meule en `pos` : à trois blocs au
+/// plus (lot « animaux ») ?
+fn attelage(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> bool {
+    if !crate::jeu::etat::reglages().roles_des_betes {
+        return false;
+    }
+    let p = reserves::PORTEE_ATTELAGE as f64;
+    let (min, max) = ([0, 1, 2].map(|i| pos[i] as f64 - p), [0, 1, 2].map(|i| pos[i] as f64 + 1.0 + p));
+    level.entities_in(host, min, max).unwrap_or_default().into_iter().any(|e| {
+        e.kind(host).is_some_and(|k| reserves::tourne_la_meule(&k.id(host)))
+            && matches!(e.leash_holder(host), Some(mod_api::LeashHolder::Knot(_)))
+            && !LivingRef::new(e).baby(host).unwrap_or(true)
+    })
 }
 
 fn saison_du_jour() -> Saison {
@@ -988,14 +1038,15 @@ fn voit(host: &dyn Host, level: LevelRef, yeux: [f64; 3], r: [i32; 3]) -> bool {
 }
 
 /// La bête en `pos` (yeux en `yeux`) mange au râtelier visible le plus proche qui a son fourrage
-/// (A1, F13). Vrai si elle a trouvé à manger ; le râtelier perd un repas d'un jour.
-pub fn nourrir(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], yeux: [f64; 3], fourrage: Fourrage) -> bool {
+/// (A1, F13). Vrai si elle a trouvé à manger ; le râtelier perd un repas d'un jour, à la `ration` de la
+/// bête.
+pub fn nourrir(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], yeux: [f64; 3], fourrage: Fourrage, ration: f32) -> bool {
     let mut candidats: Vec<([i32; 3], Ratelier)> = match suivis().get(&level) {
         Some(n) if n.charge && n.inconnu.is_none() => n
             .autour(pos, reserves::PORTEE_RATELIER)
             .into_iter()
             .filter_map(|(p, r)| match r {
-                Reserve::Ratelier(r) if a_portee(p, pos) && r.manger(fourrage).is_some() => Some((p, r)),
+                Reserve::Ratelier(r) if a_portee(p, pos) && r.manger(fourrage, ration).is_some() => Some((p, r)),
                 _ => None,
             })
             .collect(),
@@ -1003,7 +1054,7 @@ pub fn nourrir(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], yeux: 
     };
     candidats.sort_by_key(|(p, _)| (p[0] - pos[0]).abs() + (p[1] - pos[1]).abs() + (p[2] - pos[2]).abs());
     let Some((p, r)) = candidats.into_iter().find(|(p, _)| voit(host, level, yeux, *p)) else { return false };
-    let Some(apres) = r.manger(fourrage) else { return false };
+    let Some(apres) = r.manger(fourrage, ration) else { return false };
     if garder(level, p, Some(Reserve::Ratelier(apres))).is_err() {
         return false;
     }
