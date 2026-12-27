@@ -330,7 +330,7 @@ fn decrire_bouilloire(host: &mut dyn ServerHost, player: PlayerRef, level: Level
         (Some(_), None) if !sur_le_feu(host, level, pos) => message("bouilloire_hors_du_feu", vec![texte]),
         _ => texte,
     };
-    let _ = player.action_bar(host, texte);
+    crate::jeu::eau::barre(host, player, texte);
 }
 
 fn secondes(s: f32) -> Text {
@@ -495,7 +495,7 @@ fn clic_chaudron(
                 (true, None) if !sur_le_feu(host, level, pos) => message("chaudron_hors_du_feu", vec![texte]),
                 _ => texte,
             };
-            let _ = player.action_bar(host, texte);
+            crate::jeu::eau::barre(host, player, texte);
         }
         return;
     };

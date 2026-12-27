@@ -1504,7 +1504,7 @@ fn dire_le_stade(
         Some(crate::jeu::langue::cle_stade_mieux(stade))
     };
     if let Some(cle) = cle {
-        let _ = player.action_bar(host, eau::message(cle, vec![]));
+        crate::jeu::eau::barre(host, player, eau::message(cle, vec![]));
     }
 }
 
@@ -1522,7 +1522,7 @@ fn avertir(
     if a.code() != mem.avertissement {
         mem.avertissement = a.code();
         if let Some(texte) = a.message() {
-            let _ = player.action_bar(host, texte);
+            crate::jeu::eau::barre(host, player, texte);
         }
     }
 }
@@ -1711,7 +1711,7 @@ pub fn temps_saute(host: &mut dyn ServerHost, dimension: &str, from: i64, to: i6
     let ligne = crate::jeu::jour::ligne_du_reveil(dormi, &m.ciel_a(to));
     for uuid in nuit.dormeurs {
         if let Some(p) = host.player(uuid) {
-            let _ = p.action_bar(host, ligne.clone());
+            crate::jeu::eau::barre(host, p, ligne.clone());
         }
     }
 }
@@ -2182,7 +2182,7 @@ pub fn bete_cliquee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind:
                 )
             };
             let grace = if elevage_en_grace() { Text::literal(" · ").append(eau::message("bete_en_grace", vec![])) } else { Text::literal("") };
-            let _ = player.action_bar(host, etat.append(Text::literal(" · ")).append(plage).append(grace));
+            crate::jeu::eau::barre(host, player, etat.append(Text::literal(" · ")).append(plage).append(grace));
             true
         }
         Some(s) => {

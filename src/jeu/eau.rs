@@ -114,8 +114,13 @@ pub(crate) fn message_a_lire(joueur: u128) -> bool {
 
 /// Un message au-dessus de la barre d'objets.
 pub(crate) fn dire(host: &mut dyn ServerHost, player: PlayerRef, cle: &str, args: Vec<Text>) {
+    barre(host, player, message(cle, args));
+}
+
+/// Un texte déjà composé au-dessus de la barre d'objets, gardé le temps de le lire.
+pub(crate) fn barre(host: &mut dyn ServerHost, player: PlayerRef, texte: Text) {
     crate::jeu::etat::verrou(&DITS).insert(player.uuid(), crate::jeu::etat::game_time());
-    let _ = player.action_bar(host, message(cle, args));
+    let _ = player.action_bar(host, texte);
 }
 
 /// Un message gardé dans la discussion, pour ce qui doit se relire (un champ mort la nuit).

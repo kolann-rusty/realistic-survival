@@ -272,7 +272,7 @@ pub fn clic_objet(
         }
         if e.mouillure <= SEUIL_MOUILLE { "serviette_sec" } else { "serviette_essuie" }
     };
-    let _ = player.action_bar(host, crate::jeu::eau::message(texte, vec![]));
+    crate::jeu::eau::barre(host, player, crate::jeu::eau::message(texte, vec![]));
     true
 }
 
