@@ -30,6 +30,10 @@ const CLE: &str = "realistic_survival:couchage";
 /// Les moitiés de lit parties (casse, eau, explosion, piston) : position.
 static PARTIS: FileParDimension<[i32; 3]> = FileParDimension::new(1024);
 
+/// Les sacs dont la pose vient d'être demandée : leurs couches s'écrivent avant les blocs, et un autre mod peut encore
+/// refuser la pose. Le tic du niveau vérifie que le sac est là.
+static POSES: FileParDimension<[i32; 3]> = FileParDimension::new(1024);
+
 /// Les sacs qu'un joueur en créatif casse : leur départ ne lâche rien.
 static RANGES: Mutex<Option<HashSet<(String, [i32; 3])>>> = Mutex::new(None);
 
@@ -44,6 +48,7 @@ fn noter_range(dimension: &str, tete: [i32; 3]) {
 
 pub fn oublier_le_monde() {
     PARTIS.vider();
+    POSES.vider();
     *verrou(&RANGES) = None;
 }
 
@@ -335,7 +340,9 @@ pub fn pose(host: &mut dyn ServerHost, event: &EntityPlaceEvent) -> bool {
         .filter_map(|h| vivant.hand_item(host, h))
         .find(|s| s.item().id(host) == SAC);
     let couches = tenu.as_ref().map_or(Couchage::nu(Sorte::Sac), sac_de);
-    if !garder(host, tete, couches) {
+    // Une pose qu'on ne pourrait pas vérifier ne se fait pas : sa note oubliée rendrait un sac de trop.
+    let suivie = level.dimension().id(host).is_some_and(|d| POSES.pousser_une_fois(&d, tete));
+    if !suivie || !garder(host, tete, couches) {
         return refuser(host, "couchages_chunk_plein");
     }
     true
@@ -394,6 +401,12 @@ pub fn appliquer(host: &mut dyn ServerHost, ici: LevelRef) {
         }
         for o in objets {
             let _ = ici.spawn_item(host, pos[0] as f64 + 0.5, pos[1] as f64 + 0.3, pos[2] as f64 + 0.5, o, 10);
+        }
+    }
+    // Après les lits partis : un sac posé et cassé dans le même tic a déjà rendu le sien.
+    for tete in POSES.prendre_pour(host, ici) {
+        if !lit_a(host, ici, tete).is_some_and(|l| l.nom == SAC && l.tete == tete) {
+            retirer(host, tete);
         }
     }
 }
