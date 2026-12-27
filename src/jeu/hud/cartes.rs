@@ -245,12 +245,25 @@ pub fn lignes_effet(c: &CarteVue, jour: i64, l: &Langue, lire: Lire, mesure: &dy
     t.lignes
 }
 
+/// « Igloo, au nord de la maison, un jour de marche ».
+fn ligne_du_lieu(v: &regles::LieuVu, l: &Langue, lire: Lire) -> String {
+    let nom = lire(&lieux::cle_du_lieu(&v.id, v.construction)).unwrap_or_else(|| v.id.clone());
+    let dir = l.texte(&format!("cartes_dir_{}", DIRECTIONS[usize::from(v.direction.min(7))]));
+    let loin = if v.blocs > 0 { l.remplir("cartes_blocs", &[&v.blocs.to_string()]) } else { marche(l, v.demi_journees) };
+    l.remplir("cartes_lieu", &[&nom, &dir, &loin])
+}
+
 /// Le défi, ses deux voies, leur progrès et leur direction.
 pub fn lignes_defi(c: &CarteVue, boussole: bool, l: &Langue, lire: Lire, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<Ligne> {
     let mut t = Texte { lignes: Vec::new(), mesure };
     let Some(carte) = regles::carte(&c.id) else { return t.lignes };
     if !carte.genre.mal() {
         t.bloc(&l.texte("cartes_faveur_sans_defi"), g::PARCHEMIN, false);
+        // « Le bon cap » doublé : la construction révélée.
+        if let Some(v) = &c.lieux[0] {
+            t.bloc(&l.texte("cartes_revele"), GRIS, false);
+            t.bloc(&ligne_du_lieu(v, l, lire), g::GIVRE, false);
+        }
         return t.lignes;
     }
     t.bloc(&champ(lire, &c.id, "defi").unwrap_or_default(), couleur_du_genre(carte.genre), true);
@@ -287,10 +300,7 @@ pub fn lignes_defi(c: &CarteVue, boussole: bool, l: &Langue, lire: Lire, mesure:
         } else if !boussole {
             t.bloc(&l.texte("cartes_boussole"), g::BRAISE_CLAIRE, false);
         } else if let Some(v) = &c.lieux[voie.index()] {
-            let nom = lire(&lieux::cle_du_lieu(&v.id, v.construction)).unwrap_or_else(|| v.id.clone());
-            let dir = l.texte(&format!("cartes_dir_{}", DIRECTIONS[usize::from(v.direction.min(7))]));
-            let loin = if v.blocs > 0 { l.remplir("cartes_blocs", &[&v.blocs.to_string()]) } else { marche(l, v.demi_journees) };
-            t.bloc(&l.remplir("cartes_lieu", &[&nom, &dir, &loin]), g::GIVRE, false);
+            t.bloc(&ligne_du_lieu(v, l, lire), g::GIVRE, false);
             if v.proche {
                 t.bloc(&l.texte("cartes_proche"), OR, false);
             }

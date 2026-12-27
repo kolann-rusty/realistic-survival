@@ -2366,9 +2366,132 @@ pub fn modifier_memoire(uuid: u128, f: impl FnOnce(&mut Memoire)) {
     }
 }
 
+// ---------------------------------------------------------------- cartes de l'automne
+
+/// Au plus tant de bûches et de champignons posés, retenus par chunk : au-delà, les plus anciens sortent.
+pub const MAX_POSES_PAR_CHUNK: usize = 4096;
+/// Pousses arrosées gardées (le rang III en demande 16).
+const MAX_POUSSES: usize = 64;
+
+/// Ce que l'automne garde sur l'Overworld : le feu où brûle la souche mère, les pousses déjà arrosées
+/// (« Le mal du bois »), le jour de la dernière patrouille (« Les pillards »).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EtatAutomne {
+    pub brasier: Option<[i32; 3]>,
+    pub pousses: Vec<[i32; 3]>,
+    pub patrouille: Option<i64>,
+}
+
+fn positions(m: &Compound, cle: &str, max: usize) -> Vec<[i32; 3]> {
+    match m.get(&cle.into()) {
+        Some(Tag::IntArray(v)) => v.chunks_exact(3).take(max).map(|p| [p[0], p[1], p[2]]).collect(),
+        _ => Vec::new(),
+    }
+}
+
+pub static AUTOMNE: AttachmentType<Garde<EtatAutomne>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_automne",
+    default: Garde::default,
+    codec: Some(AttachmentCodec {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", VERSION_CARTES);
+            ecrire_position(&mut m, "brasier", g.val.brasier);
+            m.insert("pousses".into(), Tag::IntArray(g.val.pousses.iter().flatten().copied().collect()));
+            if let Some(j) = g.val.patrouille {
+                ecrire_i64(&mut m, "patrouille", j);
+            }
+            Ok(m)
+        },
+        decode: |m| {
+            if lire_i64(m, "v", 0) > VERSION_CARTES {
+                return Ok(Garde { inconnu: Some(m.clone()), ..Garde::default() });
+            }
+            let val = EtatAutomne {
+                brasier: lire_position(m, "brasier"),
+                pousses: positions(m, "pousses", MAX_POUSSES),
+                patrouille: lire_jour(m, "patrouille"),
+            };
+            Ok(Garde { val, inconnu: None })
+        },
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
+/// Les bûches et les champignons qu'un joueur a posés dans un chunk, du plus ancien au plus récent : une
+/// bûche posée reste saine, un champignon posé ne se multiplie pas.
+pub static POSES: AttachmentType<Vec<[i32; 3]>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_poses",
+    default: Vec::new,
+    codec: Some(AttachmentCodec {
+        encode: |l| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", 1);
+            m.insert("blocs".into(), Tag::IntArray(l.iter().flatten().copied().collect()));
+            Ok(m)
+        },
+        decode: |m| Ok(positions(m, "blocs", MAX_POSES_PAR_CHUNK)),
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
+/// La lumière du jour reçue par un joueur (« Le mal du noir »).
+pub static NOIR: AttachmentType<crate::domaine::cartes_automne::Noir> = AttachmentType {
+    namespace: MOD_ID,
+    name: "cartes_noir",
+    default: crate::domaine::cartes_automne::Noir::default,
+    codec: Some(AttachmentCodec {
+        encode: |n| {
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", 1);
+            ecrire_i64(&mut m, "jour", n.jour);
+            for (cle, v) in [("lumiere", n.lumiere), ("presence", n.presence), ("sombres", n.sombres)] {
+                ecrire_i64(&mut m, cle, i64::from(v));
+            }
+            Ok(m)
+        },
+        decode: |m| {
+            Ok(crate::domaine::cartes_automne::Noir {
+                jour: lire_jour(m, "jour").unwrap_or(0),
+                lumiere: lire_u32(m, "lumiere"),
+                presence: lire_u32(m, "presence"),
+                sombres: lire_u32(m, "sombres"),
+            })
+        },
+    }),
+    copy_on_death: true,
+    sync: false,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn l_automne_fait_l_aller_retour() {
+        let a = EtatAutomne { brasier: Some([-5, 20, 700]), pousses: vec![[1, 64, 2], [-3, 70, 4]], patrouille: Some(64) };
+        let c = AUTOMNE.codec.as_ref().unwrap();
+        let g = Garde { val: a.clone(), inconnu: None };
+        assert_eq!((c.decode)(&(c.encode)(&g).unwrap()).unwrap(), g);
+        assert_eq!((c.decode)(&Compound::new()).unwrap(), Garde::default());
+        let mut futur = Compound::new();
+        futur.insert("v".into(), Tag::Long(99));
+        let lu = (c.decode)(&futur).unwrap();
+        assert_eq!((c.encode)(&lu).unwrap(), futur, "gardé tel quel");
+        let p = POSES.codec.as_ref().unwrap();
+        let blocs = vec![[1, 2, 3], [-4, 5, -6]];
+        assert_eq!((p.decode)(&(p.encode)(&blocs).unwrap()).unwrap(), blocs);
+        let n = crate::domaine::cartes_automne::Noir { jour: 61, lumiere: 12, presence: 300, sombres: 2 };
+        let c = NOIR.codec.as_ref().unwrap();
+        assert_eq!((c.decode)(&(c.encode)(&n).unwrap()).unwrap(), n);
+    }
 
     #[test]
     fn l_etat_du_joueur_fait_l_aller_retour() {
