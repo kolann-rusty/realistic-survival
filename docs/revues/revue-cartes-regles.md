@@ -61,5 +61,5 @@ commun aux saisons, dont `jeu/betes.rs` n'est qu'un début.
 | `poser nuit`, commencer, passer un lever, quitter et rouvrir à midi | Le journal ne montre pas de saut ; le soir tombe à l'heure de la longue nuit |
 | `poser mouches` et un coffre de carottes fermé depuis plusieurs jours, ouvert le premier jour | L'âge ne double pas |
 | `poser canicule`, une mare à sec, un toit au-dessus, `conjurer canicule`, `/time add 48000` | ★ Pas d'eau dans la pièce ; une autre mare, intacte, revient |
-| Dormir à moins de 35 °C de corps avec `poser reves` en cours, deuxième nuit au même lit | Un seul message, celui du froid |
+| S'endormir refroidi (corps vers 35 °C) dans une chambre gelée, avec `poser reves` en cours, deuxième nuit au même lit | Un seul message, celui du froid |
 | Mal du noir, puis `[modules] cartes = false`, dormir au chaud | Le cœur doré revient |
