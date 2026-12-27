@@ -298,10 +298,12 @@ pub enum Onglet {
     Eau,
     Nutrition,
     Saison,
+    /// Les cartes des saisons (lot « cartes »).
+    Cartes,
 }
 
 impl Onglet {
-    pub const TOUS: [Onglet; 4] = [Onglet::Corps, Onglet::Eau, Onglet::Nutrition, Onglet::Saison];
+    pub const TOUS: [Onglet; 5] = [Onglet::Corps, Onglet::Eau, Onglet::Nutrition, Onglet::Saison, Onglet::Cartes];
 
     /// La clé du titre de l'onglet.
     pub fn cle(self) -> &'static str {
@@ -310,6 +312,7 @@ impl Onglet {
             Onglet::Eau => "onglet_eau",
             Onglet::Nutrition => "onglet_nutrition",
             Onglet::Saison => "onglet_saison",
+            Onglet::Cartes => "onglet_cartes",
         }
     }
 
@@ -324,6 +327,7 @@ impl Onglet {
             Onglet::Eau => glyphes::GOUTTE,
             Onglet::Nutrition => glyphes::NUTRI[0],
             Onglet::Saison => glyphes::SAISON7,
+            Onglet::Cartes => glyphes::CARTES7,
         }
     }
 
@@ -332,7 +336,7 @@ impl Onglet {
     }
 
     pub fn depuis(i: u8) -> Onglet {
-        Onglet::TOUS[(i as usize).min(3)]
+        Onglet::TOUS[(i as usize).min(Onglet::TOUS.len() - 1)]
     }
 
     /// L'onglet a-t-il un module actif à montrer ?
@@ -343,6 +347,7 @@ impl Onglet {
             Onglet::Eau => m.hydratation,
             Onglet::Nutrition => m.nutrition,
             Onglet::Saison => m.saisons || m.meteo,
+            Onglet::Cartes => m.cartes_des_saisons(),
         }
     }
 
@@ -955,7 +960,7 @@ mod tests {
     #[test]
     fn les_onglets_suivent_les_modules() {
         let mut r = Reglages::default();
-        assert_eq!(Onglet::actifs(&r).len(), 4);
+        assert_eq!(Onglet::actifs(&r).len(), 5);
         r.modules.hydratation = false;
         r.modules.saisons = false;
         assert_eq!(Onglet::actifs(&r), vec![Onglet::Corps, Onglet::Nutrition, Onglet::Saison]);

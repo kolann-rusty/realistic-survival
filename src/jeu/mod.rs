@@ -3,6 +3,7 @@
 pub mod air;
 pub mod bouilloire;
 pub mod boussole;
+pub mod cartes;
 pub mod ciel;
 pub mod client;
 pub mod commandes;
@@ -25,6 +26,7 @@ pub mod jour;
 pub mod langue;
 pub mod lave;
 pub mod lecture;
+pub mod lieux;
 pub mod mer;
 pub mod musique;
 pub mod nuit;

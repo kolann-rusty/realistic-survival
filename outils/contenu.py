@@ -2496,6 +2496,7 @@ def onglets():
     par_onglet = {}
     entrees = [(o[0], o[-1]) for o in OBJETS_A1 + OBJETS_B + OBJETS_C + OBJETS_D + OBJETS_E + OBJETS_ANIMAUX]
     entrees += [(v[0], COMBAT) for v in VETEMENTS_A2]
+    entrees += [(r[0], INGREDIENTS) for r in RELIQUES_CARTES] + [(OBJET_CARTE, OUTILS)]
     entrees += list(BLOCS_B.items()) + list(BLOCS_C.items()) + list(BLOCS_E.items())
     entrees += list(BLOCS_ANIMAUX.items())
     entrees += contenu_retour.onglets(FONCTIONNELS)
@@ -2668,6 +2669,262 @@ def recettes_animaux():
         cuisson(f"cooked_goat_meat{suffixe}", sorte, duree, f"{NS}:goat_meat", f"{NS}:cooked_goat_meat")
 
 
+# ---------------------------------------------------------------- lot « cartes » : cartes des saisons
+# Les textes français viennent du cahier, les anglais de `cartes_en.py`, les dessins de
+# `cartes_dessins.py` ; les images des cartes, de petites scènes du projet, sont déjà réduites en
+# 240 × 160. Quand le dossier des images manque (dépôt seul), celles du mod restent.
+CARTES = json.loads((MOD / "docs" / "conception-cartes" / "cartes.json").read_text(encoding="utf-8"))
+IMAGES_CARTES = MOD.parent.parent / "game-design" / "cartes-des-saisons" / "images"
+CHAMPS_CARTES = ("nom", "effet", "declencheur", "parade", "lien", "defi", "voie_a", "voie_b", "reste", "doublee")
+
+# (identifiant, pile, nom français, nom anglais, infobulle française, anglaise)
+RELIQUES_CARTES = [
+    ("ancient_grain_jar", 1, "Jarre de grain ancien", "Jar of Ancient Grain",
+     "Du grain d'avant la rouille. Clic droit chez vous : le semer.", "Grain from before the rust. Right-click at home: sow it."),
+    ("witch_vial", 1, "Fiole de la sorcière", "Witch's Vial",
+     "Un remède des marais, contre la fièvre des tiques.", "A swamp remedy against tick fever."),
+    ("mother_stump", 1, "Souche mère", "Mother Stump",
+     "Le mal du bois en vient. À brûler sur place.", "The wood blight comes from it. Burn it on the spot."),
+    ("wood_remedy", 1, "Remède du bois", "Wood Remedy",
+     "De quoi arroser des pousses malades.", "To water sick saplings with."),
+    ("captain_banner", 1, "Bannière du capitaine", "Captain's Banner",
+     "Sans elle, les pillards se dispersent.", "Without it, the pillagers scatter."),
+    ("captain_lantern", 1, "Lanterne du capitaine", "Captain's Lantern",
+     "Elle perce la brume. Clic droit chez vous : l'allumer.", "It cuts through the mist. Right-click at home: light it."),
+    ("dark_lantern", 1, "Lanterne sourde", "Dark Lantern",
+     "Elle garde un peu de jour. À rapporter chez vous.", "It keeps a little daylight. Bring it home."),
+    ("temple_amulet", 1, "Amulette du temple", "Temple Amulet",
+     "Volée dans une tombe. Clic droit au temple de la jungle : la rendre.",
+     "Stolen from a tomb. Right-click at the jungle temple: give it back."),
+    ("ship_log", 1, "Journal de bord", "Ship's Log",
+     "Le capitaine y notait chaque tempête. À rapporter chez vous.", "The captain wrote down every storm. Bring it home."),
+    ("igloo_ice", 1, "Glace de la cave", "Cellar Ice",
+     "Elle n'a pas fondu depuis des années. À rapporter chez vous.", "It has not melted in years. Bring it home."),
+    ("bone_goggles", 1, "Lunettes d'os", "Bone Goggles",
+     "Une fente étroite, contre la neige aveugle.", "A narrow slit, against snow blindness."),
+    ("stray_headband", 16, "Bandeau du vagabond", "Stray's Headband",
+     "Laine raide de givre, pris sur un vagabond gelé.", "Wool stiff with frost, taken from a stray."),
+    ("berry_cask", 1, "Tonneau de baies confites", "Cask of Candied Berries",
+     "De quoi passer l'hiver sans scorbut. À rapporter chez vous.", "Enough to winter without scurvy. Bring it home."),
+    ("ember_pot", 1, "Pot à braise", "Ember Pot",
+     "Une braise du Nether, tant qu'elle dure.", "An ember from the Nether, while it lasts."),
+    ("sky_iron", 64, "Fer céleste", "Sky Iron",
+     "Un éclat tombé du ciel, encore tiède.", "A shard fallen from the sky, still warm."),
+    ("bitter_bark", 64, "Écorce amère", "Bitter Bark",
+     "Fait tomber la fièvre des marais.", "Brings marsh fever down."),
+    ("bitter_brew", 1, "Décoction amère", "Bitter Brew",
+     "Seize écorces dans un bol. Très amer.", "Sixteen strips of bark in a bowl. Very bitter."),
+]
+OBJET_CARTE = "season_card"
+
+LIEUX_CARTES = {
+    "village_plains": ("Village des plaines", "Plains village"),
+    "village_desert": ("Village du désert", "Desert village"),
+    "village_savanna": ("Village de la savane", "Savanna village"),
+    "village_snowy": ("Village des neiges", "Snowy village"),
+    "village_taiga": ("Village de la taïga", "Taiga village"),
+    "desert_pyramid": ("Temple du désert", "Desert temple"),
+    "jungle_pyramid": ("Temple de la jungle", "Jungle temple"),
+    "igloo": ("Igloo", "Igloo"),
+    "swamp_hut": ("Cabane de sorcière", "Witch hut"),
+    "shipwreck": ("Épave", "Shipwreck"),
+    "monument": ("Monument océanique", "Ocean monument"),
+    "mineshaft": ("Mine abandonnée", "Abandoned mine"),
+    "pillager_outpost": ("Avant-poste de pillards", "Pillager outpost"),
+    "ruined_portal": ("Portail en ruine", "Ruined portal"),
+    "trial_chambers": ("Chambre d'épreuve", "Trial chamber"),
+    "ancient_city": ("Cité antique", "Ancient city"),
+    "autre": ("Construction", "Structure"),
+}
+
+# Ce que compte chaque défi, au pluriel : « soufre : 5 sur 8 ».
+UNITES_CARTES = {
+    "abeille": ("abeilles", "bees"), "amulette": ("amulette", "amulet"), "aube": ("aubes", "dawns"),
+    "baie": ("baies", "berries"), "banniere": ("bannière", "banner"), "baton": ("bâton planté", "rod planted"),
+    "bete": ("bêtes", "animals"), "bloc": ("blocs", "blocks"), "braise": ("braise", "ember"), "chat": ("chats", "cats"),
+    "coeur": ("cœurs", "hearts"), "echange": ("échanges", "trades"), "ecorce": ("écorces", "bark"),
+    "epi": ("épis", "ears"), "eponge": ("éponges", "sponges"), "feu": ("feux", "fires"), "fiole": ("fiole", "vial"),
+    "fourrure": ("fourrures", "furs"), "glace": ("glace", "ice"), "gourde": ("gourdes", "canteens"),
+    "jarre": ("jarre", "jar"), "jour": ("jours", "days"), "journal": ("journal", "log"),
+    "lanterne": ("lanterne", "lantern"), "louve": ("louve", "she-wolf"), "lunettes": ("lunettes", "goggles"),
+    "membrane": ("membranes", "membranes"), "miel": ("miel", "honey"), "nuit": ("nuits", "nights"),
+    "phare": ("phare", "lighthouse"), "poisson": ("poissons", "fish"), "portail": ("portail", "portal"),
+    "poudre": ("poudres", "powder"), "pousse": ("pousses", "saplings"), "raid": ("raid", "raid"),
+    "resine": ("résine", "resin"), "ruche": ("ruches", "hives"), "seconde": ("secondes", "seconds"),
+    "sel": ("sel", "salt"), "soufre": ("soufre", "sulfur"), "tonneau": ("tonneau", "cask"),
+    "vagabond": ("vagabonds", "strays"),
+}
+
+MESSAGES_CARTES = {
+    "onglet_cartes": ("Cartes de la saison", "Season cards"),
+    "cartes_vue_effet": ("Carte", "Card"),
+    "cartes_vue_defi": ("Défi", "Quest"),
+    "cartes_vue_album": ("Album", "Album"),
+    "cartes_aucune": ("Aucune carte pour l'instant. Un présage annonce les prochaines quelques jours avant la saison.",
+                      "No cards for now. An omen announces the next ones a few days before the season."),
+    "cartes_genre_fleau": ("Fléau", "Plague"),
+    "cartes_genre_corps": ("Épreuve du corps", "Trial of the body"),
+    "cartes_genre_domaine": ("Épreuve du domaine", "Trial of the land"),
+    "cartes_genre_faveur": ("Faveur", "Boon"),
+    "cartes_rang": ("%s, rang %s", "%s, rank %s"),
+    "cartes_etat_conjuree": ("Conjurée", "Lifted"),
+    "cartes_etat_demain": ("Commence demain", "Starts tomorrow"),
+    "cartes_etat_dans": ("Commence dans %s jours", "Starts in %s days"),
+    "cartes_etat_reste": ("En cours, jours restants : %s", "In effect, days left: %s"),
+    "cartes_titre_effet": ("L'effet", "Effect"),
+    "cartes_titre_quand": ("Ce qui la déclenche", "What sets it off"),
+    "cartes_titre_parade": ("La parade", "How to cope"),
+    "cartes_titre_reste": ("Ce qui reste possible", "What is still possible"),
+    "cartes_titre_doublee": ("Si les épreuves sont conjurées", "If the trials are lifted"),
+    "cartes_titre_doublee_oui": ("Faveur doublée !", "Boon doubled!"),
+    "cartes_titre_lien": ("Pourquoi ça marche", "Why it works"),
+    "cartes_effet_rang2": ("Rang II : effets augmentés de moitié.", "Rank II: effects half again as strong."),
+    "cartes_effet_rang3": ("Rang III : effets doublés.", "Rank III: effects doubled."),
+    "cartes_faveur_sans_defi": ("Une faveur n'a pas de défi. Conjurez toutes les épreuves de la saison, ou un fléau, pour la doubler.",
+                                "A boon has no quest. Lift every trial of the season, or a plague, to double it."),
+    "cartes_deux_voies": ("Les deux voies, dans la même saison :", "Both ways, in the same season:"),
+    "cartes_une_des_voies": ("L'une de ces deux voies :", "Either of these two ways:"),
+    "cartes_voie_reussie": ("Voie réussie", "Way completed"),
+    "cartes_progres": ("%s : %s sur %s", "%s: %s of %s"),
+    "cartes_lieu": ("%s, %s de la maison, %s", "%s, %s of home, %s"),
+    "cartes_lieu_loin": ("À plus de %s blocs de la maison", "More than %s blocks from home"),
+    "cartes_boussole": ("Reliez votre boussole pour connaître la direction", "Link your compass to learn the direction"),
+    "cartes_proche": ("Vous approchez", "You are getting close"),
+    "cartes_sans_lieu": ("Aucun lieu connu à portée", "No known place within reach"),
+    "cartes_blocs": ("%s blocs", "%s blocks"),
+    "cartes_marche_demi": ("une demi-journée de marche", "half a day's walk"),
+    "cartes_marche_un": ("un jour de marche", "a day's walk"),
+    "cartes_marche_un_et_demi": ("un jour et demi de marche", "a day and a half's walk"),
+    "cartes_marche_jours": ("%s jours de marche", "%s days' walk"),
+    "cartes_dir_nord": ("au nord", "north"),
+    "cartes_dir_nord_est": ("au nord-est", "northeast"),
+    "cartes_dir_est": ("à l'est", "east"),
+    "cartes_dir_sud_est": ("au sud-est", "southeast"),
+    "cartes_dir_sud": ("au sud", "south"),
+    "cartes_dir_sud_ouest": ("au sud-ouest", "southwest"),
+    "cartes_dir_ouest": ("à l'ouest", "west"),
+    "cartes_dir_nord_ouest": ("au nord-ouest", "northwest"),
+    "cartes_album_vues": ("Cartes vues : %s sur %s", "Cards seen: %s of %s"),
+    "cartes_album_maitres": ("Épreuves maîtresses : %s sur %s", "Trials mastered: %s of %s"),
+    "cartes_album_inconnue": ("Carte jamais vue", "Card never seen"),
+    "cartes_album_conjuree": ("Conjurée %s fois, année %s", "Lifted %s times, year %s"),
+    "cartes_album_traversee": ("Traversée %s fois", "Endured %s times"),
+    "cartes_album_vue": ("Vue, pas encore traversée", "Seen, not endured yet"),
+    # Ce que dit la discussion.
+    "cartes_presage": ("Présage %s : la saison commence dans %s jours. Ses cartes sont tirées.",
+                       "Omen %s: the season starts in %s days. Its cards are drawn."),
+    "cartes_presage_demain": ("Présage %s : la saison commence demain. Ses cartes sont tirées.",
+                              "Omen %s: the season starts tomorrow. Its cards are drawn."),
+    "cartes_presage_ouvert": ("Les cartes de la saison sont tirées.", "The season's cards are drawn."),
+    "cartes_presage_ligne": ("- %s : %s", "- %s: %s"),
+    "cartes_presage_carnet": ("Leurs effets et leurs défis sont dans le carnet de survie, onglet Cartes (inventaire).",
+                              "Their effects and quests are in the survival notebook, Cards tab (inventory)."),
+    "cartes_commence": ("« %s » commence. %s", "“%s” begins. %s"),
+    "cartes_commence_faveur": ("Faveur de la saison, « %s » : %s", "Boon of the season, “%s”: %s"),
+    "cartes_finie": ("« %s » s'en va avec la saison.", "“%s” leaves with the season."),
+    "cartes_conjuree": ("« %s » est conjurée !", "“%s” is lifted!"),
+    "cartes_conjuree_par": ("%s a conjuré « %s » pour tout le monde.", "%s lifted “%s” for everyone."),
+    "cartes_une_voie": ("« %s » : une voie est réussie, il faut aussi l'autre avant la fin de la saison.",
+                        "“%s”: one way is done; the other is needed too before the season ends."),
+    "cartes_approche": ("Vous approchez : %s", "You are getting close: %s"),
+    "cartes_coffre_marque": ("Les coffres d'ici sont déjà vides. Un coffre marqué vous attend tout près, pour « %s ».",
+                             "The chests here are already empty. A marked chest awaits you close by, for “%s”."),
+    "cartes_pas_chez_soi": ("Cela ne sert que chez vous, à moins de 32 blocs de votre lit.",
+                            "This only works at home, within 32 blocks of your bed."),
+    "cartes_pas_au_lieu": ("Ce n'est pas le bon endroit : voyez la carte au carnet.",
+                           "This is not the right place: see the card in the notebook."),
+    "cartes_bilan": ("Bilan de l'année %s : jours passés %s, épreuves conjurées %s, traversées %s, bêtes perdues %s.",
+                     "Review of year %s: days spent %s, trials lifted %s, endured %s, animals lost %s."),
+    "cartes_objet_date": ("Conjurée, %s de l'année %s", "Lifted, %s of year %s"),
+    # /survie cartes.
+    "cmd_cartes_coupees": ("Les cartes des saisons sont coupées, ou le monde n'est pas encore prêt.",
+                           "Season cards are off, or the world is not ready yet."),
+    "cmd_cartes_aucune": ("Aucune carte en jeu. Le présage tombe quelques jours avant la saison.",
+                          "No card in play. The omen comes a few days before the season."),
+    "cmd_cartes_ligne": ("%s : %s, rang %s, %s", "%s: %s, rank %s, %s"),
+    "cmd_cartes_conjuree": ("conjurée", "lifted"),
+    "cmd_cartes_en_cours": ("en cours jusqu'à la fin du jour %s", "in effect until the end of day %s"),
+    "cmd_cartes_doublee": ("doublée, jusqu'à la fin du jour %s", "doubled, until the end of day %s"),
+    "cmd_cartes_a_venir": ("commence au jour %s", "starts on day %s"),
+    "cmd_cartes_progres": ("  voie %s, %s : %s sur %s", "  way %s, %s: %s of %s"),
+    "cmd_cartes_lieu": ("  lieu %s : %s, x %s, z %s, à %s blocs de la maison", "  place %s: %s, x %s, z %s, %s blocks from home"),
+    "cmd_cartes_sans_lieu": ("  lieu %s : rien à portée", "  place %s: nothing within reach"),
+    "cmd_cartes_libre": ("  lieu %s : aucun en particulier", "  place %s: nowhere in particular"),
+    "cmd_cartes_tirage": ("Une recherche de lieux est en cours.", "A search for places is in progress."),
+    "cmd_cartes_tire": ("Nouvelle main en cours de tirage : elle s'annonce dès que ses lieux sont trouvés.",
+                        "Drawing a new hand: it is announced as soon as its places are found."),
+    "cmd_cartes_posees": ("Cartes posées : elles s'annoncent dès que leurs lieux sont trouvés.",
+                          "Cards placed: they are announced as soon as their places are found."),
+    "cmd_cartes_inconnue": ("Carte inconnue : %s. Les identifiants sont ceux du cahier (grippe, gel, toux…).",
+                            "Unknown card: %s. Use the ids of the design notes (grippe, gel, toux…)."),
+    "cmd_cartes_rien_a_commencer": ("Toutes les cartes en jeu ont déjà commencé.", "Every card in play has already begun."),
+    "cmd_cartes_commencent": ("Cartes qui commencent aujourd'hui : %s", "Cards starting today: %s"),
+    "cmd_cartes_pas_en_jeu": ("« %s » n'est pas en jeu, ou n'a pas de défi à relever.",
+                              "“%s” is not in play, or has no quest to take on."),
+    "cmd_cartes_conjurer_fait": ("« %s » : conjurée par commande.", "“%s”: lifted by command."),
+    "cmd_cartes_cherche": ("Recherche des lieux de « %s »…", "Searching for the places of “%s”…"),
+}
+
+
+def pourcents(texte):
+    """Un « % » d'un texte se double : le jeu lit un modèle."""
+    return texte.replace("%", "%%")
+
+
+def textes_cartes():
+    from cartes_en import CARTES_EN
+    langues = textes_de(MESSAGES_CARTES)
+    fr, en = langues["fr_fr"], langues["en_us"]
+    for c in CARTES:
+        anglais = CARTES_EN[c["id"]]
+        champs = [k for k in CHAMPS_CARTES if k in c]
+        assert sorted(champs) == sorted(anglais), (c["id"], set(champs) ^ set(anglais))
+        for k in champs:
+            fr[f"carte.{NS}.{c['id']}.{k}"] = insecables(pourcents(c[k]))
+            en[f"carte.{NS}.{c['id']}.{k}"] = insecables_en(pourcents(anglais[k]))
+    assert set(CARTES_EN) == {c["id"] for c in CARTES}
+    for nom, (f, e) in LIEUX_CARTES.items():
+        fr[f"cartes_lieu.{NS}.{nom}"], en[f"cartes_lieu.{NS}.{nom}"] = f, e
+    for nom, (f, e) in UNITES_CARTES.items():
+        fr[f"message.{NS}.cartes_unite_{nom}"], en[f"message.{NS}.cartes_unite_{nom}"] = f, e
+    fr[f"container.{NS}.coffre_marque"], en[f"container.{NS}.coffre_marque"] = "Coffre marqué", "Marked Chest"
+    for ident, _pile, nom_fr, nom_en, bulle_fr, bulle_en in RELIQUES_CARTES:
+        fr[f"item.{NS}.{ident}"], en[f"item.{NS}.{ident}"] = nom_fr, nom_en
+        fr[f"infobulle.{NS}.{ident}"], en[f"infobulle.{NS}.{ident}"] = insecables(bulle_fr), bulle_en
+    fr[f"item.{NS}.{OBJET_CARTE}"], en[f"item.{NS}.{OBJET_CARTE}"] = "Carte de saison", "Season Card"
+    return langues
+
+
+def objets_cartes():
+    """Les reliques et la carte gagnée. Une seule carte est déclarée : celle qu'on gagne porte son image
+    par le composant `minecraft:item_model` (`jeu::cartes::pile_carte`), une par carte du jeu."""
+    import cartes_dessins as dessins
+    from PIL import Image
+
+    def objet(chemin, im):
+        ecrire(ASSETS / "items" / f"{chemin}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{chemin}"}})
+        ecrire(ASSETS / "models" / "item" / f"{chemin}.json",
+               {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{chemin}"}})
+        dest = ASSETS / "textures" / "item" / f"{chemin}.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        im.save(dest, optimize=True)
+
+    for ident, pile, *_ in RELIQUES_CARTES:
+        ecrire(DATA / "horizon" / "item" / f"{ident}.json", {"template": "minecraft:leather", "max_stack_size": pile})
+        objet(ident, dessins.relique(ident))
+    ecrire(DATA / "horizon" / "item" / f"{OBJET_CARTE}.json", {"template": "minecraft:leather", "max_stack_size": 1})
+    objet(OBJET_CARTE, dessins.dos())
+    if not IMAGES_CARTES.is_dir():
+        print("images des cartes absentes : celles du mod restent")
+        return
+    for c in CARTES:
+        source = Image.open(IMAGES_CARTES / f"{c['icone']}.png")
+        dest = ASSETS / "textures" / "gui" / "cartes" / f"{c['id']}.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(IMAGES_CARTES / f"{c['icone']}.png", dest)
+        objet(f"card/{c['id']}", dessins.carte(source, c["saison"], c["genre"], c["id"]))
+
+
 # Jour des saisons (lot « jour ») : le soleil et la lune du jeu sont toujours au zénith à midi ; le
 # mod les dessine lui-même à leur hauteur de la saison (`src/jeu/ciel.rs`). Un mod n'écrit pas les
 # images du jeu (espace `minecraft`) : il les remplace par un pack de ressources rangé dans le sien,
@@ -2699,7 +2956,8 @@ def main():
             textes_a2(), textes_sol(), textes_jour(), textes_amplitudes(), textes_langue(), textes_passe5(),
             textes_restants(), textes_vent(), textes_anglais_alpha(), contenu_retour.textes(sys.modules[__name__]),
             # Lot « animaux », en dernier : il redit quelques textes d'avant.
-            objets_animaux(), blocs_animaux(), textes_animaux())
+            objets_animaux(), blocs_animaux(), textes_animaux(), textes_cartes())
+    objets_cartes()
     onglets()
     sources()
     fermiers()
@@ -2712,7 +2970,7 @@ def main():
     recettes_animaux()
     contenu_retour.blocs(sys.modules[__name__])
     contenu_retour.recettes(sys.modules[__name__])
-    print("contenu des lots A1, A2, B, C, D, E, du sol, du jour et des animaux écrit")
+    print("contenu des lots A1, A2, B, C, D, E, du sol, du jour, des animaux et des cartes écrit")
 
 
 if __name__ == "__main__":

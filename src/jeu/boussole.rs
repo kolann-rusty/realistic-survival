@@ -346,7 +346,7 @@ fn donner_magnetite(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut EtatRe
 
 /// La position de la magnétite reliée du joueur, dans la Surface. Vue au plus tard cinq secondes après
 /// l'avoir reliée ; la dernière connue si la boussole est perdue.
-pub fn maison(_host: &dyn ServerHost, joueur: PlayerRef) -> Option<[i32; 3]> {
+pub fn maison(joueur: PlayerRef) -> Option<[i32; 3]> {
     memoire(|m| m.maisons.get(&joueur.uuid()).copied())
 }
 
