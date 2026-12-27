@@ -507,6 +507,8 @@ impl Hooks for RealisticSurvival {
     fn server_stopping(&self, host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppingEvent) {
         // L'horloge repart à la vitesse du jeu avant la sauvegarde de fin (lot « jour »).
         jeu::jour::arret(host);
+        // Les pillards en fuite rendent ce qu'ils emportaient (cartes de l'automne).
+        jeu::cartes_automne::arret(host);
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppedEvent) {

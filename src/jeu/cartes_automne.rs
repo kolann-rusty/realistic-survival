@@ -1361,6 +1361,8 @@ fn envoyer(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef, maison: [i3
         let ou = [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5];
         if let Some(e) = ici.spawn_mob(h, "minecraft:pillager", ou, SpawnReason::Event) {
             e.add_tag(h, ETIQUETTE);
+            // Jamais gardés dans la sauvegarde : personne ne les suivrait à la réouverture.
+            let _ = e.set_saved(h, false);
             membres.push(e.id());
         }
     }
@@ -1573,6 +1575,23 @@ fn congedier(h: &mut dyn ServerHost, membres: &[u32]) {
             e.discard(h);
         }
     }
+}
+
+/// Le serveur s'arrête, les mondes encore ouverts : la patrouille ne sera pas gardée. Ses vivres retombent
+/// à la maison, sinon où est le voleur, et la bête est lâchée.
+pub fn arret(h: &mut dyn ServerHost) {
+    let maison = mem(|m| m.patrouille.as_ref().map(|p| p.maison));
+    if let (Some(maison), Some(ici)) = (maison, h.level(SURFACE))
+        && ici.is_loaded(h, maison)
+    {
+        let la = centre([maison[0], maison[1] + 1, maison[2]]);
+        mem(|m| {
+            if let Some(f) = m.patrouille.as_mut().and_then(|p| p.fuite.as_mut()) {
+                f.lieu = la;
+            }
+        });
+    }
+    disperser(h);
 }
 
 /// Sans chef, ils se dispersent, et laissent ce qu'ils emportaient.
