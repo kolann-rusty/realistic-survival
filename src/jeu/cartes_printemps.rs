@@ -879,7 +879,7 @@ fn tiques(h: &mut dyn ServerHost, joueur: PlayerRef) {
         }
         return;
     };
-    let malade = regles::fievre(calendrier - piqure, force);
+    let malade = regles::fievre(calendrier.saturating_sub(piqure), force);
     if malade {
         serveur::effet_visible(h, vivant, "minecraft:weakness", 0, 60);
     }

@@ -19,6 +19,8 @@ pub const MOD_ID: &str = "realistic_survival";
 
 /// Borne des jours lus d'une sauvegarde (environ 2,7 millions d'années de jeu) : pas de débordement.
 pub const MAX_JOURS: i64 = 1_000_000_000;
+/// Et tant de tics : un écart entre deux dates d'une sauvegarde abîmée ne déborde jamais.
+const MAX_TICS: i64 = MAX_JOURS * 24_000;
 
 // ---------------------------------------------------------------- lecture et écriture des compounds
 
@@ -1630,9 +1632,9 @@ pub static RETOUR: AttachmentType<Garde<EtatRetour>> = AttachmentType {
                     _ => None,
                 },
                 portail: lire_position(c, "portail"),
-                jour_vu: lire_i64(c, "jour_vu", i64::MIN),
-                demi_tour_dit: lire_i64(c, "demi_tour_dit", i64::MIN),
-                donne_le: Some(lire_i64(c, "donne_le", i64::MIN)).filter(|t| *t != i64::MIN),
+                jour_vu: lire_jour_ou_jamais(c, "jour_vu"),
+                demi_tour_dit: lire_jour_ou_jamais(c, "demi_tour_dit"),
+                donne_le: lire_date(c, "donne_le"),
                 remplace: lire_jour(c, "remplace"),
                 refus_dit: lire_jour(c, "refus_dit"),
             }))
@@ -2250,8 +2252,26 @@ fn ecrire_date(c: &mut Compound, cle: &str, d: Option<i64>) {
     }
 }
 
+/// Un tic du jeu ou du calendrier ; zéro s'il manque.
+fn lire_tic(c: &Compound, cle: &str) -> i64 {
+    borner_le_tic(lire_i64(c, cle, 0))
+}
+
+fn borner_le_tic(t: i64) -> i64 {
+    t.clamp(-MAX_TICS, MAX_TICS)
+}
+
+/// Un jour, où `i64::MIN` veut dire « jamais ».
+fn lire_jour_ou_jamais(c: &Compound, cle: &str) -> i64 {
+    match lire_i64(c, cle, i64::MIN) {
+        i64::MIN => i64::MIN,
+        j => j.clamp(-MAX_JOURS, MAX_JOURS),
+    }
+}
+
+/// Une date, en tics ou en jours, si elle est là.
 fn lire_date(c: &Compound, cle: &str) -> Option<i64> {
-    c.contains_key(&cle.into()).then(|| lire_i64(c, cle, 0))
+    c.contains_key(&cle.into()).then(|| lire_tic(c, cle))
 }
 
 /// La grippe, les engelures et le scorbut d'un joueur ; gardés à la mort.
@@ -2293,7 +2313,7 @@ pub static HIVER_JOUEUR: AttachmentType<Garde<crate::domaine::cartes_hiver::Corp
             let ([tisane, lit_chaud], [malade, prevenu]) = (lire_bits(c, "g_soins"), lire_bits(c, "s_etat"));
             Ok(Garde::de(CorpsHiver {
                 grippe: Grippe {
-                    jour: lire_i64(c, "g_jour", 0),
+                    jour: lire_tic(c, "g_jour"),
                     froid: lire_borne(c, "g_froid", 0.0, 0.0, 3_600.0),
                     contact: lire_borne(c, "g_contact", 0.0, 0.0, 3_600.0),
                     prise: lire_date(c, "g_prise"),
@@ -2394,9 +2414,9 @@ pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::Monde
                     pos,
                     qui: lire_uuid(c, "bucher_qui"),
                     brule: lire_i64(c, "bucher_brule", 0).clamp(0, 24_000),
-                    heure: lire_i64(c, "bucher_heure", 0),
-                    tic: lire_i64(c, "bucher_tic", 0),
-                    feu: lire_i64(c, "bucher_feu", 0),
+                    heure: lire_tic(c, "bucher_heure"),
+                    tic: lire_tic(c, "bucher_tic"),
+                    feu: lire_tic(c, "bucher_feu"),
                 }),
                 meute: lire_date(c, "meute"),
                 offrandes: Offrandes { derniere: lire_date(c, "offrande"), suite: lire_u32(c, "offrandes").min(1_000) },
@@ -2434,7 +2454,7 @@ pub static HIVER_BETE: AttachmentType<Garde<crate::domaine::cartes_hiver::BeteHi
             }
             Ok(Garde::de(crate::domaine::cartes_hiver::BeteHiver {
                 toux: lire_date(c, "toux"),
-                contagion: lire_i64(c, "contagion", 0),
+                contagion: lire_tic(c, "contagion"),
                 origine: lire_position(c, "origine"),
             }))
         },
@@ -2497,10 +2517,10 @@ pub static PRINTEMPS_JOUEUR: AttachmentType<Garde<PrintempsJoueur>> = Attachment
                 return Ok(g);
             }
             let mut p = PrintempsJoueur {
-                saison: lire_i64(m, "saison", 0),
+                saison: lire_tic(m, "saison"),
                 miel: lire_u32(m, "miel").min(64),
                 epis: lire_u32(m, "epis").min(64),
-                piqure: m.contains_key(&"piqure".into()).then(|| lire_i64(m, "piqure", 0)),
+                piqure: lire_date(m, "piqure"),
                 pays_dormis: Vec::new(),
             };
             if let Some(Tag::List(l)) = m.get(&"pays".into()) {
@@ -2575,10 +2595,6 @@ fn lire_paquets(c: &Compound, cle: &str, n: usize, max: usize) -> Vec<Vec<i64>> 
     }
 }
 
-fn date(c: &Compound, cle: &str) -> Option<i64> {
-    c.contains_key(&cle.into()).then(|| lire_i64(c, cle, 0))
-}
-
 /// Ce que les cartes de l'été gardent d'un joueur : soleil, fièvre, traversée, chambre.
 pub static ETE_JOUEUR: AttachmentType<Garde<crate::domaine::cartes_ete::EteJoueur>> = AttachmentType {
     namespace: MOD_ID,
@@ -2613,7 +2629,7 @@ pub static ETE_JOUEUR: AttachmentType<Garde<crate::domaine::cartes_ete::EteJoueu
             }
             use crate::domaine::cartes_ete::{EteJoueur, Soleil, Traversee};
             let [malade, bu] = lire_bits(m, "soleil");
-            let jour = lire_i64(m, "chambre_jour", 0);
+            let jour = lire_tic(m, "chambre_jour");
             Ok(Garde::de(EteJoueur {
                 soleil: Soleil {
                     expose: lire_borne(m, "expose", 0.0, 0.0, 600.0),
@@ -2621,11 +2637,11 @@ pub static ETE_JOUEUR: AttachmentType<Garde<crate::domaine::cartes_ete::EteJoueu
                     malade,
                     bu,
                 },
-                traversee: Traversee { jour: lire_i64(m, "traversee_jour", 0), blocs: lire_borne(m, "traversee", 0.0, 0.0, 1e6) },
-                fievre: date(m, "fievre"),
-                fievre_coupee: lire_i64(m, "fievre_coupee", 0),
+                traversee: Traversee { jour: lire_tic(m, "traversee_jour"), blocs: lire_borne(m, "traversee", 0.0, 0.0, 1e6) },
+                fievre: lire_date(m, "fievre"),
+                fievre_coupee: lire_tic(m, "fievre_coupee"),
                 chambre: lire_paquets(m, "chambre", 3, 1).first().map(|p| (position(p), jour)),
-                pierres: (lire_i64(m, "pierres_nuit", 0), lire_u32(m, "pierres")),
+                pierres: (lire_tic(m, "pierres_nuit"), lire_u32(m, "pierres")),
             }))
         },
     }),
@@ -2675,29 +2691,29 @@ pub static ETE_MONDE: AttachmentType<Garde<crate::domaine::cartes_ete::EteMonde>
             let positions = |cle: &str, max: usize| -> Vec<[i32; 3]> { lire_paquets(m, cle, 3, max).iter().map(|v| position(v)).collect() };
             Ok(Garde::de(EteMonde {
                 chaleur: Chaleur {
-                    debut: date(m, "chaleur_debut"),
-                    fin: date(m, "chaleur_fin"),
+                    debut: lire_date(m, "chaleur_debut"),
+                    fin: lire_date(m, "chaleur_fin"),
                     ecart: lire_borne(m, "chaleur", 0.0, 0.0, ete::CANICULE_MAX),
                 },
                 mares: positions("mares", ete::MARES_RETENUES),
                 feux_de_pierre: lire_paquets(m, "feux_de_pierre", 4, ete::FEUX_SUIVIS)
                     .iter()
-                    .map(|v| FeuDePierre { centre: position(v), fin: v[3] })
+                    .map(|v| FeuDePierre { centre: position(v), fin: borner_le_tic(v[3]) })
                     .collect(),
                 eclats: lire_u32(m, "eclats"),
                 breeze: lire_i64(m, "breeze", 0) != 0,
-                feux: Feux { jour: lire_i64(m, "feux_jour", 0), collines: positions("feux", 8) },
+                feux: Feux { jour: lire_tic(m, "feux_jour"), collines: positions("feux", 8) },
                 fontes: lire_paquets(m, "fontes", 6, MAX_FEUX_LUS)
                     .iter()
-                    .map(|v| Fonte { pos: position(v), joueur: (u128::from(v[3] as u64) << 64) | u128::from(v[4] as u64), quand: v[5] })
+                    .map(|v| Fonte { pos: position(v), joueur: (u128::from(v[3] as u64) << 64) | u128::from(v[4] as u64), quand: borner_le_tic(v[5]) })
                     .collect(),
                 glaciere: Glaciere {
                     glaces: positions("glaces", ete::GLACES_DE_LA_GLACIERE),
-                    froid: lire_i64(m, "glaciere_froid", 0).max(0),
-                    vu: date(m, "glaciere_vu"),
+                    froid: lire_tic(m, "glaciere_froid").max(0),
+                    vu: lire_date(m, "glaciere_vu"),
                 },
-                derniere_malade: date(m, "derniere_malade"),
-                pluie: date(m, "pluie"),
+                derniere_malade: lire_date(m, "derniere_malade"),
+                pluie: lire_date(m, "pluie"),
             }))
         },
     }),
@@ -2728,7 +2744,7 @@ pub static ETE_BETE: AttachmentType<Garde<crate::domaine::cartes_ete::MalDeBete>
                 return Ok(g);
             }
             use crate::domaine::cartes_ete::MalDeBete;
-            Ok(Garde::de(MalDeBete { depuis: date(m, "depuis"), soins: lire_u32(m, "soins"), soignee_jusqua: lire_i64(m, "soignee", 0) }))
+            Ok(Garde::de(MalDeBete { depuis: lire_date(m, "depuis"), soins: lire_u32(m, "soins"), soignee_jusqua: lire_tic(m, "soignee") }))
         },
     }),
     copy_on_death: false,
@@ -3099,9 +3115,9 @@ pub static ROUTE: OwnerAttachmentType<Garde<crate::domaine::voyage::Route>> = Ow
                     haltes: compounds(m, "haltes").filter_map(halte).take(HALTES_MAX).collect(),
                     releve,
                     repas: Repas {
-                        chaud_jusqua: lire_i64(m, "chaud", 0),
-                        minage_jusqua: lire_i64(m, "minage", 0),
-                        jour: lire_i64(m, "jour_repas", 0),
+                        chaud_jusqua: lire_tic(m, "chaud"),
+                        minage_jusqua: lire_tic(m, "minage"),
+                        jour: lire_tic(m, "jour_repas"),
                         groupes: (lire_i64(m, "groupes", 0) & 0b1111) as u8,
                     },
                     bilan,
@@ -4062,6 +4078,29 @@ mod tests {
         let codec = VUE_CARTES.key().codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&v).unwrap()).unwrap(), v);
         assert_eq!((codec.decode)(&Compound::new()).unwrap(), VueCartes::default());
+    }
+
+    #[test]
+    fn une_date_abimee_ne_fait_pas_deborder_un_ecart() {
+        let abime = |cles: &[&str]| {
+            let mut c = Compound::new();
+            for (k, cle) in cles.iter().enumerate() {
+                ecrire_i64(&mut c, cle, if k % 2 == 0 { i64::MIN } else { i64::MAX });
+            }
+            c
+        };
+        let ecart = |a: i64, b: i64| a.checked_sub(b).is_some() && b.checked_sub(a).is_some();
+        let e = (RETOUR.codec.as_ref().unwrap().decode)(&abime(&["donne_le", "remplace", "jour_vu", "demi_tour_dit"])).unwrap().val;
+        assert!(ecart(1_000_000_000_000, e.donne_le.unwrap()) && ecart(0, e.remplace.unwrap()));
+        assert_eq!((e.jour_vu, e.demi_tour_dit), (i64::MIN, MAX_JOURS), "jamais vu reste jamais vu");
+        let p = (PRINTEMPS_JOUEUR.codec.as_ref().unwrap().decode)(&abime(&["piqure"])).unwrap().val;
+        assert!(ecart(1_000_000_000_000, p.piqure.unwrap()));
+        let h = (HIVER_JOUEUR.codec.as_ref().unwrap().decode)(&abime(&["g_prise", "s_vegetal"])).unwrap().val;
+        assert!(ecart(h.grippe.prise.unwrap(), h.scorbut.vegetal.unwrap()));
+        let mut m = Compound::new();
+        m.insert("feux_de_pierre".into(), Tag::LongArray(vec![1, 2, 3, i64::MIN]));
+        let m = (ETE_MONDE.codec.as_ref().unwrap().decode)(&m).unwrap().val;
+        assert!(ecart(1_000_000_000_000, m.feux_de_pierre[0].fin));
     }
 
     /// Un état d'une version plus récente traverse le mod sans y perdre une clé.

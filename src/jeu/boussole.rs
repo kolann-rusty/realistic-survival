@@ -477,7 +477,7 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
         if leve && visee.is_none() {
             au_lever_du_jour(host, joueur, &mut e, &r);
         }
-        if e.donne_le.is_some_and(|t| etat::game_time() - t > PAQUET_PERDU) {
+        if e.donne_le.is_some_and(|t| etat::game_time().saturating_sub(t) > PAQUET_PERDU) {
             // Le paquet tombé au sol a disparu sans être ramassé : il revient, une fois par saison.
             let ecrit = e.clone();
             serveur::ecrire_garde(host, &RETOUR, holder, EtatRetour { donne_le: None, ..ecrit });
