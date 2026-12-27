@@ -103,8 +103,8 @@ Dans `jeu/cartes.rs`, deux fonctions signalées « À BRANCHER » :
   rester légère.
 - `maison(h, joueur)` rend le lit, sinon le point de départ du monde ; la magnétite reliée doit passer avant.
 
-`domaine::lieux::direction` et `demi_journees` font le même travail que `domaine::retour::cap` et `jours_de_marche` : n'en
-garder qu'une version.
+`domaine::lieux::direction` et `distance` reprennent celles de `domaine::retour`. `demi_journees` et `jours_de_marche` restent
+deux règles proches.
 
 ## Ce qui manque
 
