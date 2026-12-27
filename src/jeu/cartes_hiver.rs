@@ -28,7 +28,7 @@ use crate::domaine::nutrition;
 use crate::domaine::retour::cap;
 use crate::jeu::etat::{self, Garde, HIVER_BETE, HIVER_JOUEUR, HIVER_MONDE, HIVER_VOILE, JOUEUR};
 use crate::jeu::lecture::bloc_a;
-use crate::jeu::{cartes, eau, foyer, gourde, lieux, nuit, serveur, thermique};
+use crate::jeu::{cartes, cartes_automne, eau, foyer, gourde, lieux, nuit, serveur, thermique};
 
 // ---------------------------------------------------------------- objets
 
@@ -1591,12 +1591,16 @@ pub fn place(h: &dyn Host, e: &mut MobSpawnPositionCheckEvent<'_>) {
 
 // ---------------------------------------------------------------- le grand hiver
 
-/// Les bûches d'un seul tas, de proche en proche depuis `depart`, `BUCHER_LU` au plus.
-fn tas(h: &dyn Host, level: LevelRef, depart: [i32; 3]) -> HashSet<[i32; 3]> {
+/// Les bûches d'un seul tas posées par `qui`, de proche en proche depuis `depart`, `BUCHER_LU` au plus. Celles d'un
+/// autre joueur, ou d'un arbre, n'en sont pas : à l'aube, le tas disparaît.
+fn tas(h: &mut dyn ServerHost, level: LevelRef, depart: [i32; 3], qui: u128) -> HashSet<[i32; 3]> {
     let mut vues = HashSet::new();
+    let mut posees: HashMap<[i32; 2], HashSet<[i32; 3]>> = HashMap::new();
     let mut file = vec![depart];
     while let Some(p) = file.pop() {
-        if vues.len() >= regles::BUCHER_LU || vues.contains(&p) || !bloc_a(h, level, p).is_some_and(|b| regles::est_une_buche(&b.nom)) {
+        let chunk = [p[0] >> 4, p[2] >> 4];
+        let a_lui = posees.entry(chunk).or_insert_with(|| cartes_automne::poses_de(h, chunk, qui)).contains(&p);
+        if vues.len() >= regles::BUCHER_LU || !a_lui || vues.contains(&p) || !bloc_a(h, level, p).is_some_and(|b| regles::est_une_buche(&b.nom)) {
             continue;
         }
         vues.insert(p);
@@ -1616,24 +1620,21 @@ fn dresser_le_bucher(h: &mut dyn ServerHost, joueur: PlayerRef, level: LevelRef,
     if !regles::est_une_buche(bloc) || !ouverte("gel") || !au_lieu(h, joueur, "gel", Voie::A) {
         return;
     }
-    let buches = tas(h, level, pos);
+    // Le même tas, rallumé par n'importe qui : la nuit déjà brûlée reste.
+    if let Some(b) = monde().and_then(|m| m.bucher)
+        && tas(h, level, b.pos, b.qui).contains(&pos)
+    {
+        modifier_monde(|m| m.bucher.as_mut().map(|b| b.feu = etat::game_time()));
+        return;
+    }
+    let qui = joueur.uuid();
+    let buches = tas(h, level, pos, qui);
     if buches.len() < regles::BUCHER {
         eau::ecrire(h, joueur, "hiver_bucher_petit", vec![nombre(buches.len()), nombre(regles::BUCHER)]);
         return;
     }
     let (heure, tic) = (etat::monde().day_time, etat::game_time());
-    let rallume = modifier_monde(|m| match &mut m.bucher {
-        // Le même tas, rallumé : la nuit déjà brûlée reste.
-        Some(b) if buches.contains(&b.pos) => {
-            b.feu = tic;
-            true
-        }
-        b => {
-            *b = Some(Bucher::nouveau(pos, heure, tic));
-            false
-        }
-    });
-    if rallume == Some(false) {
+    if modifier_monde(|m| m.bucher = Some(Bucher::nouveau(pos, qui, heure, tic))).is_some() {
         serveur::journal(&format!("hiver : bûcher de {} bûches en {pos:?}", buches.len()));
         eau::ecrire(h, joueur, "hiver_bucher_dresse", vec![nombre(buches.len())]);
     }
@@ -1655,7 +1656,7 @@ fn bucher(h: &mut dyn ServerHost, level: LevelRef) {
         j.entity().block_position(h).is_some_and(|p| geo::distance(p, b.pos) <= 128.0)
     });
     let Some(temoin) = temoin else { return };
-    let buches = tas(h, level, b.pos);
+    let buches = tas(h, level, b.pos, b.qui);
     if buches.len() < regles::BUCHER {
         eau::ecrire(h, temoin, "hiver_bucher_defait", vec![nombre(buches.len()), nombre(regles::BUCHER)]);
         modifier_monde(|m| m.bucher = None);

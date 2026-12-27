@@ -1602,7 +1602,7 @@
   "message.realistic_survival.hiver_convoi_charge": "Le convoi est chargé : rentrez avec votre bête de bât.",
   "message.realistic_survival.hiver_bete_de_loin": "Bête prise à %s blocs de chez vous : ramenez-la vivante.",
   "message.realistic_survival.hiver_gel_recule": "Le grand froid recule : l'air se radoucit en deux jours.",
-  "message.realistic_survival.hiver_bucher_petit": "Un bûcher demande plus de bois : %s bûches qui se touchent, sur %s.",
+  "message.realistic_survival.hiver_bucher_petit": "Un bûcher demande plus de bois : %s bûches posées par vous et qui se touchent, sur %s.",
   "message.realistic_survival.hiver_bucher_dresse": "Le bûcher est dressé (%s bûches). Gardez-le allumé du soir à l'aube.",
   "message.realistic_survival.hiver_bucher_nuit": "La nuit tombe : gardez le bûcher allumé jusqu'à l'aube. Vous pouvez dormir à côté.",
   "message.realistic_survival.hiver_bucher_faiblit": "Le bûcher s'est éteint : rallumez-le vite.",

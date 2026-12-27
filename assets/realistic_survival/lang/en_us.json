@@ -1602,7 +1602,7 @@
   "message.realistic_survival.hiver_convoi_charge": "The convoy is loaded: go home with your pack animal.",
   "message.realistic_survival.hiver_bete_de_loin": "Animal taken %s blocks from home: bring it back alive.",
   "message.realistic_survival.hiver_gel_recule": "The great cold recedes: the air will soften within two days.",
-  "message.realistic_survival.hiver_bucher_petit": "A bonfire needs more wood: %s logs touching each other, of %s.",
+  "message.realistic_survival.hiver_bucher_petit": "A bonfire needs more wood: %s logs placed by you and touching each other, of %s.",
   "message.realistic_survival.hiver_bucher_dresse": "The bonfire is built (%s logs). Keep it lit from dusk to dawn.",
   "message.realistic_survival.hiver_bucher_nuit": "Night falls: keep the bonfire lit until dawn. You may sleep beside it.",
   "message.realistic_survival.hiver_bucher_faiblit": "The bonfire has gone out: relight it quickly.",

@@ -2237,6 +2237,18 @@ pub static HIVER_JOUEUR: AttachmentType<crate::domaine::cartes_hiver::CorpsHiver
     sync: false,
 };
 
+fn ecrire_uuid(c: &mut Compound, cle: &str, u: u128) {
+    c.insert(cle.into(), Tag::LongArray(vec![(u >> 64) as i64, u as i64]));
+}
+
+/// Zéro, qui n'est personne, si la clé manque.
+fn lire_uuid(c: &Compound, cle: &str) -> u128 {
+    match c.get(&cle.into()) {
+        Some(Tag::LongArray(v)) => v.chunks_exact(2).next().map_or(0, |v| (u128::from(v[0] as u64) << 64) | u128::from(v[1] as u64)),
+        _ => 0,
+    }
+}
+
 /// Le voile blanc de « La neige aveugle » sur l'écran du joueur, en dixièmes.
 pub static HIVER_VOILE: OwnerAttachmentType<u8> = OwnerAttachmentType::new(
     MOD_ID,
@@ -2270,6 +2282,7 @@ pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::Monde
             ecrire_date(&mut c, "froid_vu", m.froid.vu);
             if let Some(b) = &m.bucher {
                 ecrire_position(&mut c, "bucher", Some(b.pos));
+                ecrire_uuid(&mut c, "bucher_qui", b.qui);
                 for (cle, v) in [("bucher_brule", b.brule), ("bucher_heure", b.heure), ("bucher_tic", b.tic), ("bucher_feu", b.feu)] {
                     ecrire_i64(&mut c, cle, v);
                 }
@@ -2294,6 +2307,7 @@ pub static HIVER_MONDE: AttachmentType<Garde<crate::domaine::cartes_hiver::Monde
                 },
                 bucher: lire_position(c, "bucher").map(|pos| Bucher {
                     pos,
+                    qui: lire_uuid(c, "bucher_qui"),
                     brule: lire_i64(c, "bucher_brule", 0).clamp(0, 24_000),
                     heure: lire_i64(c, "bucher_heure", 0),
                     tic: lire_i64(c, "bucher_tic", 0),
@@ -3102,9 +3116,17 @@ pub static AUTOMNE: AttachmentType<Garde<EtatAutomne>> = AttachmentType {
     sync: false,
 };
 
+/// Une bûche ou un champignon posé, et par qui (0 : on ne sait pas).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pose {
+    pub pos: [i32; 3],
+    pub qui: u128,
+}
+
 /// Les bûches et les champignons qu'un joueur a posés dans un chunk, du plus ancien au plus récent : une
-/// bûche posée reste saine, un champignon posé ne se multiplie pas.
-pub static POSES: AttachmentType<Vec<[i32; 3]>> = AttachmentType {
+/// bûche posée reste saine, un champignon posé ne se multiplie pas, et un bûcher ne prend que les bûches de celui
+/// qui l'allume. Chaque joueur n'est écrit qu'une fois : `qui` est son rang dans `joueurs`.
+pub static POSES: AttachmentType<Vec<Pose>> = AttachmentType {
     namespace: MOD_ID,
     name: "cartes_poses",
     default: Vec::new,
@@ -3112,10 +3134,31 @@ pub static POSES: AttachmentType<Vec<[i32; 3]>> = AttachmentType {
         encode: |l| {
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", 1);
-            m.insert("blocs".into(), Tag::IntArray(l.iter().flatten().copied().collect()));
+            m.insert("blocs".into(), Tag::IntArray(l.iter().flat_map(|p| p.pos).collect()));
+            let mut joueurs: Vec<u128> = Vec::new();
+            let rang = |p: &Pose| {
+                joueurs.iter().position(|u| *u == p.qui).unwrap_or_else(|| {
+                    joueurs.push(p.qui);
+                    joueurs.len() - 1
+                }) as i32
+            };
+            let rangs = l.iter().map(rang).collect();
+            m.insert("qui".into(), Tag::IntArray(rangs));
+            m.insert("joueurs".into(), Tag::LongArray(joueurs.iter().flat_map(|u| [(*u >> 64) as i64, *u as i64]).collect()));
             Ok(m)
         },
-        decode: |m| Ok(positions(m, "blocs", MAX_POSES_PAR_CHUNK)),
+        decode: |m| {
+            let joueurs: Vec<u128> = lire_paquets(m, "joueurs", 2, MAX_POSES_PAR_CHUNK)
+                .iter()
+                .map(|v| (u128::from(v[0] as u64) << 64) | u128::from(v[1] as u64))
+                .collect();
+            let rangs: &[i32] = match m.get(&"qui".into()) {
+                Some(Tag::IntArray(v)) => v,
+                _ => &[],
+            };
+            let qui = |k: usize| rangs.get(k).and_then(|r| joueurs.get(usize::try_from(*r).ok()?)).copied().unwrap_or(0);
+            Ok(positions(m, "blocs", MAX_POSES_PAR_CHUNK).into_iter().enumerate().map(|(k, pos)| Pose { pos, qui: qui(k) }).collect())
+        },
     }),
     copy_on_death: false,
     sync: false,
@@ -3212,7 +3255,7 @@ mod tests {
         assert_eq!(tour(&HIVER_JOUEUR, &e), e);
         let m = MondeHiver {
             froid: Froid { part: 0.5, force: 1.5, vu: Some(3) },
-            bucher: Some(Bucher { pos: [1, 70, -3], brule: 500, heure: 13_000, tic: 9, feu: 8 }),
+            bucher: Some(Bucher { pos: [1, 70, -3], qui: u128::MAX - 7, brule: 500, heure: 13_000, tic: 9, feu: 8 }),
             meute: Some(92),
             offrandes: Offrandes { derniere: Some(91), suite: 2 },
             convoi: true,
@@ -3859,6 +3902,19 @@ mod tests {
         let codec = VUE_CARTES.key().codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&v).unwrap()).unwrap(), v);
         assert_eq!((codec.decode)(&Compound::new()).unwrap(), VueCartes::default());
+    }
+
+    #[test]
+    fn les_poses_retiennent_leur_joueur() {
+        let codec = POSES.codec.as_ref().unwrap();
+        let l: Vec<Pose> = [(1, 7), (2, u128::MAX - 1), (3, 7), (4, 0)].map(|(x, qui)| Pose { pos: [x, 64, -x], qui }).to_vec();
+        let c = (codec.encode)(&l).unwrap();
+        assert_eq!((codec.decode)(&c).unwrap(), l);
+        // Un rang illisible ne désigne personne.
+        let mut abime = c.clone();
+        abime.insert("qui".into(), Tag::IntArray(vec![-1, 99]));
+        assert!((codec.decode)(&abime).unwrap().iter().all(|p| p.qui == 0));
+        assert_eq!((codec.decode)(&Compound::new()).unwrap(), vec![]);
     }
 
     #[test]

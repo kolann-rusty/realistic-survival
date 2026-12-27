@@ -32,7 +32,7 @@ use crate::domaine::meteo::Hasard;
 use crate::domaine::retour::y_habite;
 use crate::domaine::saisons::Saison;
 use crate::domaine::{air, elevage, meteo, saisons, vent};
-use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, VENT};
+use crate::jeu::etat::{self, AUTOMNE, ContexteMonde, EtatAutomne, Garde, JOUEUR, MAX_POSES_PAR_CHUNK, NOIR, POSES, Pose, VENT};
 use crate::jeu::lieux::{self, NETHER, Recherche, SURFACE};
 use crate::jeu::nuit::lit_du_joueur;
 use crate::jeu::{cartes, eau, fraicheur, lecture, reserves, serveur, thermique};
@@ -1022,25 +1022,36 @@ pub fn pose(h: &mut dyn ServerHost, event: &EntityPlaceEvent) {
         }
         return;
     }
-    if !regles::est_une_buche(&nom) && !regles::est_un_champignon(&nom) {
+    if !se_suit(&nom) {
         return;
     }
+    let qui = event.placer.and_then(|e| e.uuid(h)).unwrap_or(0);
     let chunk = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
     let mut l = POSES.get_existing(h.attachments(), chunk).ok().flatten().unwrap_or_default();
-    if l.contains(&pos) {
-        return;
-    }
+    // La note d'une bûche disparue sans butin (brûlée) ne garde pas le nom de l'ancien.
+    l.retain(|p| p.pos != pos);
     let trop = (l.len() + 1).saturating_sub(MAX_POSES_PAR_CHUNK);
     l.drain(..trop);
-    l.push(pos);
+    l.push(Pose { pos, qui });
     serveur::ecrire(h, &POSES, chunk, l);
+}
+
+/// Ce bloc se retient-il quand un joueur le pose ?
+fn se_suit(nom: &str) -> bool {
+    regles::est_une_buche(nom) || crate::domaine::cartes_hiver::est_une_buche(nom) || regles::est_un_champignon(nom)
+}
+
+/// Ce que ce joueur a posé dans un chunk du niveau en place.
+pub fn poses_de(h: &mut dyn ServerHost, chunk: [i32; 2], qui: u128) -> HashSet<[i32; 3]> {
+    let l = POSES.get_existing(h.attachments(), Holder::Chunk(chunk)).ok().flatten().unwrap_or_default();
+    l.into_iter().filter(|p| p.qui == qui && qui != 0).map(|p| p.pos).collect()
 }
 
 /// Le bloc cassé en `pos` avait-il été posé par un joueur ? Il est alors oublié.
 fn reprendre_la_pose(h: &mut dyn ServerHost, pos: [i32; 3]) -> bool {
     let chunk = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
     let Some(mut l) = POSES.get_existing(h.attachments(), chunk).ok().flatten() else { return false };
-    let Some(i) = l.iter().position(|p| *p == pos) else { return false };
+    let Some(i) = l.iter().position(|p| p.pos == pos) else { return false };
     l.remove(i);
     serveur::ecrire(h, &POSES, chunk, l);
     true
@@ -1055,8 +1066,7 @@ pub fn butin(h: &mut dyn ServerHost, c: &LootDrops<'_>, chute: &mut Vec<ItemStac
     }
     if let Some((pos, state)) = c.block {
         let nom = lecture::info(h, state).nom;
-        let suivi = regles::est_une_buche(&nom) || regles::est_un_champignon(&nom);
-        let pose = suivi && reprendre_la_pose(h, pos);
+        let pose = se_suit(&nom) && reprendre_la_pose(h, pos);
         if regles::est_une_buche(&nom) && !pose && cartes::active("bois") && c.dimension == SURFACE {
             bois_malade(h, pos, c.player, chute);
         }

@@ -96,7 +96,7 @@ l'annonce, puis `/survie cartes commencer`. ★ : repose sur un crochet jamais �
 | Vache en laisse prise à 1 000 blocs, ramenée | ★ « Bête prise à … blocs », le progrès monte chez soi |
 | `poser gel`, `/survie meteo` avant, puis après `/time add 48000` | 15 °C de moins au HUD, à l'aube annoncée et pour les bêtes ; −7 à mi-chemin |
 | `/survie cartes conjurer gel`, puis `/time add 48000` | « Le grand froid recule », l'air revient |
-| 64 bûches en forêt noire, briquet, `/time set 12500`, veiller puis dormir | ★ « Le bûcher est dressé », les bûches tiennent, au matin elles ont disparu et la voie A avance |
+| 64 bûches posées à la main par le même joueur en forêt noire (`/fill` ne compte pas), briquet, `/time set 12500`, veiller puis dormir | ★ « Le bûcher est dressé », les bûches tiennent, au matin elles ont disparu et la voie A avance |
 | Pot de fleurs sur du magma du Nether, rentrer, clic sur la cheminée garnie | ★ le pot à braise, « Braise : 9 min », la cheminée s'allume, conjurée ; après dix minutes, refusée |
 | `poser nuit`, attendre un lever de soleil | ★ jour de cinq minutes, soleil bas, `/survie jour` cohérent, creepers dès l'après-midi, pas d'à-coup à l'aube |
 | Casser un cœur de grinceur sauvage à la hache, le brûler chez soi | ★ un cœur tombe, « Le cœur pâle brûle » |

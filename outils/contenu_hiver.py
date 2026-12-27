@@ -79,8 +79,8 @@ MESSAGES = {
     "hiver_bete_de_loin": ("Bête prise à %s blocs de chez vous : ramenez-la vivante.", "Animal taken %s blocks from home: bring it back alive."),
     # Le grand hiver.
     "hiver_gel_recule": ("Le grand froid recule : l'air se radoucit en deux jours.", "The great cold recedes: the air will soften within two days."),
-    "hiver_bucher_petit": ("Un bûcher demande plus de bois : %s bûches qui se touchent, sur %s.",
-                           "A bonfire needs more wood: %s logs touching each other, of %s."),
+    "hiver_bucher_petit": ("Un bûcher demande plus de bois : %s bûches posées par vous et qui se touchent, sur %s.",
+                           "A bonfire needs more wood: %s logs placed by you and touching each other, of %s."),
     "hiver_bucher_dresse": ("Le bûcher est dressé (%s bûches). Gardez-le allumé du soir à l'aube.",
                             "The bonfire is built (%s logs). Keep it lit from dusk to dawn."),
     "hiver_bucher_nuit": ("La nuit tombe : gardez le bûcher allumé jusqu'à l'aube. Vous pouvez dormir à côté.",
