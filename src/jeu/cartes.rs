@@ -80,6 +80,10 @@ static JOUEURS: LazyLock<RwLock<HashMap<u128, Arc<CartesJoueur>>>> = LazyLock::n
 static ENVOYE: LazyLock<Mutex<HashMap<u128, (VueCartes, Collection)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 /// Les approches déjà dites : joueur, carte, saison, voie.
 static APPROCHES: LazyLock<Mutex<HashSet<(u128, String, i64, Voie)>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+/// Depuis quel tic le bilan de l'année attend d'être dit à chaque joueur.
+static BILANS: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Une minute : le bilan laisse passer les messages du changement de saison.
+const ATTENTE_DU_BILAN: i64 = 1_200;
 static TIRAGE: Mutex<Option<Tirage>> = Mutex::new(None);
 
 fn lire_verrou<T: Clone>(v: &RwLock<T>) -> T {
@@ -280,6 +284,7 @@ fn journee(h: &mut dyn ServerHost, level: LevelRef) {
     let (jour, jps) = aujourd_hui();
     let naissance = etat::monde().decalage_jours;
     let Some((ev, a_tirer)) = modifier_monde(|m| m.journee(jour, naissance, jps)) else { return };
+    dire_les_departs(h, &ev);
     for e in &ev {
         prevenir(h, e);
     }
@@ -306,6 +311,25 @@ fn relever_le_climat(h: &dyn Host, level: LevelRef, joueur: PlayerRef) {
     }
 }
 
+/// Les cartes que la saison emporte, en une seule ligne ; celles qu'un joueur a conjurées ne lui sont pas dites.
+fn dire_les_departs(h: &mut dyn ServerHost, ev: &[Evenement]) {
+    let finies: Vec<(&str, bool)> =
+        ev.iter().filter_map(|e| if let Evenement::Finie { id, levee } = e { Some((id.as_str(), *levee)) } else { None }).collect();
+    if finies.is_empty() {
+        return;
+    }
+    for j in joueurs(h) {
+        let connu = joueur_connu(j.uuid());
+        let conjuree = |id: &str| connu.as_ref().is_some_and(|s| s.conjuree(id));
+        let noms: Vec<Text> = finies.iter().filter(|(id, levee)| !levee && !conjuree(id)).map(|(id, _)| nom(id)).collect();
+        let cle = if noms.len() == 1 { "cartes_finie" } else { "cartes_finies" };
+        let liste = noms.into_iter().reduce(|a, b| a.append(Text::literal(", ")).append(b));
+        if let Some(l) = liste {
+            eau::ecrire(h, j, cle, vec![l]);
+        }
+    }
+}
+
 /// Dit un évènement au journal, aux joueurs et aux modules des saisons.
 fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
     match e {
@@ -322,13 +346,8 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
             }
         }
         Evenement::Finie { id, levee } => {
+            // Aux joueurs : `dire_les_departs`, une ligne pour toutes.
             serveur::journal(&format!("cartes : {id} finie{}", if *levee { ", levée" } else { "" }));
-            for j in joueurs(h) {
-                let conjuree = *levee || joueur_connu(j.uuid()).is_some_and(|s| s.conjuree(id));
-                if !conjuree {
-                    eau::ecrire(h, j, "cartes_finie", vec![nom(id)]);
-                }
-            }
         }
         Evenement::Conjuree { id, joueur } => {
             serveur::journal(&format!("cartes : {id} conjurée{}", if joueur.is_some() { " par un joueur, pour lui" } else { "" }));
@@ -747,9 +766,18 @@ fn dire_le_presage(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
     }
 }
 
-/// Le bilan de l'année passée, une fois, au printemps.
+/// Le bilan de l'année passée, une fois, au printemps, une minute après les messages de la saison.
 fn dire_le_bilan(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
     let Some(b) = m.bilan_passe.filter(|b| b.annee + 1 == m.bilan.annee && b.jours > 0) else { return };
+    if joueur_connu(joueur.uuid()).is_none_or(|j| j.bilan_dit == Some(b.annee)) {
+        return;
+    }
+    let maintenant = etat::game_time();
+    let depuis = *etat::verrou(&BILANS).entry(joueur.uuid()).or_insert(maintenant);
+    if (0..ATTENTE_DU_BILAN).contains(&(maintenant - depuis)) {
+        return;
+    }
+    etat::verrou(&BILANS).remove(&joueur.uuid());
     if modifier_joueur(h, joueur.uuid(), |j| j.bilan_dit.replace(b.annee) != Some(b.annee)) != Some(true) {
         return;
     }
@@ -1061,6 +1089,7 @@ pub fn oublier(uuid: u128) {
     JOUEURS.write().unwrap_or_else(|e| e.into_inner()).remove(&uuid);
     etat::verrou(&ENVOYE).remove(&uuid);
     etat::verrou(&APPROCHES).retain(|(u, ..)| *u != uuid);
+    etat::verrou(&BILANS).remove(&uuid);
 }
 
 /// Le joueur renaît : ses pièces jointes le suivent (`copy_on_death`), sa vue repart au client.
@@ -1076,6 +1105,7 @@ pub fn oublier_le_monde() {
     JOUEURS.write().unwrap_or_else(|e| e.into_inner()).clear();
     etat::verrou(&ENVOYE).clear();
     etat::verrou(&APPROCHES).clear();
+    etat::verrou(&BILANS).clear();
     *etat::verrou(&TIRAGE) = None;
     lieux::oublier_le_monde();
 }

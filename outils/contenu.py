@@ -2834,6 +2834,7 @@ MESSAGES_CARTES = {
     "cartes_commence": ("« %s » commence. %s", "“%s” begins. %s"),
     "cartes_commence_faveur": ("Faveur de la saison, « %s » : %s", "Boon of the season, “%s”: %s"),
     "cartes_finie": ("« %s » s'en va avec la saison.", "“%s” leaves with the season."),
+    "cartes_finies": ("Avec la saison s'en vont : %s.", "Leaving with the season: %s."),
     "cartes_conjuree": ("« %s » est conjurée !", "“%s” is lifted!"),
     "cartes_conjuree_par": ("%s a conjuré « %s » pour tout le monde.", "%s lifted “%s” for everyone."),
     "cartes_une_voie": ("« %s » : une voie est réussie, il faut aussi l'autre avant la fin de la saison.",
