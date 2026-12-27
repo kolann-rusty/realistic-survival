@@ -542,7 +542,7 @@ pub fn avancer(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, 
     progresser(h, joueur, id, voie, |p, objectif| p.avancer(voie, n, objectif));
 }
 
-fn progresser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, f: impl FnOnce(&mut Progres, u32) -> bool) {
+pub(crate) fn progresser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, voie: Voie, f: impl FnOnce(&mut Progres, u32) -> bool) {
     let Some(m) = monde() else { return };
     let Some(c) = m.trouver(id).filter(|c| c.ouverte()) else { return };
     let (Some(carte), rang) = (c.carte(), c.rang()) else { return };

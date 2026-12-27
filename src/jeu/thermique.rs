@@ -134,6 +134,10 @@ impl LecteurThermique for LecteurMonde<'_> {
     fn bloc(&self, pos: [i32; 3]) -> Option<Bloc> {
         let i = bloc_a(self.host, self.level, pos)?;
         let nom = crate::domaine::thermique::nom_de_table(&i.nom);
+        // « La neige douce » (cartes de l'hiver) : la moindre couche sur un toit isole comme la laine.
+        if i.passable && i.couches > 0 && nom == "snow" && crate::jeu::cartes_hiver::toit_enneige(self.host, self.level, pos) {
+            return Some(bloc_du_nom("snow_block", false, false, 0));
+        }
         Some(bloc_du_nom(nom, i.passable, i.allume, i.bougies))
     }
 }
@@ -649,6 +653,24 @@ pub fn noter_betes(uuid: u128, dimension: &str, betes: &[([i32; 3], f32)]) {
     if let Some(z) = etat().zones.get_mut(&uuid).filter(|z| z.dimension == dimension) {
         z.zone.noter_betes(betes);
     }
+}
+
+/// Toutes les zones relisent leurs blocs : une règle qui change la chaleur des blocs vient de changer
+/// (« La neige douce »). Quelques tranches par seconde, comme après une construction.
+pub fn tout_relire() {
+    for z in etat().zones.values_mut() {
+        z.a_relire = (0..DIMENSIONS[0]).collect();
+    }
+}
+
+/// Le numéro de la pièce close en `pos` et la qualité de son air (`None` : air pas encore suivi), dans la
+/// zone de ce joueur. Le numéro ne vaut que pour cet appel et ceux du même tic.
+pub fn piece_en(uuid: u128, dimension: &str, pos: [i32; 3]) -> Option<(u32, Option<f32>)> {
+    let e = etat();
+    let z = e.zones.get(&uuid).filter(|z| z.dimension == dimension)?;
+    let k = z.zone.numero_de_piece(pos)?;
+    let air = z.zone.air_a(pos).map(|a| a.qualite).filter(|q| z.air_pret && q.is_finite());
+    Some((k, air))
 }
 
 /// L'air de la pièce close du joueur en `pos` et son volume ; `None` hors d'une pièce close.

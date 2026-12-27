@@ -305,7 +305,8 @@ pub fn date_et_meteo(m: &ContexteMonde, r: &Reglages) -> (Date, meteo::MeteoJour
     let meteo = if r.modules.meteo {
         m.meteo
     } else {
-        meteo::MeteoJour::default()
+        // Le froid d'une carte vaut aussi sans météo.
+        meteo::MeteoJour { carte: m.meteo.carte, ..meteo::MeteoJour::default() }
     };
     (d, meteo)
 }
@@ -500,6 +501,8 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
     m.pret = true;
     let r = etat::reglages();
     m.caler_ciel(&r);
+    // L'écart des cartes (« Le grand hiver »), lu partout avec la météo du jour et du lendemain.
+    let carte = crate::jeu::cartes_hiver::ecart_de_l_air();
     let jour = m.jour();
     if r.modules.elevage && m.elevage_depuis.is_none() {
         m.elevage_depuis = allumer_l_elevage(host, level, jour);
@@ -512,6 +515,8 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
         // (`meteo::pleut_ici`), et le jeu, qui n'a qu'une météo, garde celle-ci.
         m.meteo = meteo::du_jour(m.graine, &aujourd_hui, &demain);
         m.meteo_demain = meteo::du_jour(m.graine, &demain, &apres);
+        // « Le ciel de cristal » : ni orage ni tempête.
+        crate::jeu::cartes_hiver::calmer_le_ciel(&mut m.meteo);
         m.jour_meteo = jour;
         if r.modules.meteo {
             // Jusqu'au prochain lever, en tics réels : le temps du jeu se compte à la vitesse 1.
@@ -538,6 +543,7 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
             annoncer_la_mousson(host, level);
         }
     }
+    (m.meteo.carte, m.meteo_demain.carte) = (carte, carte);
     {
         let mut g = etat::verrou(&PARTAGE.monde);
         *g = m;
@@ -707,7 +713,7 @@ fn meteo_vue(meteo_jour: &meteo::MeteoJour, famille: crate::domaine::saisons::Fa
 /// changé.
 fn caler_calendrier(e: &mut etat::EtatJoueur, m: &ContexteMonde, meteo_jour: &meteo::MeteoJour, vent: f32) -> bool {
     let cle = |e: &etat::EtatJoueur| {
-        (e.jour, e.ciel, e.vent.to_bits(), e.vague.to_bits(), e.jour_actif, e.amplitude_jour, e.jours_par_saison, e.decalage)
+        (e.jour, e.ciel, e.vent.to_bits(), e.vague.to_bits(), e.jour_actif, e.amplitude_jour, e.jours_par_saison, e.decalage, e.longue_nuit)
     };
     let avant = cle(e);
     e.jour = m.jour();
@@ -718,6 +724,7 @@ fn caler_calendrier(e: &mut etat::EtatJoueur, m: &ContexteMonde, meteo_jour: &me
     e.jour_actif = reglage.actif;
     e.amplitude_jour = (reglage.amplitude.clamp(0.0, 1.0) * 100.0).round() as u8;
     e.jours_par_saison = reglage.jours_par_saison;
+    e.longue_nuit = reglage.longue_nuit;
     e.decalage = m.decalage_jours;
     cle(e) != avant
 }
@@ -1014,7 +1021,7 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
         sources,
         interieur,
     };
-    let detail = climat::detail_ressenti(&env, t_amb, &x);
+    let detail = crate::jeu::cartes_hiver::adoucir_le_vent(climat::detail_ressenti(&env, t_amb, &x));
     let t_res = detail.total();
     // Garde-fou : une valeur non finie venue du jeu ne doit pas empoisonner le corps.
     if !t_amb.is_finite() || !t_res.is_finite() {
@@ -1051,7 +1058,7 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
     // Maladie de l'eau (§9.4) : elle avance avant le corps, dont elle relève la cible (fièvre).
     let faim = player.food(host).map(|f| f.level as f32).unwrap_or(20.0);
     let malade = r.modules.hydratation && !creatif;
-    let symptomes = if malade {
+    let mut symptomes = if malade {
         let accessible = r.difficulte == Difficulte::Accessible;
         e.maladie
             .avancer(1.0, e.soif.niveau, faim, r.difficulte.facteur(), accessible);
@@ -1062,6 +1069,10 @@ pub fn tick_joueur(host: &mut dyn ServerHost, player: PlayerRef) {
             ..Symptomes::default()
         }
     };
+    // Cartes de l'hiver : la fièvre et la soif de la grippe.
+    if !creatif {
+        crate::jeu::cartes_hiver::ajouter_la_grippe(uuid, &mut symptomes);
+    }
 
     // Corps.
     let nourri = faim > SEUIL_MANQUE;
@@ -1888,7 +1899,7 @@ fn place_pour_une_bete(maintenant: i64) -> bool {
 
 /// Une bête d'élevage (A1) : nommée, tenue en laisse, apprivoisée, née d'un couple ou déjà nourrie
 /// (étiquette), ou à 16 blocs d'une litière ou d'un râtelier garni.
-fn est_d_elevage(host: &dyn mod_api::Host, ent: mod_api::EntityRef, level: LevelRef, p: [i32; 3]) -> bool {
+pub(crate) fn est_d_elevage(host: &dyn mod_api::Host, ent: mod_api::EntityRef, level: LevelRef, p: [i32; 3]) -> bool {
     let vivant = LivingRef::new(ent);
     ent.tags(host).is_some_and(|t| t.iter().any(|t| t == ETIQUETTE_ELEVAGE))
         || vivant.is_tamed(host).unwrap_or(false)
@@ -1906,6 +1917,7 @@ pub fn causes_en_mots(causes: u8) -> Text {
         (elevage::CAUSE_FAIM, "cause_faim"),
         (elevage::CAUSE_CIEL, "cause_ciel"),
         (elevage::CAUSE_AIR, "cause_air"),
+        (elevage::CAUSE_TOUX, "hiver_cause_toux"),
     ]
     .into_iter()
     .filter(|(b, _)| causes & b != 0)
@@ -1992,6 +2004,11 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     let air = if r.modules.air { jeu_thermique::air_suivi(dimension, [p[0], p[1] + 1, p[2]]) } else { None };
     let stress_air = air.map_or(0.0, crate::domaine::air::stress_par_jour);
     b.causes = elevage::causes(&espece, &conditions) | if stress_air > 0.0 { elevage::CAUSE_AIR } else { 0 };
+    // Cartes de l'hiver : une bête qui tousse.
+    let toux = crate::jeu::cartes_hiver::stress_de_la_toux(host, id);
+    if toux > 0.0 {
+        b.causes |= elevage::CAUSE_TOUX;
+    }
     // Le fumier de la litière et la mue des poules (lot « animaux »), grâce comprise.
     if r.roles_des_betes {
         crate::jeu::fumier::produire(host, level, ent, kind, couchee, calendrier, &mut b);
@@ -2003,7 +2020,12 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
         ecrire(host, &BETE, Holder::Entity(id), b);
         return;
     }
+    let avant = b.stress;
     b.stress = elevage::stress(&espece, b.stress, &conditions, jours);
+    if toux > 0.0 {
+        // Malade, elle ne se remet pas, même à son aise.
+        b.stress = b.stress.max(avant) + toux * jours;
+    }
     // Une étable close à l'air vicié stresse ses bêtes (§8.4, lot C).
     b.stress = (b.stress + stress_air * jours).clamp(0.0, 100.0);
     crate::jeu::produits::retenir_detresse(id, kind, &b);
@@ -2042,6 +2064,10 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
         && let Some(l) = host.living(ent)
     {
         let _ = l.entity().hurt(host, "minecraft:generic", coup, None, None);
+        // Morte de stress, de faim ou de climat : le bilan de l'année la compte.
+        if elevage_ici && l.health(host).is_none_or(|v| v <= 0.0) {
+            crate::jeu::cartes::bete_perdue();
+        }
     }
 }
 

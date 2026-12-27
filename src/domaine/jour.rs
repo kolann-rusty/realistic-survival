@@ -54,17 +54,20 @@ pub struct ReglageJour {
     /// Part de l'écart à 12 h gardée, de 0 (toujours 12 h) à 1 (vrai jour) ; `amplitude_jour`.
     pub amplitude: f32,
     pub jours_par_saison: u32,
+    /// « La longue nuit » (cartes de l'hiver) : le soleil ne se montre que six heures, cinq minutes.
+    pub longue_nuit: bool,
 }
 
 impl ReglageJour {
     /// Le jour du jeu, sans saisons.
-    pub const DU_JEU: ReglageJour = ReglageJour { actif: false, amplitude: 1.0, jours_par_saison: 28 };
+    pub const DU_JEU: ReglageJour = ReglageJour { actif: false, amplitude: 1.0, jours_par_saison: 28, longue_nuit: false };
 
     pub fn de(r: &Reglages) -> ReglageJour {
         ReglageJour {
             actif: r.modules.jour_des_saisons(),
             amplitude: r.amplitude_jour,
             jours_par_saison: r.jours_par_saison,
+            longue_nuit: false,
         }
     }
 }
@@ -113,7 +116,12 @@ impl CielDuJour {
         let a = if reglage.amplitude.is_finite() { reglage.amplitude.clamp(0.0, 1.0) } else { 1.0 };
         if a < 1.0 {
             let voulue = 12.0 + a * (ciel.duree() - 12.0);
-            ciel.declinaison = declinaison_pour_duree(LATITUDE, HAUTEUR_LEVER, voulue);
+            ciel.declinaison = declinaison_pour_duree(LATITUDE, HAUTEUR_LEVER, voulue).clamp(-OBLIQUITE, OBLIQUITE);
+        }
+        if reglage.longue_nuit {
+            // Plus bas que le solstice : à midi, le soleil ne monte qu'à dix degrés.
+            let heures = super::cartes_hiver::LONGUE_NUIT_HEURES.min(ciel.duree());
+            ciel.declinaison = declinaison_pour_duree(LATITUDE, HAUTEUR_LEVER, heures);
         }
         ciel
     }
@@ -319,8 +327,7 @@ fn declinaison_pour_duree(latitude: f32, hauteur_lever: f32, duree: f32) -> f32 
     let a = angle.cos() * phi.cos();
     let r = a.hypot(phi.sin());
     let alpha = a.atan2(phi.sin());
-    let d = ((h0.sin() / r).clamp(-1.0, 1.0).asin() - alpha).to_degrees() as f32;
-    d.clamp(-OBLIQUITE, OBLIQUITE)
+    ((h0.sin() / r).clamp(-1.0, 1.0).asin() - alpha).to_degrees() as f32
 }
 
 /// Déclinaison du soleil (degrés) à la position `position` de l'année : +23,44° au cœur de l'été,
@@ -385,7 +392,22 @@ pub fn heure_lisible(heure: f32) -> (u32, u32) {
 mod tests {
     use super::*;
 
-    const VRAI: ReglageJour = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28 };
+    const VRAI: ReglageJour = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28, longue_nuit: false };
+
+    #[test]
+    fn la_longue_nuit_ne_laisse_que_six_heures_de_soleil() {
+        let r = ReglageJour { longue_nuit: true, ..VRAI };
+        for jour in [84, 98, 111] {
+            let c = CielDuJour::du_jour(jour, &r);
+            assert!((c.duree() - 6.0).abs() < 0.02, "{}", c.duree());
+            assert!((5.0..15.0).contains(&c.hauteur_a_midi()), "{}", c.hauteur_a_midi());
+            // Cinq minutes : 1 000 tics réels par heure, 20 par seconde.
+            let jour_reel = c.reel_depuis_lever(12_000) / 20.0;
+            assert!((jour_reel - 300.0).abs() < 2.0, "{jour_reel}");
+            assert!((c.reel_depuis_lever(23_999) - 23_999.0).abs() < 2.0, "la journée entière ne change pas");
+            assert!((0..24).all(|h| c.vitesse(h * 1_000).is_finite() && c.vitesse(h * 1_000) > 0.0));
+        }
+    }
 
     /// Le ciel du cœur de la saison `i` (0 printemps, 1 été, 2 automne, 3 hiver), 28 jours par saison.
     fn coeur(i: i64) -> CielDuJour {

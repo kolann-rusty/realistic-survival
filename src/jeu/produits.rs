@@ -71,7 +71,7 @@ fn raison(causes: u8) -> Text {
 
 /// Ce que son stress laisse à une bête de ses produits.
 fn part_du_stress(host: &mut dyn ServerHost, id: u32) -> f32 {
-    elevage::effets(lire(host, &BETE, Holder::Entity(id)).map_or(0.0, |b| b.stress)).produits
+    lire(host, &BETE, Holder::Entity(id)).map_or(1.0, |b| elevage::produits(b.stress, b.causes))
 }
 
 // ---------------------------------------------------------------- lait
@@ -92,7 +92,7 @@ pub fn traite_refusee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kin
         return false;
     }
     let (Some(b), Some(calendrier)) = (lire(host, &BETE, Holder::Entity(id)), etat::calendrier()) else { return false };
-    let production = saison_ici(host, ent).map_or(1.0, elevage::lait) * elevage::effets(b.stress).produits;
+    let production = saison_ici(host, ent).map_or(1.0, elevage::lait) * elevage::produits(b.stress, b.causes);
     let ecoules = b.traite.map_or(i64::MAX, |t| calendrier.saturating_sub(t));
     match elevage::attente_traite(ecoules, production) {
         Some(0) => return false,
@@ -137,7 +137,7 @@ pub fn tonte_permise(host: &mut dyn ServerHost, joueur: u128, id: i32) -> bool {
     }
     let bete = lire(host, &BETE, Holder::Entity(id)).unwrap_or_default();
     let (stress, causes) = (bete.stress, bete.causes);
-    let refuse = elevage::effets(stress).produits <= 0.0;
+    let refuse = elevage::produits(stress, causes) <= 0.0;
     // Une tonte tous les quatre jours : la laine courte se laisse pousser.
     let reste = repos_de_tonte(&bete);
     if !refuse && reste > 0 {
@@ -188,7 +188,7 @@ pub fn retenir_detresse(id: u32, kind: &str, b: &EtatBete) {
     if kind != MOUTON {
         return;
     }
-    let sans_laine = elevage::effets(b.stress).produits <= 0.0 || repos_de_tonte(b) > 0;
+    let sans_laine = elevage::produits(b.stress, b.causes) <= 0.0 || repos_de_tonte(b) > 0;
     let mut s = etat::verrou(&SANS_LAINE);
     if sans_laine {
         s.insert(id);
@@ -375,7 +375,7 @@ pub fn muer(host: &mut dyn ServerHost, level: LevelRef, bete: EntityRef, kind: &
     if kind != POULE || !elevage::mue(kind, saison_ici(host, bete)) || elevage::attente(b.soin, elevage::REPOS_MUE, maintenant) > 0 {
         return;
     }
-    if LivingRef::new(bete).baby(host).unwrap_or(true) || elevage::effets(b.stress).produits <= 0.0 {
+    if LivingRef::new(bete).baby(host).unwrap_or(true) || elevage::produits(b.stress, b.causes) <= 0.0 {
         return;
     }
     if b.nourrie_jusqua <= maintenant {
@@ -435,7 +435,7 @@ pub fn brosser(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind: &str
             eau::dire(host, player, "brosse_attente", vec![en_jours(reste)]);
             return true;
         }
-        _ if elevage::effets(b.stress).produits <= 0.0 => {
+        _ if elevage::produits(b.stress, b.causes) <= 0.0 => {
             eau::dire(host, player, "brosse_stress", vec![raison(b.causes)]);
             return true;
         }

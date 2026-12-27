@@ -382,7 +382,7 @@ mod tests {
 
     #[test]
     fn le_conseil_des_longues_nuits_part_une_fois_au_coucher_d_hiver() {
-        let r = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28 };
+        let r = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28, longue_nuit: false };
         let (hiver, ete) = (CielDuJour::du_jour(98, &r), CielDuJour::du_jour(42, &r));
         assert!(conseil_nuit_a_donner(&hiver, true, 98 * 24_000 + 12_500, false));
         assert!(!conseil_nuit_a_donner(&hiver, true, 98 * 24_000 + 12_500, true), "une fois");
@@ -395,7 +395,7 @@ mod tests {
     fn le_reveil_dit_la_nuit_et_l_heure_du_lever() {
         use crate::jeu::langue::essais::{rendre, table};
         let (fr, en) = (table("fr_fr"), table("en_us"));
-        let r = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28 };
+        let r = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28, longue_nuit: false };
         let hiver = CielDuJour::du_jour(98, &r);
         let t = ligne_du_reveil(hiver.duree_nuit(), &hiver);
         assert!(rendre(&t, &fr).contains("15\u{a0}h\u{a0}22") && rendre(&t, &fr).contains("7\u{a0}h\u{a0}41"));
@@ -409,7 +409,7 @@ mod tests {
     fn survie_jour_dit_le_soleil_la_nuit_et_pour_l_operateur_l_horloge() {
         use crate::jeu::langue::essais::{rendre, table};
         let (fr, en) = (table("fr_fr"), table("en_us"));
-        let r = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28 };
+        let r = ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28, longue_nuit: false };
         let hiver = CielDuJour::du_jour(98, &r);
         let cles = |l: Vec<(&'static str, Vec<Text>)>| l.into_iter().map(|(c, _)| c).collect::<Vec<_>>();
         let joueur = lignes_du_jour(&hiver, &hiver, 98 * 24_000 + 6_000, &r, None);

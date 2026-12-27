@@ -100,6 +100,9 @@ pub struct MeteoJour {
     pub vague: f32,
     /// Vrai si une vague commence demain (annonce de la veille).
     pub vague_demain: bool,
+    /// Ce qu'une carte des saisons ajoute à l'air de la Surface, en °C (« Le grand hiver ») ; posé par
+    /// l'adaptateur, il vaut sous tous les climats et module Météo coupé.
+    pub carte: f32,
 }
 
 impl Default for MeteoJour {
@@ -110,6 +113,7 @@ impl Default for MeteoJour {
             direction: 0.0,
             vague: 0.0,
             vague_demain: false,
+            carte: 0.0,
         }
     }
 }
@@ -206,6 +210,7 @@ pub fn du_jour(graine: u64, date: &Date, demain: &Date) -> MeteoJour {
         direction,
         vague,
         vague_demain,
+        carte: 0.0,
     }
 }
 
@@ -510,7 +515,7 @@ mod tests {
     fn aucun_creneau_ne_traverse_le_lever_ni_minuit() {
         // Les créneaux sont à l'heure d'horloge ; le jour du calendrier change au lever (tic 0). Un
         // créneau qui traverserait un lever de l'année ou minuit couperait une averse en deux jours.
-        let reglage = crate::domaine::jour::ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28 };
+        let reglage = crate::domaine::jour::ReglageJour { actif: true, amplitude: 1.0, jours_par_saison: 28, longue_nuit: false };
         for (debut, fin) in CRENEAUX_TROPICAUX {
             assert!(debut < fin && fin <= 24.0, "{debut} {fin}");
             assert!(!(debut..fin).contains(&6.0), "{debut} {fin}");

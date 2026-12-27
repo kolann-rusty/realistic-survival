@@ -369,6 +369,11 @@ fn ambiante_surface(env: &Environnement, date: &Date, meteo: &MeteoJour, r: &Reg
         let part = if env.famille.chaleur_tropicale() { PART_VAGUE_TROPIQUES } else { 1.0 };
         temps += meteo.vague * part;
     }
+    // Le froid (ou le chaud) d'une carte des saisons : la seule ligne où il entre, donc partout où l'air
+    // se lit (HUD, bêtes, cultures, neige, pièces, aubes annoncées). Les grottes gardent leur air.
+    if meteo.carte.is_finite() {
+        temps += meteo.carte;
+    }
     base + saison + horaire - compense + altitude + temps
 }
 
@@ -1590,6 +1595,17 @@ mod tests {
             }
             avant = Some(m);
         }
+    }
+
+    #[test]
+    fn le_grand_hiver_refroidit_la_surface_et_pas_les_grottes() {
+        let (d, r) = (date(98, 0.0, 28), r());
+        let carte = MeteoJour { carte: -15.0, ..MeteoJour::default() };
+        let env = Environnement::exemple();
+        let ecart = |env: &Environnement| ambiante(env, &d, &carte, &r) - ambiante(env, &d, &MeteoJour::default(), &r);
+        assert!((ecart(&env) + 15.0).abs() < 1e-3);
+        assert!((aube(&env, &d, &carte, &r) - aube(&env, &d, &MeteoJour::default(), &r) + 15.0).abs() < 1e-3);
+        assert_eq!(ecart(&Environnement { profondeur: 1.0, sous_terre: true, ..env }), 0.0);
     }
 
     #[test]

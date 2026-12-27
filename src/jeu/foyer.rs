@@ -204,6 +204,16 @@ pub fn clic(host: &mut dyn ServerHost, player: PlayerRef, main: Hand, pos: [i32;
     true
 }
 
+/// Allume le foyer garni en `pos` d'une braise (« Le grand hiver ») ; faux s'il n'a pas de bois ou si trop
+/// de foyers brûlent déjà. Déjà allumé, il le reste.
+pub fn allumer(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
+    match foyer_a(host, level, pos) {
+        Some((_, true, _)) => true,
+        Some((foyer, false, charge)) if charge > 0 => suivre(level, pos) && ecrire(host, level, pos, foyer, true, charge),
+        _ => false,
+    }
+}
+
 /// Usages du briquet du jeu (`max_damage` du `flint_and_steel`).
 const USAGES_BRIQUET: u32 = 64;
 
@@ -224,7 +234,8 @@ fn decrire(
         return;
     }
     let brule = suivis().get(&level).and_then(|n| n.foyers.get(&pos).copied()).unwrap_or(0);
-    let minutes = Text::literal(chauffage::secondes_restantes(foyer, charge, brule).div_ceil(60).to_string());
+    let secondes = chauffage::secondes_restantes(foyer, charge, brule) as f32 * crate::jeu::cartes_hiver::duree_du_bois();
+    let minutes = Text::literal((secondes / 60.0).ceil().to_string());
     let sans_conduit = foyer == Foyer::Cheminee && crate::jeu::thermique::conduit(dimension, pos) == Some(false);
     if sans_conduit {
         dire(host, player, "foyer_allume_sans_conduit", vec![minutes]);
@@ -295,6 +306,8 @@ pub fn appliquer(host: &mut dyn ServerHost, ici: LevelRef) {
         None => return,
     };
     let mut suites = Vec::with_capacity(positions.len());
+    // « Le bois sec » (cartes de l'hiver) : une seconde sur quatre à peu près ne prend pas de bois.
+    let bois = crate::jeu::cartes_hiver::secondes_de_bois(t / 20, 1);
     for (pos, brule) in positions {
         let vu = if !ici.is_loaded(host, pos) {
             Vu::Decharge
@@ -304,7 +317,7 @@ pub fn appliquer(host: &mut dyn ServerHost, ici: LevelRef) {
                 _ => Vu::Parti,
             }
         };
-        let suite = chauffage::seconde_de_foyer(vu, brule, 1);
+        let suite = chauffage::seconde_de_foyer(vu, brule, bois);
         match (suite, vu) {
             (Suite::Garder { charge: Some(c), .. }, Vu::Allume { foyer, .. }) => {
                 ecrire(host, ici, pos, foyer, true, c);
@@ -374,7 +387,8 @@ pub fn restes(host: &dyn Host, level: LevelRef) -> Vec<([i32; 3], f32)> {
         .into_iter()
         .filter_map(|(pos, brule)| {
             let (foyer, lit, charge) = foyer_a(host, level, pos)?;
-            lit.then(|| (pos, chauffage::secondes_restantes(foyer, charge, brule) as f32))
+            let duree = crate::jeu::cartes_hiver::duree_du_bois();
+            lit.then(|| (pos, chauffage::secondes_restantes(foyer, charge, brule) as f32 * duree))
         })
         .collect()
 }
@@ -385,6 +399,7 @@ pub fn nuit(host: &mut dyn ServerHost, level: LevelRef, secondes: u32) {
     let positions: Vec<([i32; 3], u32)> =
         suivis().get(&level).map(|n| n.foyers.iter().map(|(p, b)| (*p, *b)).collect()).unwrap_or_default();
     let mut suites = Vec::new();
+    let secondes = crate::jeu::cartes_hiver::secondes_de_bois(0, secondes);
     for (pos, brule) in positions {
         let Some((foyer, true, charge)) = foyer_a(host, level, pos) else { continue };
         let suite = chauffage::seconde_de_foyer(Vu::Allume { foyer, charge }, brule, secondes);
