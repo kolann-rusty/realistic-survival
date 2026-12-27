@@ -370,6 +370,7 @@ pub fn oublier_le_monde() {
     *etat::verrou(&MONDE) = None;
     *etat::verrou(&ECRIT) = None;
     *etat::verrou(&MEUTE) = None;
+    etat::verrou(&LOUVES).clear();
     *etat::verrou(&MARCHAND) = None;
     AIR.store(0, Ordering::Relaxed);
 }
@@ -1223,6 +1224,25 @@ pub fn butin(entite: u32, source: &HurtSource<'_>, chute: &mut Vec<ItemDrop>) {
     }
 }
 
+/// La louve de chaque joueur : numéro d'entité. Une seule à la fois, sans quoi courir dans une vieille taïga en
+/// sèmerait une toutes les cinq secondes. Gardée à la déconnexion, pour la même raison.
+static LOUVES: Mutex<Vec<(u128, u32)>> = Mutex::new(Vec::new());
+
+/// L'ancienne louve d'un joueur s'en va quand une autre l'attend ailleurs, sauf apprivoisée ou devant un autre joueur.
+fn congedier_l_ancienne(h: &mut dyn ServerHost, level: LevelRef, uuid: u128) {
+    let anciennes: Vec<u32> = etat::verrou(&LOUVES).extract_if(.., |(u, _)| *u == uuid).map(|(_, id)| id).collect();
+    for id in anciennes {
+        let Some(e) = h.entity(id).filter(|e| a_l_etiquette(h, *e, LOUVE)) else { continue };
+        let Some(p) = e.block_position(h) else { continue };
+        let vue = level.online_players(h).unwrap_or_default().into_iter().any(|j| {
+            j.uuid() != uuid && j.entity().block_position(h).is_some_and(|q| geo::distance(p, q) <= 64.0)
+        });
+        if !vue && !LivingRef::new(e).is_tamed(h).unwrap_or(false) {
+            let _ = e.discard(h);
+        }
+    }
+}
+
 /// La louve grise : elle attend dans une vieille taïga, tant que le défi est ouvert.
 fn louve(h: &mut dyn ServerHost, joueur: PlayerRef) {
     if !au_lieu(h, joueur, "loups", Voie::A) {
@@ -1243,7 +1263,9 @@ fn louve(h: &mut dyn ServerHost, joueur: PlayerRef) {
         return;
     }
     let Some(p) = place_autour(h, level, ici, 24.0, 40.0, 11) else { return };
+    congedier_l_ancienne(h, level, joueur.uuid());
     let Some(e) = level.spawn_mob(h, LOUP, centre_de(p), SpawnReason::Event) else { return };
+    etat::verrou(&LOUVES).push((joueur.uuid(), e.id()));
     // Une robe cendrée, puis ce qui en fait la louve ; elle n'est gardée qu'apprivoisée.
     let mut robe = Compound::new();
     robe.insert("variant".into(), Tag::String("minecraft:ashen".into()));
