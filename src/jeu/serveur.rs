@@ -487,6 +487,9 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
         return;
     }
     annoncer_le_climat(host, level);
+    // Les cartes avant le ciel et la météo : au premier tic d'un monde rouvert, « La longue nuit » et « Le ciel de
+    // cristal » comptent déjà.
+    crate::jeu::cartes::charger_avant_le_ciel(host);
     let Some(game_time) = level.game_time(host) else {
         return;
     };
