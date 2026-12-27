@@ -229,6 +229,7 @@ pub const CLES_CLIENT: &[&str] = &[
     "cartes_effet_chaud",
     "cartes_effet_fixe",
     "cartes_faveur_sans_defi",
+    "cartes_revele",
     "cartes_faveur_seule",
     "cartes_deux_voies",
     "cartes_une_des_voies",
