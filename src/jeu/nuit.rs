@@ -21,7 +21,7 @@ use crate::domaine::maladie::SEUIL_MANQUE;
 use crate::domaine::nuit::{self as regles, Bilan, Chambre, Dormeur, Etape};
 use crate::domaine::reglages::{ModeleHabitat, Reglages};
 use crate::domaine::vetements::bilan;
-use crate::jeu::eau::{dire, ecrire as ecrire_message};
+use crate::jeu::eau::{ecrire as ecrire_message, tenir};
 use crate::jeu::etat::{self, JOUEUR, verrou};
 use crate::jeu::format::nombre_texte;
 use crate::jeu::{couchage, lecture, serveur, thermique};
@@ -413,7 +413,7 @@ pub fn coucher_refuse(host: &mut dyn ServerHost, uuid: u128, lit: [i32; 3]) -> b
     let refuse = jouer(host, &dimension, uuid, Some(lit), day_time, matin).is_some_and(|v| v.bilan.reveille && v.bilan.secondes < 60.0);
     memoire(|m| m.couchers.insert(uuid, (tic, refuse)));
     if refuse {
-        dire(host, player, "nuit_trop_froid", vec![]);
+        tenir(host, player, "nuit_trop_froid", vec![]);
     }
     refuse
 }
