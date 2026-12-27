@@ -123,8 +123,8 @@ struct Passager {
     tranches: HashMap<[i32; 3], i32>,
     /// La nuit des pierres déjà annoncée.
     annoncee: Option<i64>,
-    /// Bûches écorcées à vérifier : numéro d'entité du joueur, position.
-    ecorces: Vec<(u32, [i32; 3])>,
+    /// Bûches écorcées à vérifier.
+    ecorces: regles::Ecorces,
     /// Bûches déjà comptées, et quand : le client et le serveur disent le même coup de hache.
     comptees: Vec<([i32; 3], i64)>,
     /// L'obsidienne d'un portail du Nether que l'on casse.
@@ -1554,12 +1554,8 @@ pub fn coup_de_hache(event: &mod_api::BlockToolModificationEvent<'_>) {
         return;
     }
     let Some(qui) = event.tool.player else { return };
-    let bois = (qui, event.tool.pos);
-    passager(|p| {
-        if p.ecorces.len() < 64 && !p.ecorces.contains(&bois) {
-            p.ecorces.push(bois);
-        }
-    });
+    let tic = etat::game_time();
+    passager(|p| p.ecorces.noter(qui, event.tool.pos, tic));
 }
 
 /// La voie de l'écorce où se tient le joueur : la jungle, ou la mangrove.
@@ -1572,9 +1568,9 @@ fn compter_les_ecorces(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
     let tic = etat::game_time();
     let miennes: Vec<[i32; 3]> = passager(|p| {
         p.comptees.retain(|(_, t)| tic - t < 200);
-        let (a_moi, autres) = std::mem::take(&mut p.ecorces).into_iter().partition(|(j, _)| *j == qui);
-        p.ecorces = autres;
-        a_moi.into_iter().map(|(_, pos)| pos).filter(|pos| !p.comptees.iter().any(|(q, _)| q == pos)).collect()
+        p.ecorces.purger(tic);
+        let miens = p.ecorces.prendre(qui);
+        miens.into_iter().filter(|pos| !p.comptees.iter().any(|(q, _)| q == pos)).collect()
     });
     for pos in miennes {
         let ecorcee = nom_du_bloc(h, ici.level, pos).is_some_and(|n| n.contains(":stripped_"));
