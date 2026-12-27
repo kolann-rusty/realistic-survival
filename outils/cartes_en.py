@@ -261,7 +261,7 @@ CARTES_EN = {
         "declencheur": "Two days in a row with less than 2 minutes of daylight.",
         "parade": "Go out at noon, vary your meals.",
         "defi": "Above the Clouds",
-        "voie_a": "Watch the sun rise from Y 200 or higher.",
+        "voie_a": "Watch the sun rise under the open sky from Y 200 or higher.",
         "voie_b": "Bring back 8 glow berries from a lush cave and light your room with them.",
         "lien": "A dawn seen from high enough is all it takes to chase the dark away.",
     },
@@ -416,7 +416,7 @@ CARTES_EN = {
         "lien": "The pack follows a grey she-wolf. Where she goes, they go.",
         "defi": "The Grey She-Wolf",
         "voie_a": "Follow her trail to an old growth taiga, then tame or defeat her.",
-        "voie_b": "Leave 16 meat more than 500 blocks away, three nights in a row.",
+        "voie_b": "After nightfall, drop 16 meat on the ground more than 500 blocks away, three nights in a row.",
     },
     "boissec": {
         "nom": "Dry Wood",

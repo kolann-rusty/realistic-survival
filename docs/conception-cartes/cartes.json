@@ -368,7 +368,7 @@
   "declencheur": "Deux jours de suite avec moins de 2 min de lumière du jour.",
   "parade": "Sortir à midi, varier les repas.",
   "defi": "Au-dessus des nuages",
-  "voie_a": "Voir le soleil se lever depuis Y 200 ou plus.",
+  "voie_a": "Voir le soleil se lever, à ciel ouvert, depuis Y 200 ou plus.",
   "voie_b": "Rapporter 8 baies lumineuses d'une grotte luxuriante et en éclairer sa chambre.",
   "lien": "Une aube vue d'assez haut suffit à chasser le noir."
  },
@@ -590,7 +590,7 @@
   "lien": "La meute suit une louve grise. Où elle va, ils vont.",
   "defi": "La louve grise",
   "voie_a": "Suivre sa piste jusqu'à une vieille taïga, puis l'apprivoiser ou la vaincre.",
-  "voie_b": "Déposer 16 viandes à plus de 500 blocs, trois nuits de suite."
+  "voie_b": "Jeter au sol 16 viandes, la nuit tombée, à plus de 500 blocs, trois nuits de suite."
  },
  {
   "id": "boissec",
