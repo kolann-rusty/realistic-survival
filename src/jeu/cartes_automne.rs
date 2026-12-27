@@ -244,12 +244,13 @@ pub fn evenement(h: &mut dyn ServerHost, e: &Evenement) {
 
 /// Une fois par seconde et par joueur.
 pub fn seconde(h: &mut dyn ServerHost, joueur: PlayerRef) {
-    let Some(m) = cartes::monde() else {
-        // Cartes coupées : la raideur s'en va avec elles.
+    let Some(m) = cartes::monde().filter(|m| !m.en_jeu.is_empty()) else {
+        // Cartes coupées ou main vide : la raideur et le mal du noir s'en vont avec elles.
         assouplir(h, joueur);
+        mem(|m| m.dans_le_noir.remove(&joueur.uuid()));
         return;
     };
-    if m.en_jeu.is_empty() || !vivant(h, joueur) {
+    if !vivant(h, joueur) {
         assouplir(h, joueur);
         return;
     }
