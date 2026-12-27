@@ -402,8 +402,9 @@ def rvb(h):
     return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 
 
-def _cadre(graine):
-    """Une carte de 46 × 62 dans son carré de 64 : tranche de cuir, filet d'or usé, coins émoussés."""
+def _cadre(graine, dore=False):
+    """Une carte de 46 × 62 dans son carré de 64 : tranche de cuir, filet d'or usé, coins émoussés. `dore` : l'or
+    couvre aussi la tranche, celle d'un fléau vaincu."""
     al = random.Random(graine)
     im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     x0, y0 = (64 - LARGE) // 2, (64 - HAUT) // 2
@@ -420,6 +421,8 @@ def _cadre(graine):
                     c = OR_SOMBRE
             else:
                 c = CUIR
+            if dore and bord in (0, 3):
+                c = OR_SOMBRE if bord == 3 or (x + 2 * y) % 7 == 0 else OR_CLAIR
             im.putpixel((x0 + x, y0 + y), rvb(c))
     return im, x0, y0, al
 
@@ -427,7 +430,7 @@ def _cadre(graine):
 def carte(source, saison, genre, ident):
     """Une carte gagnée : le milieu de son image, un bandeau à la couleur du genre et l'emblème de la
     saison."""
-    im, x0, y0, al = _cadre(ident)
+    im, x0, y0, al = _cadre(ident, dore=genre == "fleau")
     l, h = LARGE - 8, 42
     # L'image fait 3 pour 2 ; la scène est au milieu, on en garde la partie centrale.
     garde = round(source.height * l / h)

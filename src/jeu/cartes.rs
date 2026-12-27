@@ -706,8 +706,8 @@ fn recompenser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str) {
     eau::son(h, joueur, "minecraft:ui.toast.challenge_complete");
 }
 
-/// L'objet « carte de saison » d'une carte : son image, son nom, l'année de la victoire ; celle d'un
-/// fléau brille.
+/// L'objet « carte de saison » d'une carte : son image, son nom, l'année de la victoire. Pas de reflet
+/// d'objet enchanté : il couvrirait l'image ; celle d'un fléau a sa tranche dorée (`outils/cartes_dessins.py`).
 pub fn pile_carte(id: &str, annee: i64) -> Option<ItemStack> {
     let carte = regles::carte(id)?;
     let traduit = |cle: String, args: Vec<Tag>| {
@@ -732,9 +732,6 @@ pub fn pile_carte(id: &str, annee: i64) -> Option<ItemStack> {
     p.insert("minecraft:item_name".into(), traduit(format!("carte.realistic_survival.{id}.nom"), vec![]));
     p.insert("minecraft:lore".into(), Tag::List(vec![genre, date]));
     p.insert("minecraft:custom_data".into(), Tag::Compound(donnees));
-    if carte.genre == Genre::Fleau {
-        p.insert("minecraft:enchantment_glint_override".into(), Tag::Byte(1));
-    }
     let mut pile = lieux::pile(objets::CARTE)?;
     pile.apply_components(&p).ok()?;
     Some(pile)
