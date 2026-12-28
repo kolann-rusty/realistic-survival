@@ -414,6 +414,11 @@ fn donnees_du_coffre(id: &str, pile: &ItemStack) -> Compound {
     donnees
 }
 
+/// « au nord », « à l'est » : la direction de `vers` vue de `de`, avec son article.
+pub fn au_nord(de: [i32; 3], vers: [i32; 3]) -> Text {
+    eau::message(&format!("cartes_dir_{}", lieux::DIRECTIONS[usize::from(lieux::direction(de, vers).min(7))]), vec![])
+}
+
 /// Le nom d'un lieu, traduit : celui du biome vient du jeu, celui d'une construction du mod.
 pub fn nom_du_lieu(id: &str, construction: bool) -> Text {
     Text::translate(cle_du_lieu(id, construction), vec![])

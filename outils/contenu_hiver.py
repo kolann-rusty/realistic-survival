@@ -58,15 +58,15 @@ MESSAGES = {
     "hiver_brule_poudre": ("La poudre brûle : %s sur %s", "The powder burns: %s of %s"),
     "hiver_brule_coeur": ("Le cœur pâle brûle : %s sur %s", "The pale heart burns: %s of %s"),
     # Les loups affamés.
-    "hiver_loups_chien": ("Votre chien gronde : une meute approche, au %s.", "Your dog growls: a pack is coming, to the %s."),
+    "hiver_loups_chien": ("Votre chien gronde : une meute approche, %s.", "Your dog growls: a pack is coming, to the %s."),
     "hiver_loups_garde": ("Cette nuit, votre chien a tenu une meute à distance.", "Last night, your dog kept a pack at bay."),
     "hiver_loups_repousses": ("La meute est repoussée.", "The pack has been driven off."),
     "hiver_loups_dehors": ("Les loups ont pris une bête (%s) : elle dormait dehors.", "The wolves took an animal (%s): it was sleeping outside."),
     "hiver_loups_noir": ("Les loups ont pris une bête (%s) : il faisait noir dans l'étable.", "The wolves took an animal (%s): the stable was dark."),
     "hiver_louve_nom": ("La louve grise", "The grey she-wolf"),
-    "hiver_louve_traces": ("Des traces fraîches : la louve grise est au %s. Un os l'apprivoise, ou une lame l'arrête.",
+    "hiver_louve_traces": ("Des traces fraîches : la louve grise est %s. Un os l'apprivoise, ou une lame l'arrête.",
                            "Fresh tracks: the grey she-wolf is to the %s. A bone will tame her, or a blade will stop her."),
-    "hiver_louve_piste": ("La louve grise : au %s", "The grey she-wolf: to the %s"),
+    "hiver_louve_piste": ("La louve grise : %s", "The grey she-wolf: to the %s"),
     "hiver_offrande_peu": ("Viandes au sol : %s sur %s", "Meat on the ground: %s of %s"),
     "hiver_offrande": ("La meute viendra manger ici. Nuit %s sur %s, sans en manquer une.", "The pack will feed here. Night %s of %s, without missing one."),
     # La disette.
@@ -105,9 +105,9 @@ MESSAGES = {
     "hiver_braise_foyer": ("La braise va dans une cheminée ou un poêle.", "The ember goes in a fireplace or a stove."),
     "hiver_braise_sans_bois": ("Le foyer est vide : mettez-y du bois, puis la braise.", "The hearth is empty: add wood, then the ember."),
     # Le colporteur.
-    "hiver_colporteur": ("Le colporteur est là, au %s : vivres et fourrures. Il repart ce soir.",
+    "hiver_colporteur": ("Le colporteur est là, %s : vivres et fourrures. Il repart ce soir.",
                          "The peddler is here, to the %s: food and furs. He leaves this evening."),
-    "hiver_colporteur_double": ("Le colporteur est là, au %s : vivres, fourrures, et il reprend les reliques. Il repart ce soir.",
+    "hiver_colporteur_double": ("Le colporteur est là, %s : vivres, fourrures, et il reprend les reliques. Il repart ce soir.",
                                 "The peddler is here, to the %s: food, furs, and he buys back relics. He leaves this evening."),
 }
 

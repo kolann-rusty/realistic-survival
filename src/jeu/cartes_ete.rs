@@ -929,7 +929,7 @@ fn frapper(h: &mut dyn ServerHost, ici: LevelRef, sol: [i32; 3], graine: u64) {
     }
     for j in ici.online_players(h).unwrap_or_default() {
         let Some(p) = j.entity().block_position(h).filter(|p| geo::distance(*p, sol) <= 160.0) else { continue };
-        let vers = eau::message(&format!("cartes_dir_{}", geo::DIRECTIONS[usize::from(geo::direction(p, sol)) % 8]), vec![]);
+        let vers = lieux::au_nord(p, sol);
         ecrire(h, j, "ete_pierre_tombee", vec![vers, nombre(geo::distance(p, sol).round() as i32)]);
     }
     serveur::journal(&format!("cartes : une pierre tombe en {sol:?}"));

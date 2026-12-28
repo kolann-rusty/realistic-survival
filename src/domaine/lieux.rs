@@ -150,16 +150,6 @@ pub fn direction(de: [i32; 3], vers: [i32; 3]) -> u8 {
     super::retour::cap(de, vers) as u8
 }
 
-/// Ce qu'on parcourt à pied en une minute de jour clair, sans courir.
-const BLOCS_PAR_MINUTE: f32 = 4.317 * 60.0;
-
-/// Demi-journées de marche, arrondies à la plus proche, une au moins. Le terrain réel compte double
-/// (« compter la moitié », cahier des cartes).
-pub fn demi_journees(blocs: f32, minutes_de_jour: f32) -> u32 {
-    let par_jour = BLOCS_PAR_MINUTE * minutes_de_jour.max(1.0) / 2.0;
-    ((blocs.max(0.0) / par_jour * 2.0).round() as u32).max(1)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn les_directions_et_la_marche_se_lisent() {
+    fn les_directions_se_lisent() {
         let o = [0, 0, 0];
         for (vers, d) in [
             ([0, 0, -10], "nord"),
@@ -237,10 +227,6 @@ mod tests {
             assert_eq!(DIRECTIONS[direction(o, vers) as usize], d);
         }
         assert_eq!(direction(o, o), 0);
-        // Hiver, 7 min de jour clair : 1 813 blocs en ligne droite, la moitié en terrain réel.
-        assert_eq!(demi_journees(900.0, 7.0), 2, "un jour de marche");
-        assert_eq!(demi_journees(1400.0, 7.0), 3, "un jour et demi");
-        assert_eq!(demi_journees(10.0, 7.0), 1);
     }
 
     #[test]

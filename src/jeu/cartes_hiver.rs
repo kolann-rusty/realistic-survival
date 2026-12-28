@@ -26,7 +26,6 @@ use crate::domaine::lieux as geo;
 use crate::domaine::maladie::Symptomes;
 use crate::domaine::meteo::{Ciel, Hasard, MeteoJour};
 use crate::domaine::nutrition;
-use crate::domaine::retour::cap;
 use crate::domaine::voyage::RAYON_SANS_FEU;
 use crate::jeu::etat::{self, Garde, HIVER_BETE, HIVER_JOUEUR, HIVER_MONDE, HIVER_VOILE, JOUEUR};
 use crate::jeu::cartes::progres;
@@ -181,10 +180,10 @@ fn au_lieu(h: &dyn Host, joueur: PlayerRef, id: &str, voie: Voie) -> bool {
     lieux::pres_du_lieu(h, joueur, id, voie) == Some(0.0)
 }
 
-/// « au nord-est », vu du joueur.
+/// « au nord-est », « à l'est », vu du joueur.
 fn direction(h: &dyn Host, joueur: PlayerRef, vers: [i32; 3]) -> Text {
     let ici = joueur.entity().block_position(h).unwrap_or(vers);
-    eau::message(cap(ici, vers).cle(), vec![])
+    lieux::au_nord(ici, vers)
 }
 
 /// Les entités à `r` blocs à plat et `dy` en hauteur de `centre`, chunks chargés seulement.
@@ -1402,6 +1401,9 @@ fn vider_les_vivres(h: &mut dyn ServerHost, joueur: PlayerRef, e: EntityRef) -> 
         return false;
     }
     let Some(marchand) = h.merchant(e) else { return false };
+    if marchand.offers(h).is_some_and(|o| o.is_empty()) {
+        tirer_les_offres(h, e, marchand);
+    }
     let mut change = false;
     for (i, o) in marchand.offers(h).unwrap_or_default().into_iter().enumerate() {
         if o.uses < o.max_uses && est_un_vivre(&o.result.item().id(h)) {
@@ -1416,6 +1418,22 @@ fn vider_les_vivres(h: &mut dyn ServerHost, joueur: PlayerRef, e: EntityRef) -> 
     change
 }
 
+/// Un villageois neuf ne tire ses offres qu'à l'ouverture de l'échange, trop tard pour les barrer avant que le joueur
+/// les voie. En ajouter une les fait tirer tout de suite, comme à l'ouverture ; elle repart aussitôt.
+fn tirer_les_offres(h: &mut dyn ServerHost, e: EntityRef, marchand: mod_api::MerchantRef) {
+    let sans_metier = marchand.profession(h).is_none_or(|p| matches!(p.as_str(), "minecraft:none" | "minecraft:nitwit"));
+    if sans_metier || LivingRef::new(e).baby(h).unwrap_or(true) {
+        return;
+    }
+    let Some(emeraude) = pile(EMERAUDE, 1) else { return };
+    let factice = MerchantOffer::new(ItemCost::new(emeraude.clone()), None, emeraude, 1, 0, 0.0);
+    if marchand.add_offer(h, factice) == Ok(true)
+        && let Some(n) = marchand.offers(h).map(|o| o.len() as u32).filter(|n| *n > 0)
+    {
+        marchand.remove_offer(h, n - 1);
+    }
+}
+
 /// Clic sur un villageois : ses vivres partent avant que l'échange s'ouvre.
 pub fn marchand(h: &mut dyn ServerHost, joueur: PlayerRef, entite: i32, kind: &str) {
     if kind != "minecraft:villager" || !cartes::active("disette") {
@@ -1427,7 +1445,7 @@ pub fn marchand(h: &mut dyn ServerHost, joueur: PlayerRef, entite: i32, kind: &s
     }
 }
 
-/// Un villageois qui n'avait encore rien à vendre tire ses offres à l'ouverture : on y revient.
+/// Un villageois qui monte de niveau pendant l'échange tire d'autres offres : on y revient.
 fn surveiller_le_marchand(h: &mut dyn ServerHost, joueur: PlayerRef) {
     let (Some(level), Some(ici)) = (joueur.level(h), joueur.entity().block_position(h)) else { return };
     for e in autour(h, level, ici, 6.0, 4.0) {

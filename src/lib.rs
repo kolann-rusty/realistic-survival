@@ -196,6 +196,8 @@ impl Hooks for RealisticSurvival {
         let joueur = event.player;
         serveur::maintenir(h, joueur);
         air::maintenir(h, joueur);
+        // Ce que le mod vient de refuser repart au client.
+        jeu::renvoi::tic(h, joueur);
         jeu::musique::maintenir_serveur(h, joueur);
         let game_time = etat::game_time();
         eau::apres_remplissage(h, joueur, game_time);
@@ -308,6 +310,7 @@ impl Hooks for RealisticSurvival {
         jeu::vent::oublier(event.player);
         jeu::musique::oublier_serveur(event.player);
         jeu::boussole::oublier(event.player);
+        jeu::renvoi::oublier(event.player);
         jeu::nuit::oublier(event.player);
         jeu::cartes::oublier(event.player);
         jeu::cartes_depots::oublier(event.player);
@@ -365,6 +368,7 @@ impl Hooks for RealisticSurvival {
         if cultures::poudre_d_os(h, event.dimension, pos, event.state) == Some(false) {
             if let Some(j) = event.player.and_then(|p| h.player(p)) {
                 eau::dire(h, j, "poudre_refusee", vec![]);
+                jeu::renvoi::demander(h, j);
             }
             return Flow::Cancel;
         }
@@ -432,9 +436,11 @@ impl Hooks for RealisticSurvival {
         let bout = match host {
             HostSide::Server(h) => {
                 let joueur = h.player(c.player);
+                eau::attendre_une_reponse(c.player);
                 if let Some(j) = joueur
                     && lave::chaudron_refuse(h, j, c.pos, c.stack)
                 {
+                    jeu::renvoi::demander(h, j);
                     *event.cancellation_result = mod_api::InteractionResult::Fail;
                     return Flow::Cancel;
                 }
@@ -458,6 +464,10 @@ impl Hooks for RealisticSurvival {
                         || jeu::couchage::clic(h, joueur, c.hand, c.pos, c.stack)
                         || jeu::cartes_automne::clic_bloc(h, joueur, c.hand, c.pos, c.stack);
                     if pris {
+                        // Un bloc ou un seau gardé en main : le client a pu le poser ou le remplir d'avance.
+                        if c.stack.is_some_and(|s| jeu::renvoi::joue_d_avance(h, s)) {
+                            jeu::renvoi::si_refus(h, joueur, c.hand, c.stack);
+                        }
                         return true;
                     }
                     if sol::houe_sur_litiere(h, joueur, c.hand, c.pos, c.stack) {
@@ -543,6 +553,7 @@ impl Hooks for RealisticSurvival {
         jeu::musique::oublier_le_monde();
         jeu::couchage::oublier_le_monde();
         jeu::boussole::oublier_le_monde();
+        jeu::renvoi::oublier_le_monde();
         jeu::nuit::oublier_le_monde();
         jeu::cartes::oublier_le_monde();
         jeu::cartes_depots::oublier_le_monde();
@@ -676,6 +687,9 @@ impl Hooks for RealisticSurvival {
     fn fill_bucket(&self, host: &mut dyn ServerHost, event: &mut FillBucketEvent<'_>) -> Flow {
         // La lave ne se transporte pas (§8.5).
         if lave::seau_refuse(host, event.stack, event.pos) {
+            if let Some(j) = host.players().acting_player() {
+                jeu::renvoi::demander(host, j);
+            }
             return Flow::Cancel;
         }
         Flow::Continue
@@ -866,6 +880,10 @@ impl Hooks for RealisticSurvival {
             || produits::brosser(h, joueur, event.entity, event.kind, event.hand, event.stack)
             || produits::couvrir(h, joueur, event.entity, event.kind, event.hand, event.stack)
             || serveur::bete_cliquee(h, joueur, event.entity, event.kind, event.hand, event.stack);
+        if arrete {
+            // Le seau de lait ou le bol de soupe refusé, que le client a cru remplir.
+            jeu::renvoi::si_refus(h, joueur, event.hand, event.stack);
+        }
         arrete.then_some(mod_api::InteractionResult::Success)
     }
 
@@ -935,8 +953,16 @@ impl Hooks for RealisticSurvival {
     fn entity_place(&self, host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> Flow {
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         let Some(placeur) = event.placer else { return Flow::Continue };
+        let joueur = placeur.uuid(host).and_then(|u| host.player(u));
+        // Une pose refusée laisse le bloc au joueur, et son client l'a déjà retiré de sa main.
+        let refuser = |host: &mut dyn ServerHost| {
+            if let Some(j) = joueur {
+                jeu::renvoi::demander(host, j);
+            }
+            Flow::Cancel
+        };
         if !jeu::couchage::pose(host, event) || !jeu::cartes_printemps::pose(host, event) {
-            return Flow::Cancel;
+            return refuser(host);
         }
         jeu::boussole::pose(host, event);
         jeu::cartes_ete::pose(host, event);
@@ -949,10 +975,10 @@ impl Hooks for RealisticSurvival {
         match reserves::litiere_posee(level, pos) {
             Ok(()) => Flow::Continue,
             Err(cle) => {
-                if let Some(j) = placeur.uuid(host).and_then(|u| host.player(u)) {
+                if let Some(j) = joueur {
                     eau::dire(host, j, cle, vec![]);
                 }
-                Flow::Cancel
+                refuser(host)
             }
         }
     }
@@ -969,6 +995,7 @@ impl Hooks for RealisticSurvival {
         if let Some(j) = host.player(event.player) {
             // L'inventaire ne vieillit pas hors ligne (lot E, E16) ; la grâce de l'élevage se dit (A2).
             fraicheur::connexion(host, j);
+            jeu::renvoi::nettoyer(host, j);
             serveur::prevenir_de_la_grace(host, j);
         }
     }
@@ -1005,6 +1032,11 @@ impl Hooks for RealisticSurvival {
     }
 
     // ------------------------------------------------------------ client
+
+    /// La ligne de la boussole laisse lire les messages du jeu.
+    fn client_chat_received(&self, _host: &mut dyn ClientHost, event: &mut mod_api::ClientChatReceivedEvent<'_>) -> Flow {
+        if event.system && event.overlay && jeu::boussole::cede_la_place(event.message) { Flow::Cancel } else { Flow::Continue }
+    }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
         ecran_titre::tick(host);

@@ -193,6 +193,11 @@ pub fn eau_sur_20(e: &EtatJoueur, l: &Langue) -> String {
     l.remplir("hud_sur_20", &[&hydratation::points(e.soif.niveau).to_string()])
 }
 
+/// « 16/20 », à côté des gouttes du carnet, où « 16 sur 20 » ne tient pas.
+pub fn eau_sur_20_court(e: &EtatJoueur, l: &Langue) -> String {
+    l.remplir("hud_sur_20_court", &[&hydratation::points(e.soif.niveau).to_string()])
+}
+
 /// L'action de l'eau, entière (carte) : le conseil du mod, sinon celui du stade de la maladie.
 fn action_eau(e: &EtatJoueur, r: &Reglages, l: &Langue) -> Option<String> {
     serveur::conseil_eau(e, r).map(|a| a.texte(l)).or_else(|| conseil_du_stade(e, l))
@@ -371,6 +376,28 @@ pub enum Bloc {
     Glyphes(Vec<(Glyphe, String)>),
     Espace(f32),
     Action(String),
+    Liste(Liste),
+}
+
+/// Une liste qui se raccourcit quand la page est pleine, sans perdre une ligne en silence.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Liste {
+    pub titre: String,
+    /// Toutes ses lignes, la plus utile d'abord.
+    pub lignes: Vec<String>,
+    /// Celles qui s'écrivent.
+    pub vues: usize,
+    /// Ce qui se dit de `k` lignes cachées, à la place `k` ; toutes cachées, ce texte remplace aussi le titre.
+    pub autres: Vec<String>,
+}
+
+impl Liste {
+    pub fn textes(&self) -> Vec<String> {
+        let cachees = self.lignes.len().saturating_sub(self.vues);
+        let titre = (self.vues > 0).then_some(&self.titre);
+        let reste = self.autres.get(cachees).filter(|_| cachees > 0);
+        titre.into_iter().chain(self.lignes.iter().take(self.vues)).chain(reste).cloned().collect()
+    }
 }
 
 /// Une page du carnet : ce qui dit l'état du joueur, les règles générales (retirées depuis la fin
@@ -856,6 +883,7 @@ mod tests {
                 let t = match b {
                     Bloc::Texte(t) | Bloc::Action(t) => t,
                     Bloc::Glyphes(g) => g.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>().join(" "),
+                    Bloc::Liste(l) => l.textes().join(" "),
                     Bloc::Espace(_) => continue,
                 };
                 assert!(!t.chars().any(|c| "éèêàâçôûù".contains(c)), "{t}");
@@ -950,6 +978,7 @@ mod tests {
         let mut e = EtatJoueur::default();
         e.soif.niveau = 8.2;
         assert_eq!(eau_sur_20(&e, &francais()), "9 sur 20");
+        assert_eq!(eau_sur_20_court(&e, &francais()), "9/20");
         assert_eq!(carte_soif(&e, &Reglages::default(), &francais()).lignes[0].0, format!("Eau{NB}: 9 sur 20"));
         assert_eq!(carte_soif(&e, &Reglages::default(), &anglais()).titre, "Thirst");
         assert_eq!(carte_soif(&e, &Reglages::default(), &anglais()).lignes[0].0, "Water: 9 out of 20");

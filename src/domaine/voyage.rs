@@ -245,14 +245,15 @@ fn altitude(nom: &str) -> f64 {
 }
 
 /// La nuit qui attend le voyageur dans ce biome, en °C : l'aube claire d'un jour sans vague de froid, au lieu
-/// de l'altitude probable ; dans une grotte, son air de toujours. `t` et `humidite` : ceux du jeu.
-pub fn nuit_du_biome(biome: &str, t: f32, humidite: f32, date: &Date, ciel: CielDuJour, r: &Reglages) -> f32 {
+/// de l'altitude probable ; dans une grotte, son air de toujours. `t` et `humidite` : ceux du jeu ; `carte` : ce que
+/// « Le grand hiver » ou « La canicule » ajoute à l'air du dehors (`MeteoJour::carte`).
+pub fn nuit_du_biome(biome: &str, t: f32, humidite: f32, date: &Date, ciel: CielDuJour, carte: f32, r: &Reglages) -> f32 {
     let nom = biome.rsplit(':').next().unwrap_or(biome);
     if nom.ends_with("_caves") || nom == "deep_dark" {
         return climat::temperature_grotte(climat::part_de_glace([biome]), 0.0, r);
     }
     let env = Environnement { y: altitude(nom), ciel, ..Environnement::du_biome_regle(biome, t, humidite, r) };
-    climat::aube(&env, date, &MeteoJour::default(), r)
+    climat::aube(&env, date, &MeteoJour { carte, ..MeteoJour::default() }, r)
 }
 
 // ---------------------------------------------------------------- bilan et almanach
@@ -379,13 +380,17 @@ mod tests {
     fn la_nuit_du_lieu_suit_la_saison_et_l_altitude() {
         let r = Reglages::default();
         let (hiver, ete) = (date(98, 0.5, 28), date(42, 0.5, 28));
-        let nuit = |b: &str, t: f32, d: &Date| nuit_du_biome(b, t, 0.5, d, CielDuJour::du_jeu(), &r);
+        let nuit = |b: &str, t: f32, d: &Date| nuit_du_biome(b, t, 0.5, d, CielDuJour::du_jeu(), 0.0, &r);
         let plaine = nuit("minecraft:plains", 0.8, &hiver);
         assert!((-15.0..0.0).contains(&plaine), "{plaine}");
         assert!(nuit("minecraft:plains", 0.8, &ete) > plaine + 10.0);
         assert!(nuit("minecraft:frozen_peaks", -0.7, &hiver) < -25.0);
         assert_eq!(nuit("minecraft:ice_caves", 0.0, &ete), r.temperature_grotte_glace);
         assert_eq!(nuit("minecraft:lush_caves", 0.5, &hiver), r.temperature_cave);
+        // « Le grand hiver » de rang II, dehors seulement : la grotte de glace garde son air.
+        let gel = |b: &str, t: f32| nuit_du_biome(b, t, 0.5, &hiver, CielDuJour::du_jeu(), -22.5, &r);
+        assert!((gel("minecraft:plains", 0.8) - plaine + 22.5).abs() < 0.01);
+        assert_eq!(gel("minecraft:ice_caves", 0.0), r.temperature_grotte_glace);
     }
 
     #[test]

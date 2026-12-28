@@ -11,10 +11,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use mod_api::{
     Compound, EntityPlaceEvent, Hand, Holder, Host, ItemDrop, ItemKey, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost, Tag, Text,
 };
+use mod_api::text::TextContent;
 
 use crate::domaine::reglages::Reglages;
 use crate::domaine::retour::{self as regles, Besoin, Constat, Perte, cap, distance};
@@ -233,11 +235,10 @@ fn magnetite_en(host: &mut dyn ServerHost, pos: [i32; 3], charger: bool) -> Opti
 
 /// Ce que le joueur a pour rentrer, et la magnétite où relier une boussole neuve. `charger` : lire le
 /// chunk de la magnétite s'il n'est pas chargé ; sinon, une magnétite qu'on ne voit pas compte comme en
-/// place (la boussole du jeu se délie toute seule quand elle disparaît).
-fn constater(host: &mut dyn ServerHost, player: PlayerRef, e: &EtatRetour, pres_du_lit: bool, charger: bool) -> (Constat, Option<[i32; 3]>) {
+/// place (la boussole du jeu se délie toute seule quand elle disparaît). Où est le dernier lit ne compte pas : dormir en
+/// route ne fait pas perdre sa maison, et ne redonne rien.
+fn constater(host: &mut dyn ServerHost, player: PlayerRef, e: &EtatRetour, charger: bool) -> (Constat, Option<[i32; 3]>) {
     let uuid = player.uuid();
-    let lit = lit_du_joueur(host, player).filter(|_| pres_du_lit);
-    let chez_lui = |p: [i32; 3]| lit.is_none_or(|l| distance(l, p) <= regles::RAYON_MAISON);
     let portes: Vec<Porte> = portes(host, player).into_iter().filter(|p| !perime(p, uuid, e)).collect();
     let visee = boussole_active(&portes, uuid).map(|(_, p)| p);
     let posee = memoire(|m| {
@@ -247,7 +248,7 @@ fn constater(host: &mut dyn ServerHost, player: PlayerRef, e: &EtatRetour, pres_
     let mut reliee = false;
     let mut maison = None;
     for (candidat, par_la_boussole) in [(visee, true), (e.maison, false), (posee, false)] {
-        let Some(p) = candidat.filter(|p| chez_lui(*p)) else { continue };
+        let Some(p) = candidat else { continue };
         if magnetite_en(host, p, charger) != Some(false) {
             reliee = par_la_boussole;
             maison = Some(p);
@@ -258,7 +259,7 @@ fn constater(host: &mut dyn ServerHost, player: PlayerRef, e: &EtatRetour, pres_
         reliee,
         magnetite_posee: maison.is_some(),
         magnetite_en_sac: portes.iter().any(|p| !p.boussole),
-        // Une boussole reliée à une magnétite qui n'est pas la maison peut être reliée de nouveau.
+        // Une boussole reliée à une magnétite disparue peut être reliée de nouveau.
         boussole: portes.iter().any(|p| p.boussole),
     };
     (constat, maison)
@@ -274,7 +275,7 @@ pub fn garantir(host: &mut dyn ServerHost, joueur: PlayerRef, donner: bool) -> R
     let holder = Holder::Player(joueur.uuid());
     let Some(mut e) = serveur::lire_garde(host, &RETOUR, holder) else { return Retour::AFaire };
     let avant = e.clone();
-    let (constat, maison) = constater(host, joueur, &e, true, donner);
+    let (constat, maison) = constater(host, joueur, &e, donner);
     let besoin = regles::besoin(constat);
     if besoin == Besoin::Rien {
         retenir_la_maison(&mut e, joueur.uuid(), maison);
@@ -283,7 +284,14 @@ pub fn garantir(host: &mut dyn ServerHost, joueur: PlayerRef, donner: bool) -> R
     if donner {
         e.suivi = true;
         match besoin {
-            Besoin::Rien => ecrire_message(host, joueur, "retour_pret", vec![]),
+            Besoin::Rien => {
+                dire_ou_est_la_maison(host, joueur, maison);
+                // Le dernier lit en est loin : une nuit en route, ou un déménagement.
+                let lit = lit_du_joueur(host, joueur);
+                if lit.is_some() && maison.is_some_and(|p| !regles::y_habite(lit, p)) {
+                    ecrire_message(host, joueur, "retour_demenage", vec![]);
+                }
+            }
             Besoin::Relier => ecrire_message(host, joueur, "retour_consigne", vec![]),
             Besoin::BoussoleReliee => {
                 if let Some(p) = maison
@@ -317,9 +325,32 @@ pub fn garantir(host: &mut dyn ServerHost, joueur: PlayerRef, donner: bool) -> R
     retour
 }
 
+/// « Votre boussole montre la maison : sud-ouest, un jour de marche. »
+fn dire_ou_est_la_maison(host: &mut dyn ServerHost, joueur: PlayerRef, maison: Option<[i32; 3]>) {
+    let en_surface = joueur.dimension(host).is_some_and(|d| d.to_string() == OVERWORLD);
+    match (maison, position(host, joueur).filter(|_| en_surface)) {
+        (Some(p), Some(ici)) => {
+            let chemin = crate::jeu::format::joindre(chemin(ici, p).into(), ", ");
+            ecrire_message(host, joueur, "retour_pret_ou", vec![chemin]);
+        }
+        _ => ecrire_message(host, joueur, "retour_pret", vec![]),
+    }
+}
+
+/// La direction et la durée du chemin de `ici` à `p`.
+fn chemin(ici: [i32; 3], p: [i32; 3]) -> [Text; 2] {
+    let blocs = distance(ici, p);
+    let duree = if blocs < regles::TOUT_PRES {
+        message("marche_pres", vec![])
+    } else {
+        let (cle, nombre) = regles::duree_en_mots(regles::jours_de_marche(blocs, minutes_de_jour()));
+        duree_texte(cle, nombre)
+    };
+    [message(cap(ici, p).cle(), vec![]), duree]
+}
+
 /// Le joueur porte-t-il une boussole reliée à une magnétite qui existe ? Où elle est par rapport à son
-/// lit ne compte pas : les 64 blocs ne servent qu'à décider quoi donner (`garantir`). Rien n'est chargé
-/// ni dit, une magnétite dans un chunk lointain compte comme en place.
+/// lit ne compte pas. Rien n'est chargé ni dit, une magnétite dans un chunk lointain compte comme en place.
 pub fn montre_la_maison(host: &mut dyn ServerHost, joueur: PlayerRef) -> bool {
     if !etat::reglages().retour_garanti {
         return true;
@@ -414,7 +445,8 @@ fn ligne_de_la_boussole(host: &mut dyn ServerHost, joueur: PlayerRef) {
         memoire(|m| m.lignes.remove(&uuid));
         return;
     };
-    // Un message qui ne se dit qu'une fois garde ses trois secondes ; la ligne se repose ensuite.
+    // Un message qui ne se dit qu'une fois garde ses trois secondes, comme la réponse du jeu à un clic ; la ligne se
+    // repose ensuite. Le client retient aussi la ligne devant les autres messages du jeu (`cede_la_place`).
     if crate::jeu::eau::message_a_lire(uuid) {
         memoire(|m| m.lignes.remove(&uuid));
         return;
@@ -433,15 +465,31 @@ fn ligne_de_la_boussole(host: &mut dyn ServerHost, joueur: PlayerRef) {
         }
     });
     if a_poser {
-        let ligne = message(
-            lieu,
-            vec![
-                message(direction.cle(), vec![]),
-                if pres { message("marche_pres", vec![]) } else { duree_texte(duree, nombre) },
-            ],
-        );
-        let _ = joueur.action_bar(host, ligne);
+        let _ = joueur.action_bar(host, message(lieu, chemin(ici, p).into()));
     }
+}
+
+/// Client : une ligne arrive au-dessus de la barre. Celle de la boussole s'efface devant tout autre message, du jeu ou
+/// d'un autre mod, encore affiché. Vrai si elle ne doit pas se montrer.
+pub fn cede_la_place(ligne: &Text) -> bool {
+    static AUTRE: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut autre = verrou(&AUTRE);
+    if !est_la_ligne(ligne) {
+        *autre = Some(Instant::now());
+        return false;
+    }
+    autre.is_some_and(|t| t.elapsed() < A_L_ECRAN)
+}
+
+/// Le temps qu'un message reste au-dessus de la barre : 60 tics du client.
+const A_L_ECRAN: Duration = Duration::from_secs(3);
+
+/// Les clés de la ligne : la maison, le portail, la halte.
+const LIGNES: [&str; 3] = ["retour_maison", "retour_portail", "voyage_halte"];
+
+fn est_la_ligne(t: &Text) -> bool {
+    matches!(&t.content, TextContent::Translatable { key, .. }
+        if key.strip_prefix("message.realistic_survival.").is_some_and(|c| LIGNES.contains(&c)))
 }
 
 fn duree_texte(cle: &str, nombre: Option<u32>) -> Text {
@@ -485,7 +533,7 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
     if let Some(p) = visee.filter(|p| magnetite_en(host, *p, false) != Some(false)) {
         // Reliée à l'instant : le joueur l'apprend, si un présage l'attendait.
         if e.maison != Some(p) && e.suivi && r.retour_garanti {
-            ecrire_message(host, joueur, "retour_pret", vec![]);
+            dire_ou_est_la_maison(host, joueur, Some(p));
         }
         e.maison = Some(p);
         e.donne_le = None;
@@ -510,7 +558,7 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
             // Le paquet tombé au sol a disparu sans être ramassé : il revient, une fois par saison.
             let ecrit = e.clone();
             serveur::ecrire_garde(host, &RETOUR, holder, EtatRetour { donne_le: None, ..ecrit });
-            let besoin = regles::besoin(constater(host, joueur, &e, true, true).0);
+            let besoin = regles::besoin(constater(host, joueur, &e, true).0);
             match regles::perte(besoin, e.remplace, saison(&r)) {
                 Perte::Rien => {}
                 Perte::Expliquer => refuser(host, joueur, besoin, &r),
@@ -536,7 +584,7 @@ fn suivre(host: &mut dyn ServerHost, joueur: PlayerRef) {
 /// La boussole perdue, jetée ou brûlée est remplacée au lever du jour, déjà reliée, si la magnétite
 /// existe toujours ; une fois par saison.
 fn au_lever_du_jour(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut EtatRetour, r: &Reglages) {
-    let (constat, maison) = constater(host, joueur, e, false, true);
+    let (constat, maison) = constater(host, joueur, e, true);
     let besoin = regles::besoin(constat);
     let (Besoin::BoussoleReliee, Some(p)) = (besoin, maison) else { return };
     if regles::perte(besoin, e.remplace, saison(r)) == Perte::Remplacer {
@@ -580,9 +628,8 @@ fn prevenir_du_demi_tour(host: &mut dyn ServerHost, joueur: PlayerRef, e: &mut E
     let avant = memoire(|m| m.marges.insert(uuid, (jour, marge))).filter(|(j, _)| *j == jour).map(|(_, v)| v);
     if reste > 0.0 && regles::demi_tour(avant, marge, blocs, e.demi_tour_dit == jour) {
         e.demi_tour_dit = jour;
-        let (duree, nombre) = regles::duree_en_mots(regles::jours_de_marche(blocs, minutes_de_jour()));
         let cle = if halte { "voyage_demi_tour_halte" } else { "retour_demi_tour" };
-        ecrire_message(host, joueur, cle, vec![message(cap(ici, maison).cle(), vec![]), duree_texte(duree, nombre)]);
+        ecrire_message(host, joueur, cle, chemin(ici, maison).into());
     }
 }
 
@@ -787,7 +834,7 @@ pub fn infobulle(stack: &ItemStack) -> Option<Text> {
 pub fn lignes_etat(host: &mut dyn ServerHost, joueur: PlayerRef) -> Vec<Text> {
     let Some(e) = serveur::lire_garde(host, &RETOUR, Holder::Player(joueur.uuid())) else { return Vec::new() };
     // Ce que la boussole montre, où que soit le lit : la même règle que les cartes.
-    let (constat, maison) = constater(host, joueur, &e, false, false);
+    let (constat, maison) = constater(host, joueur, &e, false);
     let mut l = vec![message(
         match regles::besoin(constat) {
             Besoin::Rien => "cmd_boussole_prete",
@@ -801,7 +848,7 @@ pub fn lignes_etat(host: &mut dyn ServerHost, joueur: PlayerRef) -> Vec<Text> {
         let entier = |v: i32| Text::literal(v.to_string());
         l.push(message(
             "cmd_boussole_maison",
-            vec![entier(p[0]), entier(p[1]), entier(p[2]), nombre_texte(distance(ici, p), 0), message(cap(ici, p).cle(), vec![])],
+            vec![entier(p[0]), entier(p[1]), entier(p[2]), nombre_texte(distance(ici, p), 0), crate::jeu::lieux::au_nord(ici, p)],
         ));
     }
     l.push(message(if e.suivi { "cmd_boussole_suivie" } else { "cmd_boussole_pas_suivie" }, vec![]));
@@ -899,5 +946,14 @@ mod tests {
         assert_eq!(rendre(&t, &fr), "Maison\u{a0}: sud-ouest, un jour et demi de marche");
         assert_eq!(rendre(&t, &en), "Home: southwest, a day and a half's walk");
         assert_eq!(rendre(&duree_texte("marche_jours", Some(3)), &fr), "3 jours de marche");
+    }
+
+    #[test]
+    fn la_ligne_attend_qu_un_message_du_jeu_soit_lu() {
+        let ligne = |cle: &str| message(cle, vec![message("cap_sud", vec![])]);
+        assert!(!cede_la_place(&ligne("retour_maison")), "rien d'autre à l'écran");
+        assert!(!cede_la_place(&Text::translate("block.minecraft.bed.obstructed", vec![])), "un message du jeu passe toujours");
+        assert!(LIGNES.iter().all(|c| cede_la_place(&ligne(c))));
+        assert!(!est_la_ligne(&ligne("retour_magnetite_posee")) && !est_la_ligne(&Text::literal("retour_maison")));
     }
 }

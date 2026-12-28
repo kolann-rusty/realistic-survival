@@ -2170,7 +2170,7 @@ pub static VUE_CARTES: OwnerAttachmentType<crate::domaine::cartes::VueCartes> = 
                     ecrire_texte(&mut m, "id", &l.id);
                     ecrire_i64(&mut m, "sorte", bits([l.construction, l.proche]));
                     ecrire_i64(&mut m, "direction", i64::from(l.direction));
-                    ecrire_i64(&mut m, "demi_journees", i64::from(l.demi_journees));
+                    ecrire_i64(&mut m, "marche", i64::from(l.marche));
                     ecrire_i64(&mut m, "blocs", i64::from(l.blocs));
                     if let Some(t) = l.nuit {
                         ecrire_i64(&mut m, "nuit", i64::from(t));
@@ -2197,7 +2197,7 @@ pub static VUE_CARTES: OwnerAttachmentType<crate::domaine::cartes::VueCartes> = 
                             id,
                             construction,
                             direction: lire_i64(l, "direction", 0).clamp(0, 7) as u8,
-                            demi_journees: lire_u32(l, "demi_journees"),
+                            marche: lire_u32(l, "marche"),
                             blocs: lire_u32(l, "blocs"),
                             proche,
                             nuit: l.contains_key(&"nuit".into()).then(|| lire_i64(l, "nuit", 0).clamp(-100, 150) as i32),
@@ -4067,7 +4067,7 @@ mod tests {
         let codec = COLLECTION.key().codec.as_ref().unwrap();
         assert_eq!((codec.decode)(&(codec.encode)(&j.collection).unwrap()).unwrap(), j.collection);
 
-        let vu = LieuVu { id: "minecraft:ice_caves".into(), construction: false, direction: 3, demi_journees: 5, blocs: 0, proche: true, nuit: Some(-30) };
+        let vu = LieuVu { id: "minecraft:ice_caves".into(), construction: false, direction: 3, marche: 250, blocs: 0, proche: true, nuit: Some(-30) };
         let v = VueCartes {
             actif: true,
             boussole: true,

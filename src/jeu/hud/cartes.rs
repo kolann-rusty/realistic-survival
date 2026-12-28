@@ -13,6 +13,7 @@ use super::glyphes as g;
 use super::places::{self, dans};
 use crate::domaine::cartes::{self as regles, CARTES, CarteVue, Collection, Genre, Rang, VueCartes, Voie};
 use crate::domaine::lieux::{But, DIRECTIONS};
+use crate::domaine::retour::duree_en_mots;
 use crate::jeu::langue::{self, Langue};
 use crate::jeu::{cartes, etat, lieux};
 
@@ -183,13 +184,12 @@ fn champ(lire: Lire, id: &str, nom: &str) -> Option<String> {
     lire(&format!("carte.realistic_survival.{id}.{nom}")).filter(|t| !t.is_empty()).map(|t| langue::remplir(&t, &[]))
 }
 
-/// « un jour et demi », « 3 jours » : des demi-journées de marche.
-pub fn marche(l: &Langue, demi: u32) -> String {
-    match demi {
-        0 | 1 => l.texte("cartes_marche_demi"),
-        2 => l.texte("cartes_marche_un"),
-        3 => l.texte("cartes_marche_un_et_demi"),
-        n => l.remplir("cartes_marche_jours", &[&n.div_ceil(2).to_string()]),
+/// « un jour et demi de marche » : les mots de la boussole, pour des centièmes de jour.
+fn marche(l: &Langue, centiemes: u32) -> String {
+    let (cle, nombre) = duree_en_mots(centiemes as f32 / 100.0);
+    match nombre {
+        Some(n) => l.remplir(cle, &[&n.to_string()]),
+        None => l.texte(cle),
     }
 }
 
@@ -264,7 +264,7 @@ pub fn lignes_effet(c: &CarteVue, seule: bool, jour: i64, l: &Langue, lire: Lire
 fn ligne_du_lieu(v: &regles::LieuVu, l: &Langue, lire: Lire) -> String {
     let nom = lire(&lieux::cle_du_lieu(&v.id, v.construction)).unwrap_or_else(|| v.id.clone());
     let dir = l.texte(&format!("cartes_dir_{}", DIRECTIONS[usize::from(v.direction.min(7))]));
-    let loin = if v.blocs > 0 { l.remplir("cartes_blocs", &[&v.blocs.to_string()]) } else { marche(l, v.demi_journees) };
+    let loin = if v.blocs > 0 { l.remplir("cartes_blocs", &[&v.blocs.to_string()]) } else { marche(l, v.marche) };
     l.remplir("cartes_lieu", &[&nom, &dir, &loin])
 }
 
@@ -599,7 +599,7 @@ mod tests {
             id: "minecraft:sulfur_caves".into(),
             construction: false,
             direction: 1,
-            demi_journees: 3,
+            marche: 150,
             blocs: 0,
             proche: false,
             nuit: Some(-20),
@@ -688,7 +688,7 @@ mod tests {
                         id: id.into(),
                         construction,
                         direction: 1,
-                        demi_journees: 3,
+                        marche: 88_850,
                         blocs: 88_888,
                         proche: true,
                         nuit: Some(-88),
@@ -714,9 +714,9 @@ mod tests {
     }
 
     #[test]
-    fn la_marche_se_dit_en_demi_journees() {
+    fn la_marche_se_dit_comme_a_la_boussole() {
         let l = essais::francais();
-        let voulu = ["une demi-journée", "un jour", "un jour et demi", "2 jours", "3 jours"].map(|t| format!("{t} de marche"));
-        assert_eq!([1, 2, 3, 4, 5].map(|n| marche(&l, n)), voulu);
+        let voulu = ["un quart de jour", "une demi-journée", "un jour", "un jour et demi", "2 jours", "2 jours et demi"];
+        assert_eq!([25, 50, 100, 150, 200, 250].map(|n| marche(&l, n)), voulu.map(|t| format!("{t} de marche")));
     }
 }

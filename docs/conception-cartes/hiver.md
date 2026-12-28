@@ -15,7 +15,7 @@ Personne ne part à 2 000 blocs sans être sûr de rentrer. **Quand une carte to
 ### Au moment du présage
 
 1. Le jeu cherche une boussole reliée dans l'inventaire du joueur et dans son coffre de l'Ender.
-2. Il vérifie que la magnétite visée existe encore, dans la Surface, à moins de 64 blocs du lit.
+2. Il vérifie que la magnétite visée existe encore, dans la Surface. Où est le dernier lit ne compte pas : on dort aussi en route.
 3. **Tout est là** : le message dit « Ta boussole montre la maison ».
 4. **Il manque quelque chose** : le joueur reçoit ce qui manque, magnétite, boussole ou les deux, avec la consigne « Pose la magnétite chez toi, puis clique dessus avec la boussole ». Inventaire plein : le paquet tombe à ses pieds et l'attend.
 5. **Le lieu du défi reste caché tant que la boussole n'est pas reliée.** La carte montre l'épreuve et le défi, avec la ligne « Relie ta boussole pour connaître la direction ».

@@ -20,6 +20,7 @@ use crate::domaine::cartes::{
     LieuVu, Ou, Progres, Sorte, VueCartes, Voie, objets,
 };
 use crate::domaine::lieux::{self as geo, But, Lieu};
+use crate::domaine::retour::jours_de_marche;
 use crate::jeu::format::nombre_texte;
 use crate::jeu::etat::{self, CARTES_JOUEUR, CARTES_MONDE, COLLECTION, Garde, Piece, VUE_CARTES};
 use crate::jeu::lieux::{self, Recherche};
@@ -1038,7 +1039,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
             id: l.id.clone(),
             construction: l.construction,
             direction: geo::direction(chez, l.pos),
-            demi_journees: geo::demi_journees(d, minutes),
+            marche: (jours_de_marche(d, minutes) * 100.0).round() as u32,
             blocs: if exacte { d.round() as u32 } else { 0 },
             proche: ici.is_some_and(|p| geo::distance(p, l.pos) <= RAYON_D_APPROCHE),
             nuit: crate::jeu::voyage::nuit_au_lieu(hote, l),
