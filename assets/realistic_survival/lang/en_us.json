@@ -1819,5 +1819,8 @@
   "message.realistic_survival.lot_mule": "%s mules",
   "message.realistic_survival.lot_mule_1": "%s mule",
   "message.realistic_survival.lot_donkey": "%s donkeys",
-  "message.realistic_survival.lot_donkey_1": "%s donkey"
+  "message.realistic_survival.lot_donkey_1": "%s donkey",
+  "message.realistic_survival.mort_gel_voisin": "Frost is killing a nearby field (%s): %s °C, frost below %s °C.",
+  "message.realistic_survival.mort_chaleur_voisin": "Heat is killing a nearby field (%s): %s °C, deadly above %s °C.",
+  "message.realistic_survival.mort_secheresse_voisin": "Drought is killing a nearby field (%s)."
 }

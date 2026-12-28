@@ -57,16 +57,17 @@ pub fn retour_garanti(h: &mut dyn ServerHost, joueur: PlayerRef) -> bool {
 /// La maison du joueur, dans la Surface : sa magnétite reliée, sinon son lit, sinon le point de
 /// départ du monde.
 pub fn maison(h: &dyn Host, joueur: PlayerRef) -> Option<[i32; 3]> {
+    maison_choisie(h, joueur).or_else(|| h.level(lieux::SURFACE)?.respawn_data(h).map(|d| d.pos))
+}
+
+/// La maison que le joueur s'est donnée : sa magnétite reliée, sinon son lit. Aucune tant qu'il n'a ni l'une ni l'autre.
+pub fn maison_choisie(h: &dyn Host, joueur: PlayerRef) -> Option<[i32; 3]> {
     if let Some(magnetite) = crate::jeu::boussole::maison(joueur) {
         return Some(magnetite);
     }
-    if let Some(Some(lit)) = joueur.respawn_config(h)
-        && lit.position.dimension().to_string() == lieux::SURFACE
-    {
-        let p = lit.position.pos();
-        return Some([p.x, p.y, p.z]);
-    }
-    h.level(lieux::SURFACE)?.respawn_data(h).map(|d| d.pos)
+    let lit = joueur.respawn_config(h).flatten().filter(|l| l.position.dimension().to_string() == lieux::SURFACE)?;
+    let p = lit.position.pos();
+    Some([p.x, p.y, p.z])
 }
 
 // ---------------------------------------------------------------- état en mémoire

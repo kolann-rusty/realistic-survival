@@ -1819,5 +1819,8 @@
   "message.realistic_survival.lot_mule": "%s mules",
   "message.realistic_survival.lot_mule_1": "%s mule",
   "message.realistic_survival.lot_donkey": "%s ânes",
-  "message.realistic_survival.lot_donkey_1": "%s âne"
+  "message.realistic_survival.lot_donkey_1": "%s âne",
+  "message.realistic_survival.mort_gel_voisin": "Le gel tue un champ voisin (%s) : %s °C, gel sous %s °C.",
+  "message.realistic_survival.mort_chaleur_voisin": "La chaleur tue un champ voisin (%s) : %s °C, mortel au-dessus de %s °C.",
+  "message.realistic_survival.mort_secheresse_voisin": "La sécheresse tue un champ voisin (%s)."
 }

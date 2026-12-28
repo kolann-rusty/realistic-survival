@@ -114,6 +114,7 @@ pub const LONGS: &[&str] = &[
     "meteo_du_jour",
     "meule_vide",
     "mort_chaleur",
+    "mort_chaleur_voisin",
     "mort_gel",
     "mort_ombre",
     "mort_secheresse",

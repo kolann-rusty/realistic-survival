@@ -857,6 +857,11 @@ MESSAGES_D = {
                      "Heat is killing your crops (%s) here: %s °C, lethal above %s °C. A shade cloth protects them."),
     "mort_secheresse": ("La sécheresse tue vos plants (%s) ici : %s °C sans eau, au-dessus de %s °C. Arrosez ou paillez.",
                         "Drought is killing your crops (%s) here: %s °C without water, above %s °C. Water or mulch them."),
+    # Un champ que le joueur n'a pas semé, loin de chez lui (celui d'un village).
+    "mort_gel_voisin": ("Le gel tue un champ voisin (%s) : %s °C, gel sous %s °C.", "Frost is killing a nearby field (%s): %s °C, frost below %s °C."),
+    "mort_chaleur_voisin": ("La chaleur tue un champ voisin (%s) : %s °C, mortel au-dessus de %s °C.",
+                            "Heat is killing a nearby field (%s): %s °C, deadly above %s °C."),
+    "mort_secheresse_voisin": ("La sécheresse tue un champ voisin (%s).", "Drought is killing a nearby field (%s)."),
     "mort_ombre": ("Vos plants (%s) meurent sans lumière du ciel : %s °C, plus de %s jours sous terre.",
                    "Your crops (%s) are dying without skylight: %s °C, over %s days underground."),
     "gel_menace": ("Gel en vue : vos cultures (%s) sont à %s °C et mourront sous %s °C. Récoltez-les, voilez ou paillez.",

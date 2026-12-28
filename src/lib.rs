@@ -965,6 +965,7 @@ impl Hooks for RealisticSurvival {
             return refuser(host);
         }
         jeu::boussole::pose(host, event);
+        jeu::debut::pose(host, event);
         jeu::cartes_ete::pose(host, event);
         jeu::cartes_automne::pose(host, event);
         let est_litiere = host.block_state_string(event.state).is_some_and(|t| t.split('[').next() == Some(reserves::LITIERE));

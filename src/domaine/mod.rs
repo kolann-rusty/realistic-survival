@@ -15,6 +15,7 @@ pub mod conservation;
 pub mod corps;
 pub mod couchage;
 pub mod cultures;
+pub mod debut;
 pub mod eau;
 pub mod elevage;
 pub mod fumier;
