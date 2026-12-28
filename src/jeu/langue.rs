@@ -220,6 +220,8 @@ pub const CLES_CLIENT: &[&str] = &[
     "cartes_etat_demain",
     "cartes_etat_dans",
     "cartes_etat_reste",
+    "cartes_atteint",
+    "cartes_pas_atteint",
     "cartes_titre_effet",
     "cartes_titre_quand",
     "cartes_titre_parade",
