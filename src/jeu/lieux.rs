@@ -56,6 +56,19 @@ impl Recherche {
         }
     }
 
+    /// Cherche-t-elle une construction, ce qui se calcule ?
+    pub fn construction(&self) -> bool {
+        matches!(self.but, But::Construction(_))
+    }
+
+    /// Ce que cherche le pas qui vient, pour le journal.
+    pub fn quoi(&self) -> &'static str {
+        match self.but {
+            But::Biome(l) | But::Grotte(l) | But::Construction(l) => l.get(self.choix).copied().unwrap_or_default(),
+            _ => "",
+        }
+    }
+
     /// Un appel au jeu ; `Some` quand la recherche est finie, avec le lieu trouvé.
     pub fn pas(&mut self, h: &dyn Host, level: LevelRef) -> Option<Option<Lieu>> {
         let ids: &[&str] = match self.but {

@@ -12,6 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
+use std::time::Instant;
 
 use mod_api::{ClientHost, Compound, Hand, Holder, Host, HurtSource, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost, Tag, Text};
 
@@ -458,6 +459,9 @@ struct Tirage {
     lieux: [Option<Lieu>; 4],
     recherche: Option<Recherche>,
     main: Vec<CarteEnJeu>,
+    /// Pas d'appel au jeu avant ce tic.
+    prochain: i64,
+    cout: geo::Cout,
 }
 
 impl Tirage {
@@ -475,6 +479,8 @@ impl Tirage {
             lieux: [const { None }; 4],
             recherche: None,
             main: Vec::new(),
+            prochain: 0,
+            cout: geo::Cout::default(),
         }
     }
 
@@ -558,18 +564,37 @@ fn faisable(carte: &Carte, lieux: &[Option<Lieu>; 4], rang: regles::Rang) -> boo
     if rang.deux_voies() { a && b } else { a || b }
 }
 
-/// Ce que les recherches peuvent coûter en un tic (`Recherche::poids`) : une construction, ou
-/// quelques biomes de surface.
+/// Ce que les recherches peuvent coûter en un tic (`Recherche::poids`) : une construction, ou quelques biomes de surface.
+/// Un tic de recherche en est suivi d'autres sans (`lieux::pause_apres`).
 const BUDGET_DU_TIC: u32 = 4;
 
 fn avancer_le_tirage(h: &mut dyn ServerHost, level: LevelRef) {
     let Some(mut t) = etat::verrou(&TIRAGE).take() else { return };
+    let tic = etat::game_time();
+    // Une date plus lointaine que la plus longue pause : le temps du monde a reculé.
+    if (1..=geo::PAUSE_MAX).contains(&(t.prochain - tic)) {
+        *etat::verrou(&TIRAGE) = Some(t);
+        return;
+    }
     let m = monde();
     let rang = |id: &str| m.as_ref().map_or(regles::Rang::I, |m| m.rang(id));
     let mut depense = 0;
-    while depense < BUDGET_DU_TIC {
+    let (mut construction, mut pris) = (false, 0.0);
+    while depense < BUDGET_DU_TIC && pris <= geo::APPEL_LENT_MS {
         let hote: &dyn Host = h;
-        match t.pas(&rang, &mut |r| r.pas(hote, level)) {
+        let mut appel = None;
+        let suite = t.pas(&rang, &mut |r| {
+            let (quoi, c, debut) = (r.quoi(), r.construction(), Instant::now());
+            let lu = r.pas(hote, level);
+            appel = Some((quoi, c, debut.elapsed().as_secs_f32() * 1_000.0));
+            lu
+        });
+        if let Some((quoi, c, ms)) = appel {
+            t.cout.noter(quoi, ms);
+            construction |= c;
+            pris += ms;
+        }
+        match suite {
             Some(p) => depense += p,
             None => {
                 finir_le_tirage(h, level, t);
@@ -577,10 +602,18 @@ fn avancer_le_tirage(h: &mut dyn ServerHost, level: LevelRef) {
             }
         }
     }
+    t.prochain = tic + geo::pause_apres(construction, pris);
     *etat::verrou(&TIRAGE) = Some(t);
 }
 
 fn finir_le_tirage(h: &mut dyn ServerHost, level: LevelRef, t: Tirage) {
+    if t.cout.appels > 0 {
+        let c = &t.cout;
+        serveur::journal(&format!(
+            "cartes : lieux cherchés en {} appels, {:.0} ms en tout ; le plus long {:.1} ms ({})",
+            c.appels, c.ms, c.plus_long, c.quoi
+        ));
+    }
     if let Usage::Lieu(uuid) = t.usage {
         if let Some(j) = h.player(uuid) {
             for c in &t.main {
