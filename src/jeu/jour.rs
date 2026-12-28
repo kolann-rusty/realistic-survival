@@ -142,7 +142,7 @@ pub fn tic(host: &mut dyn ServerHost, level: LevelRef) {
     let depuis = m.game_time.saturating_sub(h.depuis.0);
     if voulue.is_finite() && voulue > 0.0 && a_poser(h.posee, voulue, depuis) && m.game_time >= h.essai_suivant {
         mesurer(&mut h, (m.game_time, m.day_time));
-        let motif = lancer(host, &commande(voulue)).err();
+        let motif = regler(host, voulue).err();
         if let Some(motif) = motif {
             refuser(&mut h, m.game_time, voulue, &motif);
         } else {
@@ -202,7 +202,7 @@ fn refuser(h: &mut EtatHorloge, game_time: i64, voulue: f32, motif: &str) {
 
 /// Remet la vitesse du jeu et efface la marque.
 fn remettre(host: &mut dyn ServerHost, h: &mut EtatHorloge, game_time: i64) {
-    if let Err(motif) = lancer(host, &commande(1.0)) {
+    if let Err(motif) = regler(host, 1.0) {
         refuser(h, game_time, 1.0, &motif);
         return;
     }
@@ -213,11 +213,24 @@ fn remettre(host: &mut dyn ServerHost, h: &mut EtatHorloge, game_time: i64) {
     journal("jour des saisons : horloge du monde remise à la vitesse du jeu (× 1)");
 }
 
-/// Lance `ligne` comme la console, sans rien en annoncer aux opérateurs : la réponse du jeu revient ici seulement. Si
-/// elle échoue, rend cette réponse.
-fn lancer(host: &mut dyn ServerHost, ligne: &str) -> Result<(), String> {
-    let r = host.commands().run_command_with_output(ligne);
-    if r.success { Ok(()) } else { Err(motif_du_refus(&r.feedback)) }
+/// Règle la vitesse de l'horloge comme la console, sans rien en annoncer aux opérateurs : la réponse du jeu revient ici
+/// seulement. S'il refuse, rend cette réponse.
+fn regler(host: &mut dyn ServerHost, vitesse: f32) -> Result<(), String> {
+    let r = host.commands().run_command_with_output(&commande(vitesse));
+    if r.success || deja_a(&r.feedback, vitesse) { Ok(()) } else { Err(motif_du_refus(&r.feedback)) }
+}
+
+/// Le jeu refuse une vitesse que l'horloge a déjà : « L'horloge minecraft:overworld avance déjà à 1.04 fois la vitesse
+/// normale », dans la langue du serveur. C'est ce qu'on voulait. On y reconnaît l'horloge et la vitesse demandée ; une
+/// erreur de commande, qui recopie la ligne, porte la marque « <-- ».
+fn deja_a(reponse: &[String], vitesse: f32) -> bool {
+    reponse.iter().any(|l| {
+        l.contains("minecraft:overworld")
+            && !l.contains("<--")
+            && l.split(|c: char| !c.is_ascii_digit() && c != '.')
+                .filter_map(|n| n.trim_end_matches('.').parse::<f32>().ok())
+                .any(|n| (n - vitesse).abs() < 0.0005)
+    })
 }
 
 /// La première ligne de la réponse du jeu, courte ; il n'en donne aucune quand il n'a rien lancé.
@@ -239,7 +252,7 @@ fn commande(vitesse: f32) -> String {
 pub fn arret(host: &mut dyn ServerHost) {
     let h = *horloge();
     if h.marque == Some(true) && h.posee.is_some_and(|v| (v - 1.0).abs() >= 0.0005) {
-        if lancer(host, &commande(1.0)).is_ok() {
+        if regler(host, 1.0).is_ok() {
             journal("jour des saisons : horloge remise à × 1 pour la sauvegarde");
         } else {
             journal("jour des saisons : la remise de l'horloge à × 1 a échoué ; /time rate 1 la remet");
@@ -360,6 +373,16 @@ mod tests {
         assert_eq!(motif_du_refus(&["  ".into(), "Unknown command".into(), "ici".into()]), "Unknown command");
         assert!(motif_du_refus(&[]).starts_with("sans motif"));
         assert_eq!(motif_du_refus(&["é".repeat(500)]).chars().count(), 160);
+    }
+
+    #[test]
+    fn une_horloge_deja_a_la_vitesse_voulue_n_est_pas_un_refus() {
+        let dit = |t: &str| [t.to_string()];
+        let deja = dit("L'horloge minecraft:overworld avance déjà à 1.04 fois la vitesse normale");
+        assert!(deja_a(&deja, 1.040) && !deja_a(&deja, 1.041), "une autre vitesse reste un refus");
+        assert!(deja_a(&dit("The minecraft:overworld clock is already running at 1 times normal speed."), 1.0));
+        assert!(!deja_a(&dit("time rate 1.040<--[HERE] minecraft:overworld"), 1.040));
+        assert!(!deja_a(&[], 1.0) && !deja_a(&dit("La vitesse doit être entre 0.001 et 1000"), 0.001));
     }
 
     #[test]
