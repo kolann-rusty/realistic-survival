@@ -9,8 +9,9 @@
 //! leur sens, et les clients reçoivent la vitesse avec l'horloge (pas de saut d'image).
 //!
 //! Discrétion et sûreté (D7 de la revue) :
-//! - la commande passe par `Commands::run_command_with_output`, comme la console : rien n'est annoncé aux
-//!   opérateurs, aucune règle de jeu n'est touchée, et la réponse du jeu dit pourquoi il refuse ;
+//! - la commande passe par `Commands::run_command`, sans sortie : rien n'est annoncé aux opérateurs, aucune
+//!   règle de jeu n'est touchée. `run_command_with_output`, lui, écrit « [Player : L'horloge… avancera…] » dans
+//!   le fil de chaque opérateur : il ne sert qu'après un refus, pour en lire la raison (`regler`) ;
 //! - la vitesse est reposée toutes les 10 s sans condition, et entre deux dès qu'elle s'écarte de
 //!   0,3 % de la dernière posée (`a_poser`) ;
 //! - la vitesse réelle se mesure par l'avance de `day_time` ; si un autre (commande, autre mod) l'a
@@ -21,7 +22,7 @@
 
 use std::sync::Mutex;
 
-use mod_api::{Holder, LevelRef, PlayerRef, ServerHost, Text};
+use mod_api::{Commands, Holder, LevelRef, PlayerRef, ServerHost, Text};
 
 use crate::domaine::jour::{CielDuJour, ReglageJour};
 
@@ -142,7 +143,7 @@ pub fn tic(host: &mut dyn ServerHost, level: LevelRef) {
     let depuis = m.game_time.saturating_sub(h.depuis.0);
     if voulue.is_finite() && voulue > 0.0 && a_poser(h.posee, voulue, depuis) && m.game_time >= h.essai_suivant {
         mesurer(&mut h, (m.game_time, m.day_time));
-        let motif = regler(host, voulue).err();
+        let motif = regler(host.commands(), voulue).err();
         if let Some(motif) = motif {
             refuser(&mut h, m.game_time, voulue, &motif);
         } else {
@@ -202,7 +203,7 @@ fn refuser(h: &mut EtatHorloge, game_time: i64, voulue: f32, motif: &str) {
 
 /// Remet la vitesse du jeu et efface la marque.
 fn remettre(host: &mut dyn ServerHost, h: &mut EtatHorloge, game_time: i64) {
-    if let Err(motif) = regler(host, 1.0) {
+    if let Err(motif) = regler(host.commands(), 1.0) {
         refuser(h, game_time, 1.0, &motif);
         return;
     }
@@ -213,10 +214,15 @@ fn remettre(host: &mut dyn ServerHost, h: &mut EtatHorloge, game_time: i64) {
     journal("jour des saisons : horloge du monde remise à la vitesse du jeu (× 1)");
 }
 
-/// Règle la vitesse de l'horloge comme la console, sans rien en annoncer aux opérateurs : la réponse du jeu revient ici
-/// seulement. S'il refuse, rend cette réponse.
-fn regler(host: &mut dyn ServerHost, vitesse: f32) -> Result<(), String> {
-    let r = host.commands().run_command_with_output(&commande(vitesse));
+/// Règle la vitesse de l'horloge comme la console, sans rien en annoncer aux opérateurs (`run_command` n'a pas de
+/// sortie). Un refus se rejoue avec sa réponse, qui en dit la raison : le jeu n'annonce que les réussites, et rien n'a
+/// changé entre les deux, donc le second essai est refusé aussi.
+fn regler(commandes: &mut dyn Commands, vitesse: f32) -> Result<(), String> {
+    let ligne = commande(vitesse);
+    if commandes.run_command(&ligne) {
+        return Ok(());
+    }
+    let r = commandes.run_command_with_output(&ligne);
     if r.success || deja_a(&r.feedback, vitesse) { Ok(()) } else { Err(motif_du_refus(&r.feedback)) }
 }
 
@@ -252,7 +258,7 @@ fn commande(vitesse: f32) -> String {
 pub fn arret(host: &mut dyn ServerHost) {
     let h = *horloge();
     if h.marque == Some(true) && h.posee.is_some_and(|v| (v - 1.0).abs() >= 0.0005) {
-        if regler(host, 1.0).is_ok() {
+        if regler(host.commands(), 1.0).is_ok() {
             journal("jour des saisons : horloge remise à × 1 pour la sauvegarde");
         } else {
             journal("jour des saisons : la remise de l'horloge à × 1 a échoué ; /time rate 1 la remet");
@@ -366,6 +372,41 @@ mod tests {
     fn la_commande_s_ecrit_avec_un_point() {
         assert_eq!(commande(0.6549), "time rate 0.655");
         assert_eq!(commande(1.0), "time rate 1.000");
+    }
+
+    /// Un jeu qui accepte ou refuse, et qui compte les commandes annoncées aux opérateurs.
+    struct Jeu {
+        accepte: bool,
+        reponse: &'static str,
+        muettes: u32,
+        annoncees: u32,
+    }
+
+    impl Commands for Jeu {
+        fn run_command(&mut self, _: &str) -> bool {
+            self.muettes += 1;
+            self.accepte
+        }
+        fn run_command_with_output(&mut self, _: &str) -> mod_api::CommandResult {
+            self.annoncees += 1;
+            mod_api::CommandResult::new(self.accepte, vec![self.reponse.to_string()])
+        }
+    }
+
+    #[test]
+    fn une_vitesse_acceptee_ne_s_annonce_a_personne() {
+        let mut jeu = Jeu { accepte: true, reponse: "", muettes: 0, annoncees: 0 };
+        assert_eq!(regler(&mut jeu, 0.699), Ok(()));
+        assert_eq!((jeu.muettes, jeu.annoncees), (1, 0), "pas de ligne dans le fil des opérateurs");
+    }
+
+    #[test]
+    fn un_refus_se_rejoue_pour_en_lire_la_raison() {
+        let deja = "L'horloge minecraft:overworld avance déjà à 0.699 fois la vitesse normale";
+        let mut jeu = Jeu { accepte: false, reponse: deja, muettes: 0, annoncees: 0 };
+        assert_eq!(regler(&mut jeu, 0.699), Ok(()), "déjà à cette vitesse : c'est ce qu'on voulait");
+        jeu.reponse = "Commande inconnue";
+        assert_eq!(regler(&mut jeu, 0.699), Err("Commande inconnue".to_string()));
     }
 
     #[test]
