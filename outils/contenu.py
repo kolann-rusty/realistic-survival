@@ -2461,6 +2461,11 @@ CLES_ORPHELINES = (
     f"message.{NS}.sechoir_pose_mouille",
     f"message.{NS}.ratelier_foin",
     f"message.{NS}.reserves_trop_nombreuses",
+    # Le carnet dit la marche avec les mots de la boussole (28/12/2026).
+    f"message.{NS}.cartes_marche_demi",
+    f"message.{NS}.cartes_marche_un",
+    f"message.{NS}.cartes_marche_un_et_demi",
+    f"message.{NS}.cartes_marche_jours",
 )
 
 
@@ -2807,10 +2812,6 @@ MESSAGES_CARTES = {
     "cartes_proche": ("Vous approchez", "You are getting close"),
     "cartes_sans_lieu": ("Aucun lieu connu à portée", "No known place within reach"),
     "cartes_blocs": ("%s blocs", "%s blocks"),
-    "cartes_marche_demi": ("une demi-journée de marche", "half a day's walk"),
-    "cartes_marche_un": ("un jour de marche", "a day's walk"),
-    "cartes_marche_un_et_demi": ("un jour et demi de marche", "a day and a half's walk"),
-    "cartes_marche_jours": ("%s jours de marche", "%s days' walk"),
     "cartes_dir_nord": ("au nord", "north"),
     "cartes_dir_nord_est": ("au nord-est", "northeast"),
     "cartes_dir_est": ("à l'est", "east"),

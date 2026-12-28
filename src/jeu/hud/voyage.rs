@@ -6,7 +6,8 @@ use mod_api::ClientHost;
 use super::textes::{Bloc, Page, majuscule};
 use crate::domaine::corps::CONFORT_PLAT_CHAUD;
 use crate::domaine::jour::CielDuJour;
-use crate::domaine::lieux::{DIRECTIONS, demi_journees, direction, distance};
+use crate::domaine::lieux::{DIRECTIONS, direction, distance};
+use crate::domaine::retour::{jours_arrondis, jours_de_marche};
 use crate::domaine::saisons::{Date, Saison};
 use crate::domaine::voyage::{DUREE_REPAS, MINAGE_DES_QUATRE, Route, minutes_restantes};
 use crate::jeu::etat::VueClient;
@@ -91,8 +92,9 @@ pub fn page(r: &Route, m: &Moment, l: &Langue, lire: &dyn Fn(&str) -> Option<Str
             page.blocs.push(Bloc::Texte(match r.maison {
                 Some(m0) => {
                     let dir = l.texte(&format!("cap_{}", DIRECTIONS[usize::from(direction(m0, h.pos).min(7))]));
-                    let demi = demi_journees(distance(m0, h.pos), m.minutes_de_jour).max(1);
-                    let jours = l.nombre(demi as f32 / 2.0, if demi % 2 == 0 { 0 } else { 1 });
+                    let jours = jours_arrondis(jours_de_marche(distance(m0, h.pos), m.minutes_de_jour));
+                    let chiffres = if jours == 0.25 { 2 } else { usize::from(jours.fract() != 0.0) };
+                    let jours = l.nombre(jours, chiffres);
                     l.remplir("route_halte", &[&majuscule(&nom), &dir, &jours])
                 }
                 None => majuscule(&nom),

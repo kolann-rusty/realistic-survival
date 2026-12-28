@@ -8,7 +8,7 @@ Le tirage, le présage, les lieux, les défis simples, le carnet et les commande
 - **`domaine/cartes.rs`** : les 50 cartes et leurs 68 défis en données ; tirage par graine (monde, saison) ; fléau une
   saison sur trois, un par an, aucun effet de fléau avant le 28e jour du monde ; première saison : une faveur seule ; rangs
   I à III, puis « maîtresse » ; faveur doublée ; collection ; bilan de l'année.
-- **`domaine/lieux.rs`** : distances par saison, ordre de balayage, direction, demi-journées de marche.
+- **`domaine/lieux.rs`** : distances par saison, ordre de balayage, direction.
 - **`jeu/cartes.rs`** : les fonctions du contrat, le calendrier, les messages, le suivi des défis simples, les récompenses.
 - **`jeu/lieux.rs`** : recherches étalées (une à la fois, un budget par tic), reliques dans les coffres, coffre marqué.
 - **`jeu/hud/cartes.rs`** : l'onglet « Cartes » du carnet et l'album.
@@ -105,8 +105,8 @@ Dans `jeu/cartes.rs`, deux fonctions signalées « À BRANCHER » :
   rester légère.
 - `maison(h, joueur)` rend le lit, sinon le point de départ du monde ; la magnétite reliée doit passer avant.
 
-`domaine::lieux::direction` et `distance` reprennent celles de `domaine::retour`. `demi_journees` et `jours_de_marche` restent
-deux règles proches.
+`domaine::lieux::direction` et `distance` reprennent celles de `domaine::retour`, et la durée d'une marche n'a qu'une règle :
+`retour::jours_de_marche`.
 
 ## Ce qui manque
 

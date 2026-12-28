@@ -1260,7 +1260,8 @@ pub struct LieuVu {
     pub construction: bool,
     /// Vu de la maison (`lieux::DIRECTIONS`).
     pub direction: u8,
-    pub demi_journees: u32,
+    /// Jours de marche depuis la maison (`retour::jours_de_marche`), en centièmes.
+    pub marche: u32,
     /// Distance exacte, en blocs, quand une carte la révèle ; 0 : non dite.
     pub blocs: u32,
     /// Le joueur en est à moins de 300 blocs.

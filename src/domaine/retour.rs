@@ -55,25 +55,45 @@ pub fn distance(a: [i32; 3], b: [i32; 3]) -> f32 {
 /// Vitesse de marche du jeu, en blocs par seconde.
 pub const MARCHE: f32 = 4.317;
 
-/// Jours de marche pour `blocs`, avec `minutes_de_jour` minutes réelles de jour clair par jour (7 en
+/// Le terrain n'est pas droit : le chemin réel compte double de la ligne droite (« compter la moitié en terrain réel »,
+/// `docs/conception-cartes/regles.md`). Seule règle du mod : la boussole, le demi-tour, le carnet et la page Route la lisent.
+pub const DETOUR: f32 = 2.0;
+
+/// Secondes de marche pour rejoindre un lieu à `blocs` à vol d'oiseau.
+fn secondes_de_marche(blocs: f32) -> f32 {
+    blocs.max(0.0) * DETOUR / MARCHE
+}
+
+/// Jours de marche pour `blocs` à vol d'oiseau, avec `minutes_de_jour` minutes réelles de jour clair par jour (7 en
 /// hiver, 13 en été).
 pub fn jours_de_marche(blocs: f32, minutes_de_jour: f32) -> f32 {
     if !blocs.is_finite() || blocs <= 0.0 {
         return 0.0;
     }
     let minutes = if minutes_de_jour.is_finite() { minutes_de_jour.max(1.0) } else { 10.0 };
-    blocs / (minutes * 60.0 * MARCHE)
+    secondes_de_marche(blocs) / (minutes * 60.0)
 }
 
 /// En deçà, le joueur est arrivé : plus de durée de marche.
 pub const TOUT_PRES: f32 = 48.0;
 
+/// Des jours de marche tels qu'on les dit : un dixième (quelques minutes), un quart, puis des demi-journées.
+pub fn jours_arrondis(jours: f32) -> f32 {
+    if jours < 0.12 {
+        0.1
+    } else if jours < 0.37 {
+        0.25
+    } else {
+        (jours * 2.0).round().max(1.0) / 2.0
+    }
+}
+
 /// La durée d'une marche en mots : une clé de langue, et le nombre de jours quand la phrase en veut un.
 pub fn duree_en_mots(jours: f32) -> (&'static str, Option<u32>) {
-    let demis = (jours * 2.0).round().max(0.0) as u32;
-    match demis {
-        _ if jours < 0.12 => ("marche_minutes", None),
-        _ if jours < 0.37 => ("marche_quart", None),
+    let jours = jours_arrondis(jours);
+    match (jours * 2.0) as u32 {
+        _ if jours < 0.2 => ("marche_minutes", None),
+        _ if jours < 0.4 => ("marche_quart", None),
         0 | 1 => ("marche_demi", None),
         2 => ("marche_un_jour", None),
         3 => ("marche_un_jour_et_demi", None),
@@ -82,13 +102,10 @@ pub fn duree_en_mots(jours: f32) -> (&'static str, Option<u32>) {
     }
 }
 
-/// Le terrain n'est pas droit : on compte la moitié de chemin en plus pour rentrer.
-pub const DETOUR: f32 = 1.5;
-
 /// Secondes de jour qui restent une fois rentré : positif, on a le temps ; zéro ou moins, il est trop
 /// tard pour rentrer avant la nuit.
 pub fn marge_du_retour(blocs: f32, secondes_de_jour: f32) -> f32 {
-    secondes_de_jour - blocs.max(0.0) * DETOUR / MARCHE
+    secondes_de_jour - secondes_de_marche(blocs)
 }
 
 /// Faut-il prévenir du demi-tour ? Au moment où la marge s'épuise, une fois par jour : pas quand le
@@ -215,12 +232,13 @@ mod tests {
         assert_eq!(cap([i32::MIN, 0, 0], [i32::MAX, 0, 0]), Cap::Est);
     }
 
-    /// Le tableau des distances de `regles.md` : un jour clair à pied.
+    /// Le tableau des distances de `regles.md` donne un jour clair à pied en ligne droite (1 800 blocs en hiver) : la
+    /// moitié en terrain réel.
     #[test]
     fn un_jour_de_marche_suit_la_duree_du_jour() {
-        assert!((jours_de_marche(1_800.0, 7.2) - 1.0).abs() < 0.05);
-        assert!((jours_de_marche(2_600.0, 10.0) - 1.0).abs() < 0.05);
-        assert!((jours_de_marche(3_300.0, 13.0) - 1.0).abs() < 0.05);
+        assert!((jours_de_marche(900.0, 7.2) - 1.0).abs() < 0.05);
+        assert!((jours_de_marche(1_300.0, 10.0) - 1.0).abs() < 0.05);
+        assert!((jours_de_marche(1_650.0, 13.0) - 1.0).abs() < 0.05);
         assert_eq!(jours_de_marche(f32::NAN, 7.0), 0.0);
         assert!(jours_de_marche(100.0, 0.0).is_finite());
     }
@@ -234,13 +252,21 @@ mod tests {
         assert_eq!(duree_en_mots(1.5), ("marche_un_jour_et_demi", None));
         assert_eq!(duree_en_mots(2.1), ("marche_jours", Some(2)));
         assert_eq!(duree_en_mots(3.4), ("marche_jours_et_demi", Some(3)));
+        // Les mots et les nombres du carnet s'arrondissent ensemble.
+        assert_eq!([0.05, 0.3, 0.5, 1.2, 3.4].map(jours_arrondis), [0.1, 0.25, 0.5, 1.0, 3.5]);
+        // L'essai du 28/12 : 1 034 blocs un jour de printemps, une seule réponse partout.
+        assert_eq!(duree_en_mots(jours_de_marche(1_034.0, 10.0)), ("marche_un_jour", None));
     }
 
     #[test]
     fn le_demi_tour_se_dit_quand_la_marge_s_epuise() {
-        // 1 000 blocs : 347 s de marche avec les détours.
-        assert!(marge_du_retour(1_000.0, 400.0) > 0.0);
-        assert!(marge_du_retour(1_000.0, 340.0) < 0.0);
+        // 1 000 blocs : 463 s de marche avec les détours.
+        assert!(marge_du_retour(1_000.0, 480.0) > 0.0);
+        assert!(marge_du_retour(1_000.0, 450.0) < 0.0);
+        // Le message et la boussole disent la même chose : un jour de marche demande un jour entier.
+        let un_jour = 7.0 * 60.0;
+        let blocs = un_jour * MARCHE / DETOUR;
+        assert!((jours_de_marche(blocs, 7.0) - 1.0).abs() < 1e-3 && marge_du_retour(blocs, un_jour).abs() < 0.1);
         assert!(demi_tour(Some(5.0), -1.0, 1_000.0, false));
         assert!(!demi_tour(Some(5.0), -1.0, 1_000.0, true), "une fois par jour");
         assert!(!demi_tour(None, -1.0, 5_000.0, false), "il campe déjà trop loin");
