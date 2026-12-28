@@ -149,7 +149,12 @@ pub fn est_du_betail(kind: &str) -> bool {
     espece(kind).is_some_and(|e| e.fourrage != Fourrage::Aucun)
 }
 
-/// Une bête que ni les loups ni les pillards ne prennent : apprivoisée, elle porte une selle, une
+/// Les bêtes de bât, seules à pouvoir porter un coffre.
+pub fn porte_un_coffre(kind: &str) -> bool {
+    matches!(kind, "minecraft:donkey" | "minecraft:mule" | "minecraft:llama" | "minecraft:trader_llama")
+}
+
+/// Une bête que ni les loups, ni les pillards, ni les maladies des cartes ne prennent : apprivoisée, elle porte une selle, une
 /// couverture ou un nom ; ou bien elle est chargée d'un coffre.
 pub fn epargnee(apprivoisee: bool, equipee: bool, nommee: bool, batee: bool) -> bool {
     batee || (apprivoisee && (equipee || nommee))
@@ -1143,6 +1148,12 @@ mod tests {
         for kind in ["minecraft:cat", "minecraft:wolf", "minecraft:parrot", "minecraft:fox", "minecraft:bee", "minecraft:villager"] {
             assert!(!est_du_betail(kind), "{kind}");
         }
+    }
+
+    #[test]
+    fn seules_les_betes_de_bat_portent_un_coffre() {
+        assert!(especes().filter(|k| porte_un_coffre(k)).count() == 4 && especes().filter(|k| porte_un_coffre(k)).all(est_du_betail));
+        assert!(!porte_un_coffre("minecraft:horse"));
     }
 
     #[test]

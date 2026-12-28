@@ -23,13 +23,14 @@ fn porte(h: &dyn Host, e: EntityRef, place: EquipmentSlot) -> bool {
     LivingRef::new(e).equipment(h, place).is_some()
 }
 
-/// Un coffre sur le dos (mule, âne, lama). Lit ses données : à ne demander qu'aux bêtes déjà retenues.
+/// Un coffre sur le dos (mule, âne, lama). Les données ne se lisent que pour une bête de bât.
 fn batee(h: &mut dyn ServerHost, e: EntityRef) -> bool {
-    e.nbt(h).is_some_and(|n| matches!(n.get(&"ChestedHorse".into()), Some(Tag::Byte(b)) if *b != 0))
+    e.kind(h).is_some_and(|k| elevage::porte_un_coffre(&k.id(h)))
+        && e.nbt(h).is_some_and(|n| matches!(n.get(&"ChestedHorse".into()), Some(Tag::Byte(b)) if *b != 0))
 }
 
-/// Ni la meute ni les pillards ne la prennent : le joueur l'a équipée, chargée ou nommée, ou bien un autre que
-/// lui la mène (le lama d'un marchand ambulant).
+/// Ni la meute, ni les pillards, ni le mal du troupeau, ni la toux ne la prennent : le joueur l'a équipée, chargée ou
+/// nommée, ou bien un autre que lui la mène (le lama d'un marchand ambulant).
 pub fn epargnee(h: &mut dyn ServerHost, e: EntityRef) -> bool {
     if let Some(LeashHolder::Entity(meneur)) = e.leash_holder(h)
         && meneur.kind(h).is_some_and(|k| k.id(h) != "minecraft:player")
@@ -39,6 +40,11 @@ pub fn epargnee(h: &mut dyn ServerHost, e: EntityRef) -> bool {
     let nommee = e.custom_name(h).is_ok_and(|n| n.is_some());
     let equipee = PORTES.iter().any(|&p| porte(h, e, p));
     elevage::epargnee(LivingRef::new(e).is_tamed(h).unwrap_or(false), equipee, nommee, batee(h, e))
+}
+
+/// La prochaine bête que les cartes peuvent frapper.
+pub fn prochaine_a_frapper(h: &mut dyn ServerHost, mut betes: impl Iterator<Item = EntityRef>) -> Option<EntityRef> {
+    betes.find(|e| !epargnee(h, *e))
 }
 
 /// Retire la bête du monde ; sa selle, ce qu'elle a sur le dos et sa longe tombent où elle était. Une bête
@@ -54,4 +60,22 @@ pub fn emmener(h: &mut dyn ServerHost, level: LevelRef, e: EntityRef) -> bool {
         let _ = level.spawn_item(h, p[0], p[1] + 0.3, p[2], s, 10);
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    /// Une carte qui frappe des bêtes les juge par `est_du_betail` : la table des espèces compte aussi le chat, le loup et
+    /// le perroquet. Seule la faveur des portées doubles vaut pour toutes.
+    #[test]
+    fn aucune_carte_ne_prend_une_bete_de_compagnie_pour_du_betail() {
+        let sources = [
+            include_str!("cartes_printemps.rs"),
+            include_str!("cartes_ete.rs"),
+            include_str!("cartes_automne.rs"),
+            include_str!("cartes_hiver.rs"),
+        ];
+        for l in sources.iter().flat_map(|s| s.lines()).filter(|l| l.contains("elevage::espece(")) {
+            assert!(l.contains("effets().portees"), "{l}");
+        }
+    }
 }

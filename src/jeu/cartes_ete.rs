@@ -1230,7 +1230,8 @@ struct Bete {
     mal: MalDeBete,
 }
 
-/// Les bêtes d'élevage autour des joueurs, au plus 160.
+/// Le bétail autour des joueurs, au plus 160 têtes : ni chat, ni chien, ni perroquet, ni une bête que le joueur a équipée,
+/// chargée ou nommée (`betes::epargnee`).
 fn betes_d_elevage(h: &mut dyn ServerHost, ici: LevelRef) -> Vec<Bete> {
     let mut vues = std::collections::HashSet::new();
     let mut l = Vec::new();
@@ -1242,14 +1243,20 @@ fn betes_d_elevage(h: &mut dyn ServerHost, ici: LevelRef) -> Vec<Bete> {
                 continue;
             }
             let Some(kind) = ent.kind(h).map(|k| k.id(h)) else { continue };
-            if !elevage::espece(&kind).is_some_and(|e| !e.cave) {
+            if !elevage::est_du_betail(&kind) {
                 continue;
             }
             let (Some(p), Some(b)) = (ent.position(h), ent.block_position(h)) else { continue };
             if !serveur::est_d_elevage(h, ent, ici, b) {
                 continue;
             }
-            let mal = serveur::lire_garde(h, &ETE_BETE, Holder::Entity(ent.id())).unwrap_or_default();
+            let mal: MalDeBete = serveur::lire_garde(h, &ETE_BETE, Holder::Entity(ent.id())).unwrap_or_default();
+            if betes::epargnee(h, ent) {
+                if mal.malade() {
+                    serveur::ecrire_garde(h, &ETE_BETE, Holder::Entity(ent.id()), MalDeBete::default());
+                }
+                continue;
+            }
             l.push(Bete { ent, kind, p, mal });
         }
     }
@@ -1362,7 +1369,7 @@ fn manger_au_ratelier(h: &mut dyn ServerHost, ici: LevelRef, b: &mut Bete, maint
 /// Clic droit sur une bête malade : sa nourriture la soigne pour la journée ; accroupi, main vide, son
 /// état. Vrai si le clic s'arrête là.
 pub fn soigner(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, main: Hand, pile: Option<&ItemStack>) -> bool {
-    if main != Hand::Main || !cartes::active("troupeau") || joueur.is_spectator(h).unwrap_or(false) || elevage::espece(kind).is_none() {
+    if main != Hand::Main || !cartes::active("troupeau") || joueur.is_spectator(h).unwrap_or(false) || !elevage::est_du_betail(kind) {
         return false;
     }
     let (Ok(id), Some(maintenant)) = (u32::try_from(id), etat::calendrier()) else { return false };
@@ -1395,7 +1402,7 @@ pub fn soigner(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, m
 /// là.
 pub fn soufrer(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, kind: &str, main: Hand, pile: Option<&ItemStack>) -> bool {
     let Some(pile) = pile.filter(|p| main == Hand::Main && ouverte("troupeau") && p.item().id(h) == SOUFRE) else { return false };
-    if joueur.is_spectator(h).unwrap_or(false) || !elevage::espece(kind).is_some_and(|e| !e.cave) {
+    if joueur.is_spectator(h).unwrap_or(false) || !elevage::est_du_betail(kind) {
         return false;
     }
     let Some(bete) = u32::try_from(id).ok().and_then(|id| h.entity(id)) else { return false };
@@ -1432,7 +1439,7 @@ fn sang_neuf(h: &mut dyn ServerHost, joueur: PlayerRef, ici: &Ici) {
     let monture = joueur.entity().vehicle(h).map(|v| v.id());
     let mut ramenees = Vec::new();
     for e in ici.level.entities_in(h, bas, haut).unwrap_or_default() {
-        let Some(kind) = e.kind(h).map(|k| k.id(h)).filter(|k| elevage::espece(k).is_some()) else { continue };
+        let Some(kind) = e.kind(h).map(|k| k.id(h)).filter(|k| elevage::est_du_betail(k)) else { continue };
         let marquee = e.tags(h).is_some_and(|t| t.iter().any(|t| t == SANG_NEUF));
         if !loin {
             if marquee && e.is_alive(h).unwrap_or(true) {

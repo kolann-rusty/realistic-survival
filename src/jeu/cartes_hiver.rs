@@ -953,7 +953,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
         let mut saines = saines.into_iter();
         if malades.is_empty() {
             if regles::etable_malsaine(air, betes.len())
-                && let Some(e) = saines.next()
+                && let Some(e) = betes::prochaine_a_frapper(h, &mut saines)
             {
                 tomber_malade(h, e, saison, t + repos);
                 let nom = betes::nom(h, e);
@@ -975,7 +975,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
             }
             b.contagion = t + repos;
             serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(m.id()), b);
-            if let Some(e) = saines.next() {
+            if let Some(e) = betes::prochaine_a_frapper(h, &mut saines) {
                 tomber_malade(h, e, saison, t + repos);
                 let nom = betes::nom(h, e);
                 eau::ecrire(h, joueur, "hiver_toux_contagion", vec![nom]);

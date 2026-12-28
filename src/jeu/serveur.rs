@@ -2125,7 +2125,8 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     // Une étable close à l'air vicié stresse ses bêtes (§8.4, lot C).
     b.stress = (b.stress + stress_air * jours).clamp(0.0, 100.0);
     // « Les grandes tempêtes » (cartes de l'automne) : une bête laissée dehors s'affole, une fois par tempête.
-    b.stress = (b.stress + crate::jeu::cartes_automne::stress_de_la_tempete(host, level, id, p, elevage_ici)).min(100.0);
+    let betail = elevage_ici && elevage::est_du_betail(kind);
+    b.stress = (b.stress + crate::jeu::cartes_automne::stress_de_la_tempete(host, level, id, p, betail)).min(100.0);
     crate::jeu::produits::retenir_detresse(id, kind, &b);
     let effets = elevage::effets(b.stress);
     // Hors de la plage de survie, la bête meurt en quelques heures (Kolann, 15/12/2026).
@@ -2163,7 +2164,7 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     {
         let _ = l.entity().hurt(host, "minecraft:generic", coup, None, None);
         // Morte de froid, de chaleur ou de faim : elle compte au bilan de l'année.
-        if elevage_ici && l.alive(host) == Some(false) {
+        if betail && l.alive(host) == Some(false) {
             crate::jeu::cartes::bete_perdue();
         }
     }
