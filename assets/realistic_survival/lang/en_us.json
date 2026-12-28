@@ -1769,7 +1769,7 @@
   "message.realistic_survival.ete_feu_refuse": "This fire is not on a hilltop under the open sky, or it is within %s blocks of another.",
   "message.realistic_survival.printemps_gourde_pas_vide": "Empty your canteen first: the spring water would get mixed.",
   "message.realistic_survival.cartes_defi_rang": "At this rank the quest asks for more: trust the bars.",
-  "message.realistic_survival.cartes_faveur_seule": "No trials this season: the boon stays as it is.",
+  "message.realistic_survival.cartes_faveur_seule": "No trials this season, only this boon.",
   "message.realistic_survival.cartes_finies": "Leaving with the season: %s.",
   "message.realistic_survival.retour_boussole_a_refaire": "Your compass was already replaced this season: find it, or craft one and bind it to your lodestone. The next omen will give back what you lack.",
   "message.realistic_survival.retour_magnetite_a_refaire": "Your lodestone is neither placed at home nor in your bag: find it, or craft one. The next omen will give back what you lack.",
@@ -1825,5 +1825,9 @@
   "message.realistic_survival.mort_secheresse_voisin": "Drought is killing a nearby field (%s).",
   "message.realistic_survival.elevage_compte": "Husbandry: cold, heat and winter hunger count for your animals. Fill hay racks and bedding.",
   "message.realistic_survival.accueil": "First day: find water, shelter and a bed. The notebook, in your inventory, explains the rest.",
+  "message.realistic_survival.cartes_atteint": "You have it",
+  "message.realistic_survival.cartes_pas_atteint": "You do not have it",
+  "message.realistic_survival.cartes_risque": "Risk: %3$s “%1$s” is here: %2$s",
+  "message.realistic_survival.cartes_est_la": "“%s” is here: %s",
   "message.realistic_survival.cmd_cartes_deja_conjuree": "“%s”: already lifted this season. Deal another hand first, or wait for the next season."
 }

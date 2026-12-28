@@ -1686,6 +1686,16 @@ fn eau_dormante_proche(h: &mut dyn ServerHost, ici: &Ici) -> bool {
     })
 }
 
+/// Ce joueur est-il atteint de cette épreuve du corps ? `None` : elle n'a pas d'état.
+pub fn atteint(uuid: u128, id: &str) -> Option<bool> {
+    let lu = |f: fn(&EteJoueur) -> bool| Some(verrou(&JOUEURS).get(&uuid).is_some_and(f));
+    match id {
+        "insolation" => lu(|e| e.soleil.malade),
+        "marais" => lu(|e| e.fievre.is_some()),
+        _ => None,
+    }
+}
+
 /// Les symptômes d'un joueur, ceux de l'été compris (`serveur::tick_joueur`).
 pub fn alourdir(uuid: u128, seconde: i64, s: Symptomes) -> Symptomes {
     let Some((malade, fievre, coupee)) = verrou(&JOUEURS).get(&uuid).map(|e| (e.soleil.malade, e.fievre, e.fievre_coupee)) else {

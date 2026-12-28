@@ -244,6 +244,11 @@ pub fn lignes_effet(c: &CarteVue, seule: bool, jour: i64, l: &Langue, lire: Lire
         l.remplir("cartes_etat_reste", &[&super::textes::encore_des_jours(reste, l)])
     };
     t.bloc(&etat, if c.conjuree { OR } else { g::PARCHEMIN }, false);
+    match c.atteint {
+        Some(true) => t.bloc(&l.texte("cartes_atteint"), g::BRAISE, false),
+        Some(false) => t.bloc(&l.texte("cartes_pas_atteint"), g::MOUSSE_CLAIR, false),
+        None => {}
+    }
     t.partie(&l.texte("cartes_titre_effet"), champ(lire, &c.id, "effet"));
     if let Some((cle, nombres)) = regles::effet_du_rang(&c.id, rang) {
         let nombres = nombres.into_iter().flatten().map(|v| l.nombre(v, cartes::decimales(v)));
@@ -533,6 +538,7 @@ mod tests {
             conjurations: 0,
             commencee: false,
             conjuree: false,
+            atteint: None,
             doublee: false,
             progres: Progres::default(),
             lieux: [None, None],
@@ -601,6 +607,20 @@ mod tests {
         assert_eq!(page, "Encore 6 jours");
         assert!(texte(&c, 105).contains(&format!("En cours. {page}")), "{}", texte(&c, 105));
         assert!(texte(&c, 111).contains("Dernier jour"));
+    }
+
+    #[test]
+    fn la_carte_en_cours_dit_si_le_joueur_en_est_atteint() {
+        let l = essais::francais();
+        let t = essais::table("fr_fr");
+        let lire = |cle: &str| t.get(cle).cloned();
+        let texte = |atteint| {
+            let c = CarteVue { commencee: true, debut: 84, atteint, ..vue_de("grippe") };
+            joint(&lignes_effet(&c, false, 105, &l, &lire, &mesure))
+        };
+        assert!(!texte(None).contains("atteint"));
+        assert!(texte(Some(false)).contains("Pas atteint"));
+        assert!(texte(Some(true)).contains("Vous en êtes atteint"));
     }
 
     #[test]

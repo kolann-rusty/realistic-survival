@@ -727,6 +727,45 @@ impl Rang {
     }
 }
 
+/// Les épreuves qui valent pour tous, dès leur date ou à certaines heures : leur déclencheur n'est pas un risque.
+const POUR_TOUS: [&str; 8] = ["troubles", "gelees", "ruches", "secheresse", "mouches", "brume", "tempetes", "disette"];
+
+/// L'annonce du début d'une carte : une épreuve qui n'atteint que celui qui s'y expose dit d'abord son risque (texte
+/// `declencheur`), pour ne pas se lire comme un mal déjà là.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Annonce {
+    /// « Risque : … « Le mal du noir » est là : … »
+    Risque,
+    /// « La disette » est là : … »
+    PourTous,
+    /// « « La canicule » commence. … »
+    Fleau,
+    Faveur,
+}
+
+impl Annonce {
+    /// La clé du message ; ses arguments sont le nom, l'effet, et le risque s'il y en a un.
+    pub fn cle(self) -> &'static str {
+        match self {
+            Annonce::Risque => "cartes_risque",
+            Annonce::PourTous => "cartes_est_la",
+            Annonce::Fleau => "cartes_commence",
+            Annonce::Faveur => "cartes_commence_faveur",
+        }
+    }
+}
+
+impl Carte {
+    pub fn annonce(&self) -> Annonce {
+        match self.genre {
+            Genre::Faveur => Annonce::Faveur,
+            Fleau => Annonce::Fleau,
+            Corps | Domaine if POUR_TOUS.contains(&self.id) => Annonce::PourTous,
+            Corps | Domaine => Annonce::Risque,
+        }
+    }
+}
+
 /// Les cartes dont l'effet reste le même aux rangs suivants ; leur défi seul s'allonge.
 const EFFET_FIXE: [&str; 3] = ["ruches", "nuit", "bois"];
 
@@ -1286,6 +1325,8 @@ pub struct CarteVue {
     pub commencee: bool,
     /// Conjurée pour ce joueur.
     pub conjuree: bool,
+    /// Pour une épreuve du corps en cours : en est-il atteint en ce moment ? `None` : elle n'a pas d'état à dire.
+    pub atteint: Option<bool>,
     /// Une faveur doublée.
     pub doublee: bool,
     pub progres: Progres,
@@ -1715,6 +1756,7 @@ mod tests {
             conjurations: 0,
             commencee: true,
             conjuree: false,
+            atteint: None,
             doublee: false,
             progres: Progres::default(),
             lieux: [None, None],

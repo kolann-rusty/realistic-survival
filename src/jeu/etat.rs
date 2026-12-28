@@ -2162,6 +2162,9 @@ pub static VUE_CARTES: OwnerAttachmentType<crate::domaine::cartes::VueCartes> = 
                 ecrire_i64(&mut m, "conjurations", i64::from(c.conjurations));
                 ecrire_i64(&mut m, "sort", bits([c.commencee, c.conjuree]));
                 ecrire_i64(&mut m, "doublee", i64::from(c.doublee));
+                if let Some(a) = c.atteint {
+                    ecrire_i64(&mut m, "atteint", i64::from(a));
+                }
                 ecrire_progres(&mut m, &c.progres);
                 let lieux = c.lieux.iter().enumerate().filter_map(|(k, l)| {
                     let l = l.as_ref()?;
@@ -2212,6 +2215,7 @@ pub static VUE_CARTES: OwnerAttachmentType<crate::domaine::cartes::VueCartes> = 
                     conjurations: lire_u32(c, "conjurations"),
                     commencee,
                     conjuree,
+                    atteint: c.contains_key(&"atteint".into()).then(|| lire_i64(c, "atteint", 0) != 0),
                     doublee: lire_i64(c, "doublee", 0) != 0,
                     progres: lire_progres(c),
                     lieux,
@@ -4109,6 +4113,7 @@ mod tests {
                 conjurations: 1,
                 commencee: true,
                 conjuree: false,
+                atteint: Some(false),
                 doublee: false,
                 progres: Progres::default(),
                 lieux: [Some(vu), None],

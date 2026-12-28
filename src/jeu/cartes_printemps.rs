@@ -907,6 +907,11 @@ fn tiques(h: &mut dyn ServerHost, joueur: PlayerRef) {
     }
 }
 
+/// Ce joueur est-il atteint de cette épreuve du corps ? `None` : elle n'a pas d'état.
+pub fn atteint(uuid: u128, id: &str) -> Option<bool> {
+    (id == "tiques").then(|| memoire(uuid, |m| m.etat.as_ref().is_some_and(|e| e.piqure.is_some())))
+}
+
 /// Marche-t-il dans les hautes herbes, sans rien sur les jambes ?
 fn jambes_dans_l_herbe(h: &dyn Host, joueur: PlayerRef, vivant: LivingRef) -> bool {
     let entite = joueur.entity();

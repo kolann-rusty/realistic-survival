@@ -442,6 +442,18 @@ pub fn ajouter_la_grippe(uuid: u128, s: &mut Symptomes) {
     }
 }
 
+/// Ce joueur est-il atteint de cette épreuve du corps ? `None` : elle n'a pas d'état.
+pub fn atteint(uuid: u128, id: &str) -> Option<bool> {
+    let s = suivi(uuid)?;
+    match id {
+        "grippe" => Some(fievre(uuid) > 0.0),
+        "engelures" => Some(s.corps.engelures.coeurs > 0),
+        "scorbut" => Some(s.corps.scorbut.malade),
+        "neigeaveugle" => Some(s.voile > 0 || etat::game_time() < s.noir),
+        _ => None,
+    }
+}
+
 /// « Le scorbut » : ce soin naturel est-il refusé ? Un point de vie au plus à la fois, comme
 /// `serveur::soin_refuse`.
 pub fn soin_refuse(entite: u32, montant: f32) -> bool {

@@ -370,16 +370,12 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
         Evenement::Exposee(id) => serveur::journal(&format!("cartes : {id} exposée")),
         Evenement::Commencee(id) => {
             serveur::journal(&format!("cartes : {id} commence"));
-            let (levee, rang) = monde().and_then(|m| m.trouver(id).map(|c| (c.levee(), c.rang()))).unwrap_or((false, regles::Rang::I));
-            for j in joueurs(h) {
-                if !levee && !joueur_connu(j.uuid()).is_some_and(|s| s.conjuree(id)) {
-                    let mal = regles::carte(id).is_some_and(|c| c.genre.mal());
-                    let cle = if mal { "cartes_commence" } else { "cartes_commence_faveur" };
-                    eau::ecrire(h, j, cle, vec![nom(id), texte_de(id, "effet")]);
-                    if let Some((cle, nombres)) = regles::effet_du_rang(id, rang) {
-                        let mut args = vec![Text::literal(rang.chiffre())];
-                        args.extend(nombres.into_iter().flatten().map(|v| nombre_texte(v, decimales(v))));
-                        eau::ecrire(h, j, cle, args);
+            if let Some(m) = monde()
+                && let Some(c) = m.trouver(id).filter(|c| !c.levee())
+            {
+                for j in joueurs(h) {
+                    if !joueur_connu(j.uuid()).is_some_and(|s| s.conjuree(id)) {
+                        dire_le_debut(h, j, c);
                     }
                 }
             }
@@ -395,6 +391,31 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
     for f in ABONNES {
         f(h, e);
     }
+}
+
+/// L'annonce d'une carte dont l'effet court : son nom, son effet, son risque s'il faut s'y exposer (`Carte::annonce`), et
+/// ce que son rang y change.
+fn dire_le_debut(h: &mut dyn ServerHost, j: PlayerRef, c: &CarteEnJeu) {
+    let Some(carte) = c.carte() else { return };
+    let (annonce, rang) = (carte.annonce(), c.rang());
+    let mut args = vec![nom(&c.id), texte_de(&c.id, "effet")];
+    if annonce == regles::Annonce::Risque {
+        args.push(texte_de(&c.id, "declencheur"));
+    }
+    eau::ecrire(h, j, annonce.cle(), args);
+    if let Some((cle, nombres)) = regles::effet_du_rang(&c.id, rang) {
+        let mut args = vec![Text::literal(rang.chiffre())];
+        args.extend(nombres.into_iter().flatten().map(|v| nombre_texte(v, decimales(v))));
+        eau::ecrire(h, j, cle, args);
+    }
+}
+
+/// Ce joueur est-il atteint en ce moment de cette épreuve du corps ? `None` : elle vaut pour tous, ou ne se sent pas.
+fn atteint(uuid: u128, id: &str) -> Option<bool> {
+    crate::jeu::cartes_printemps::atteint(uuid, id)
+        .or_else(|| crate::jeu::cartes_ete::atteint(uuid, id))
+        .or_else(|| crate::jeu::cartes_automne::atteint(uuid, id))
+        .or_else(|| crate::jeu::cartes_hiver::atteint(uuid, id))
 }
 
 /// Une décimale, seulement si le nombre en a besoin.
@@ -1060,6 +1081,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
                 conjurations: c.conjurations,
                 commencee: c.commencee,
                 conjuree: suivi.conjuree || c.levee(),
+                atteint: if genre == Genre::Corps && c.en_cours() && !suivi.conjuree { atteint(uuid, &c.id) } else { None },
                 doublee: m.faveur(&c.id) == Some(true),
                 progres: if genre == Genre::Corps { suivi.progres } else { c.progres },
                 lieux: Voie::TOUTES.map(|v| if boussole { lieu_vu(c, v, suivi) } else { None }),
@@ -1409,6 +1431,18 @@ mod tests {
         assert_eq!(n, 2);
     }
 
+    /// Un risque s'évite : son déclencheur ne peut pas être une date.
+    #[test]
+    fn l_annonce_dit_un_risque_ou_un_mal_qui_vaut_pour_tous() {
+        let t = crate::jeu::langue::essais::table("fr_fr");
+        for c in CARTES.iter().filter(|c| matches!(c.genre, Genre::Corps | Genre::Domaine)) {
+            let quand = &t[&format!("carte.realistic_survival.{}.declencheur", c.id)];
+            let date = ["Dès ", "Entre ", "Trois dates", "Du soir "].iter().any(|d| quand.starts_with(d));
+            assert_eq!(c.annonce(), if date { regles::Annonce::PourTous } else { regles::Annonce::Risque }, "{} : {quand}", c.id);
+        }
+        assert_eq!((regles::carte("gel").unwrap().annonce(), regles::carte("boissec").unwrap().annonce()), (regles::Annonce::Fleau, regles::Annonce::Faveur));
+    }
+
     #[test]
     fn chaque_cle_des_cartes_a_son_texte() {
         for langue in ["fr_fr", "en_us"] {
@@ -1429,6 +1463,10 @@ mod tests {
                     assert!(t.contains_key(&cle), "{langue} : {cle}");
                 }
                 assert!(t.contains_key(&format!("message.realistic_survival.cartes_genre_{}", c.genre.cle())));
+            }
+            for (cle, n) in [("cartes_risque", 3), ("cartes_est_la", 2), ("cartes_commence", 2), ("cartes_commence_faveur", 2)] {
+                let s = &t[&format!("message.realistic_survival.{cle}")];
+                assert_eq!(s.matches("%").count(), n, "{langue} : {cle}");
             }
             for code in [include_str!("cartes.rs"), include_str!("cartes_depots.rs"), include_str!("lieux.rs")] {
                 let code = code.split("#[cfg(test)]").next().unwrap_or_default();
