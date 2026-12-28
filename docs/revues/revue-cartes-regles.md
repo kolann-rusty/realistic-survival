@@ -72,6 +72,51 @@ passent après ces corrections ; **aucune n'a été revue en jeu**.
 
 Reste : quitter le monde pendant un feu de veille ou une nuit en mer perd la nuit sans message (le suivi n'est pas gardé).
 
+## Second essai du 28/12
+
+Second essai en jeu (51 min, après les corrections J1 à J13) : aucun bloquant, un majeur, deux moyens, cinq mineurs. 909 essais
+automatiques passent après ces corrections ; **aucune n'a été revue en jeu**.
+
+| Défaut | Commit ou raison |
+|---|---|
+| La ruche refusée « en route » disparaît de l'écran | `6cdbe14`. Le jeu n'envoie qu'une case qui change, et l'interface n'a pas de renvoi d'inventaire : l'objet des deux mains porte une marque deux tics, puis la perd (`jeu/renvoi.rs`). Même traitement pour la litière, le sac de couchage, le voile, la poudre d'os, le seau tendu à la lave, le lait et la soupe refusés ; pour ces trois derniers, les cases vides repartent aussi, le plein ayant pu s'y ranger à l'écran |
+| La boussole et le carnet comptent du simple au double | `720f2be`. Une règle, `retour::jours_de_marche`, le chemin compté double de la ligne droite ; boussole, demi-tour, carnet et page Route disent les mêmes mots. Le demi-tour prévient donc plus tôt (il comptait la moitié en plus) |
+| La ligne de la boussole efface les messages du jeu | `99ff870`. Le serveur l'attend trois secondes après un clic sur un bloc ; le client la retient tant qu'un autre message est à l'écran (`client_chat_received`) |
+| Le présage redonne une magnétite après une nuit loin de chez soi | `64daef5`. Une boussole reliée à une magnétite en place suffit. Le présage dit où est la maison et, si le dernier lit en est à plus de 64 blocs, quoi faire après un déménagement. Une boussole perdue est rendue seule, reliée |
+| « 16 sur 20 » coupé, onglet Eau | `8e109f4`. « 16/20 » à côté des gouttes |
+| `time rate` refusé neuf fois | `ff449e3`. L'horloge avait déjà la vitesse demandée : c'est un succès, sans ligne au journal |
+| Les haltes disparaissent de la page Route | `4025882`. Les plus proches de la maison d'abord, puis « et N autres » ; la liste se raccourcit avant que le reste ne parte, et son compte reste toujours |
+| Inspection d'une bête trop longue, « Stressée (0 sur 100) » | `0dccb9f`. « Encore calme : toux » ; moins de détails quand les causes sont nombreuses ; 420 px au plus, mesurés sur toutes les causes, dans les deux langues |
+| Disette : un villageois neuf vend ses vivres une seconde | `1b6a817`. Ses offres se tirent au clic, avant l'ouverture, et ses vivres partent barrés |
+| Le froid d'un lieu ignore le grand hiver et la canicule | `fd0ff11`. Il les compte quand ils courent ; une grotte garde son air |
+
+Relus sans essai en jeu : plat chaud, contagion de la toux, mouches, troupeau, noir, moisissure, chien et chat, igloo. Un seul
+défaut trouvé : « une meute approche, au est » (chien, louve, colporteur, `/survie boussole`), corrigé par `ac1e7b0`.
+
+Douteux, laissé tel quel :
+
+- La contagion de la toux attend un jour de calendrier : c'est pourquoi l'essai ne l'a pas vue.
+- Le mal du noir n'arrête pas un plat chaud ou un minage accéléré déjà en cours (8 min au plus), et un groupe mangé pendant le mal
+  ne compte pas pour les quatre groupes, même guéri le jour même.
+- Igloo : le coffre jamais ouvert se reconnaît à sa table de butin (`LootTable`) lue dans ses données, jamais vérifié en jeu.
+- Une trentaine de messages au-dessus de la barre dépassent 420 px dans une des langues (râtelier vide, ombrière refusée,
+  « Cela ne sert que chez vous… ») : ils sont coupés sur un écran de 1280 × 720. À raccourcir ou à passer dans la discussion.
+
+### À revoir en jeu
+
+| Essai | Résultat attendu |
+|---|---|
+| `poser ruches`, ruche habitée prise au loin, posée en route | ★ Refus dit, la ruche reste en main à l'écran ; posée chez soi, elle compte ; elle s'empile comme avant |
+| Un sac au bord d'un trou ; un seau sur la lave ; un seau, un de plusieurs, à une vache déjà traite | ★ L'objet revient, aucun seau plein fantôme dans le sac ; rien au journal sur « une case vide » |
+| Boussole en main, clic la nuit sur un lit sous un bloc | « Ce lit est obstrué » se lit trois secondes, puis la ligne revient |
+| Boussole en main, un message du jeu sans clic (à deux, « 1 joueur sur 2 dort ») | ★ Le message n'est pas couvert |
+| Une même halte et une même mine à la boussole, au carnet et sur la page Route | La même durée |
+| Dormir à plus de 1 000 blocs, `/survie boussole donner` | « Votre boussole montre la maison : … », puis la phrase du déménagement ; rien de donné |
+| `poser disette`, un fermier neuf à moins de 800 blocs | ★ Ses vivres barrés dès l'ouverture, ses autres offres normales, aucune offre de trop |
+| `poser gel`, commencer, lieu en surface et grotte au carnet | La nuit baisse avec la carte en surface, pas dans la grotte |
+| Page Route au printemps, bilan neuf, trois haltes ou plus | La plus proche d'abord, « et N autres » |
+| Inspecter une vache qui tousse, 1280 × 720 | La ligne tient |
+
 ## À vérifier en jeu
 
 ★ : repose sur un crochet ou une lecture jamais éprouvés.
