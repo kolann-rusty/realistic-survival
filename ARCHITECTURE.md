@@ -4,7 +4,7 @@
 |---|---|
 | **Projet** | Realistic Survival, mod natif pour Horizon |
 | **Dépôt** | `realistic-survival` (GitHub : `kolann-rusty/realistic-survival`) |
-| **Version décrite** | 0.1.0-alpha.4, construite contre la build Horizon `0342a42` (Nightly du 25/12/2026, Minecraft 26.4.1, API de mod 0.2 ; portage sur 0342a42 le 25/12, le reste du document date du 13/12) |
+| **Version décrite** | 0.1.0-alpha.4, construite contre la build Horizon `a397cae` (Nightly du 28/12/2026, Minecraft 26.4.1, API de mod 0.2 ; portage sur a397cae le 28/12, le reste du document date du 13/12) |
 | **Date** | 2026-12-13 |
 | **Auteur** | Claude (Opus 5.5) pour Kolann |
 | **État du document** | écrit avant le premier essai en jeu, mis à jour par endroits depuis |
@@ -40,7 +40,7 @@ ne reprend aucun code de Cold Sweat, Serene Seasons, Homeostatic ou Tough As Nai
 ## 2. Contraintes
 
 - **Techniques** : Rust 2024, API `horizon-mod-api` du SDK épinglé dans `horizon-mod.toml`
-  (`horizon = 0342a42…`). Le lanceur compile le mod lui-même (`native-build`) et refuse un script de
+  (`horizon = a397cae…`). Le lanceur compile le mod lui-même (`native-build`) et refuse un script de
   build, des fonctionnalités Cargo et toute dépendance de registre non verrouillée : le mod n'a **aucune
   dépendance** hors du SDK. Les hooks prennent `&self` et doivent être `Send + Sync`.
 - **Organisation** : un développeur (Claude), un décideur (Kolann). Pas de code sans son accord
@@ -57,7 +57,7 @@ flowchart LR
     joueur(["Joueur"])
     admin(["Opérateur du serveur"])
     mod["Realistic Survival<br/>(bibliothèque native)"]
-    jeu["Horizon : serveur et client<br/>(build 0342a42)"]
+    jeu["Horizon : serveur et client<br/>(build a397cae)"]
     lanceur["horizon-launcher<br/>(compile, installe)"]
     config[("config/realistic_survival.toml")]
     monde[("Sauvegarde du monde<br/>pièces jointes horizon:attachments")]
@@ -412,7 +412,7 @@ Le mod tourne dans le processus du jeu, chez le joueur (solo) ou sur le serveur 
 - **Livrer** : copier les sources (sans `target/`) dans `horizon-native-mods/realistic_survival/` du
   dossier de l'instance, puis `horizon-launcher native-build --instance horizon --trust-native-code`
   **sans dossier**. Le lanceur compile alors tous les mods natifs de l'instance (Farmer's Delight et les
-  autres) avec celui-ci et sélectionne une version `native-0342a42-…`. Construire le seul dossier du mod
+  autres) avec celui-ci et sélectionne une version `native-a397cae-…`. Construire le seul dossier du mod
   produirait une version sans les autres mods natifs (R11).
 - **Vérifier avant** : `cargo test` (règles), `cargo horizon-mod check` (manifeste, API).
 - **Relancer** : relancer le jeu ; les réglages se relisent seuls à la modification du fichier.
@@ -420,7 +420,7 @@ Le mod tourne dans le processus du jeu, chez le joueur (solo) ou sur le serveur 
   entrées du mod sans les lire (comportement d'Horizon) ; le lanceur refuse une build qui laisserait
   le mod de côté sans proposer de copie des mondes.
 - **Tester en jeu, mod seul** (règle de Kolann du 13/12/2026). Les essais se font **sans autre mod**,
-  dans l'instance `essai-realistic-survival` (Horizon `nightly-2026-12-25-0342a42`, monde `essai-seul`),
+  dans l'instance `essai-realistic-survival` (Horizon `nightly-2026-12-28-a397cae`, monde `essai-seul`),
   jamais dans l'instance principale.
   - `outils\essai-seul.ps1` empaquette le mod, ne laisse que lui dans l'instance et la construit.
   - Par `horizon-launcher mcp` : `play {instance: "essai-realistic-survival", offscreen: true}`, puis
