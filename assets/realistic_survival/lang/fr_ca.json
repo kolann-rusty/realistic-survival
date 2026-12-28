@@ -929,7 +929,7 @@
   "message.realistic_survival.retour_maison": "Maison : %s, %s",
   "message.realistic_survival.retour_portail": "Portail : %s, %s",
   "message.realistic_survival.retour_pret": "Votre boussole montre la maison.",
-  "message.realistic_survival.retour_consigne": "Posez la magnétite chez vous, à moins de 64 blocs de votre lit, puis cliquez dessus avec la boussole.",
+  "message.realistic_survival.retour_consigne": "Posez la magnétite chez vous, puis cliquez dessus avec la boussole.",
   "message.realistic_survival.retour_donne_deux": "Pour être sûr de rentrer, vous recevez une magnétite et une boussole.",
   "message.realistic_survival.retour_donne_magnetite": "Pour être sûr de rentrer, vous recevez une magnétite.",
   "message.realistic_survival.retour_donne_boussole": "Pour être sûr de rentrer, vous recevez une boussole.",
@@ -1783,5 +1783,7 @@
   "message.realistic_survival.cartes_effet_chaud": "Rang %s : %s °C de plus, au lieu de %s.",
   "message.realistic_survival.cartes_effet_fixe": "Rang %s : l'effet reste le même, le défi s'allonge.",
   "message.realistic_survival.automne_pillards_paisible": "Le monde est en Paisible : les pillards ne viendront pas demain.",
-  "message.realistic_survival.cmd_automne_paisible": "Le monde est en Paisible : les pillards ne viennent pas."
+  "message.realistic_survival.cmd_automne_paisible": "Le monde est en Paisible : les pillards ne viennent pas.",
+  "message.realistic_survival.retour_pret_ou": "Votre boussole montre la maison : %s.",
+  "message.realistic_survival.retour_demenage": "Si vous avez déménagé, posez la magnétite dans la nouvelle maison."
 }

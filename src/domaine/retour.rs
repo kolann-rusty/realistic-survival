@@ -117,7 +117,7 @@ pub fn demi_tour(marge_avant: Option<f32>, marge: f32, blocs: f32, deja_dit: boo
 /// Plus près que cela, inutile de prévenir.
 pub const DEMI_TOUR_MIN: f32 = 150.0;
 
-/// Une magnétite plus loin que cela du lit n'est pas « chez soi ».
+/// Une magnétite plus loin que cela du dernier lit : le joueur a peut-être déménagé.
 pub const RAYON_MAISON: f32 = 64.0;
 
 /// Cette magnétite est-elle vraiment la maison du joueur ? N'importe qui peut relier sa boussole à celle d'un autre :
@@ -129,9 +129,9 @@ pub fn y_habite(lit: Option<[i32; 3]>, magnetite: [i32; 3]) -> bool {
 /// Ce qu'on sait du joueur au moment de vérifier son retour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Constat {
-    /// Une boussole reliée à une magnétite qui existe, chez lui.
+    /// Une boussole reliée à une magnétite qui existe.
     pub reliee: bool,
-    /// Une magnétite connue existe chez lui, reliée ou non en ce moment.
+    /// Une magnétite connue existe, reliée ou non en ce moment.
     pub magnetite_posee: bool,
     /// Une magnétite dans son sac ou son coffre de l'Ender.
     pub magnetite_en_sac: bool,

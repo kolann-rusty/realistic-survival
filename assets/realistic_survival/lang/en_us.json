@@ -929,7 +929,7 @@
   "message.realistic_survival.retour_maison": "Home: %s, %s",
   "message.realistic_survival.retour_portail": "Portal: %s, %s",
   "message.realistic_survival.retour_pret": "Your compass points home.",
-  "message.realistic_survival.retour_consigne": "Place the lodestone at home, within 64 blocks of your bed, then use the compass on it.",
+  "message.realistic_survival.retour_consigne": "Place the lodestone at home, then use the compass on it.",
   "message.realistic_survival.retour_donne_deux": "To be sure you can get home, you receive a lodestone and a compass.",
   "message.realistic_survival.retour_donne_magnetite": "To be sure you can get home, you receive a lodestone.",
   "message.realistic_survival.retour_donne_boussole": "To be sure you can get home, you receive a compass.",
@@ -1783,5 +1783,7 @@
   "message.realistic_survival.cartes_effet_chaud": "Rank %s: %s °C hotter, instead of %s.",
   "message.realistic_survival.cartes_effet_fixe": "Rank %s: same effect, a longer quest.",
   "message.realistic_survival.automne_pillards_paisible": "The world is on Peaceful: the pillagers will not come tomorrow.",
-  "message.realistic_survival.cmd_automne_paisible": "The world is on Peaceful: the pillagers do not come."
+  "message.realistic_survival.cmd_automne_paisible": "The world is on Peaceful: the pillagers do not come.",
+  "message.realistic_survival.retour_pret_ou": "Your compass points home: %s.",
+  "message.realistic_survival.retour_demenage": "If you have moved, place the lodestone in your new home."
 }

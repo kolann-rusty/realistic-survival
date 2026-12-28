@@ -8,7 +8,7 @@ dépend d'un crochet du jeu est à vérifier (liste en bas).
 
 **Boussole** (`domaine/retour.rs`, `jeu/boussole.rs`)
 - `garantir(h, joueur, donner)` et `maison(h, joueur)` selon le contrat. `garantir` lit le sac et le coffre
-  de l'Ender, l'existence de la magnétite et sa distance au lit (64 blocs) ; il donne ce qui manque. Sans
+  de l'Ender et l'existence de la magnétite, où que soit le dernier lit ; il donne ce qui manque. Sans
   `donner`, il ne charge rien et ne dit rien : on peut l'appeler souvent. Il rend `Pret` si
   `[retour] garanti = false`, pour que les cartes ne bloquent personne.
 - Magnétite et boussole marquées du présage (`custom_data`), numérotées : en donner une neuve périme
@@ -18,8 +18,8 @@ dépend d'un crochet du jeu est à vérifier (liste en bas).
   dans le coffre de l'Ender), une autre, déjà reliée, est donnée au lever du jour, une seule fois par saison ;
   ensuite, un message dit de la retrouver ou de la fabriquer, et le présage suivant redonne ce qui manque.
 - Boussole en main : « Maison : sud-ouest, un jour et demi de marche ». Nether : le portail d'arrivée.
-- Demi-tour : prévenu une fois par jour, au moment où il ne reste plus que le temps de rentrer (marche en
-  ligne droite, plus la moitié pour les détours). Rien si l'on campe déjà trop loin.
+- Demi-tour : prévenu une fois par jour, au moment où il ne reste plus que le temps de rentrer (la
+  ligne droite comptée double, comme partout : `retour::jours_de_marche`). Rien si l'on campe déjà trop loin.
 - `/survie boussole` (état) et `/survie boussole donner` (comme un présage), opérateurs.
 
 **Nuit** (`domaine/nuit.rs`, `jeu/nuit.rs`)
