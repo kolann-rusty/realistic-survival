@@ -1156,6 +1156,12 @@ impl CartesMonde {
         self.saison_tiree = Some(saison);
     }
 
+    /// Cette carte a-t-elle été conjurée dans la saison, pour tous ou par ce joueur ?
+    pub fn deja_conjuree(&self, id: &str, saison: i64, joueur: Option<&CartesJoueur>) -> bool {
+        self.en_jeu.iter().any(|c| c.id == id && c.saison == saison && c.levee())
+            || joueur.is_some_and(|j| j.suivis.iter().any(|s| s.id == id && s.saison == saison && s.conjuree))
+    }
+
     /// Le jour où une main se dit aux joueurs : trois jours avant la saison, sept avec un fléau.
     pub fn jour_du_presage(&self, saison: i64, jps: u32) -> i64 {
         let fleau = self.en_jeu.iter().any(|c| c.saison == saison && c.genre() == Some(Fleau));
@@ -1684,6 +1690,20 @@ mod tests {
         assert_eq!(m.journee(81, 0, 28).0.len(), 3);
         assert!(j.caler(&m, 0));
         assert!(!m.trouver("boissec").unwrap().ouverte(), "une faveur n'a pas de défi");
+    }
+
+    #[test]
+    fn une_carte_conjuree_dans_la_saison_se_reconnait() {
+        let mut m = CartesMonde { saison_tiree: Some(3), ..CartesMonde::default() };
+        m.ranger(3, vec![en_jeu("toux", 3), en_jeu("grippe", 3)]);
+        m.journee(84, 0, 28);
+        let mut j = CartesJoueur::default();
+        j.caler(&m, 0);
+        assert!(!m.deja_conjuree("toux", 3, Some(&j)) && !m.deja_conjuree("grippe", 3, Some(&j)));
+        m.conjurer("toux", 85);
+        j.suivi_mut("grippe").unwrap().conjuree = true;
+        assert!(m.deja_conjuree("toux", 3, None) && !m.deja_conjuree("grippe", 3, None) && m.deja_conjuree("grippe", 3, Some(&j)));
+        assert!(!m.deja_conjuree("toux", 7, Some(&j)), "l'hiver suivant, elle se rejoue");
     }
 
     #[test]

@@ -35,6 +35,7 @@ pub const LONGS: &[&str] = &[
     "climat_partie_deux",
     "cmd_automne_noir",
     "cmd_boussole_a_relier",
+    "cmd_cartes_deja_conjuree",
     "cmd_cartes_inconnue",
     "cmd_cartes_pas_encore",
     "cmd_cartes_tire",

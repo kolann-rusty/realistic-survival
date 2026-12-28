@@ -2913,6 +2913,8 @@ MESSAGES_CARTES = {
                           "Cards placed: they are announced as soon as their places are found."),
     "cmd_cartes_inconnue": ("Carte inconnue : %s. Les identifiants sont ceux du cahier (grippe, gel, toux…).",
                             "Unknown card: %s. Use the ids of the design notes (grippe, gel, toux…)."),
+    "cmd_cartes_deja_conjuree": ("« %s » : déjà conjurée cette saison. Posez d'abord une autre main, ou attendez la saison suivante.",
+                                 "“%s”: already lifted this season. Deal another hand first, or wait for the next season."),
     "cmd_cartes_rien_a_commencer": ("Toutes les cartes annoncées ont déjà commencé.", "Every announced card has already begun."),
     "cmd_cartes_pas_encore": ("Les lieux des nouvelles cartes se cherchent encore : recommencez une fois qu'elles sont annoncées.",
                               "The places of the new cards are still being searched for: try again once they are announced."),

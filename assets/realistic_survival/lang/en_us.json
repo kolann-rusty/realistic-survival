@@ -1824,5 +1824,6 @@
   "message.realistic_survival.mort_chaleur_voisin": "Heat is killing a nearby field (%s): %s °C, deadly above %s °C.",
   "message.realistic_survival.mort_secheresse_voisin": "Drought is killing a nearby field (%s).",
   "message.realistic_survival.elevage_compte": "Husbandry: cold, heat and winter hunger count for your animals. Fill hay racks and bedding.",
-  "message.realistic_survival.accueil": "First day: find water, shelter and a bed. The notebook, in your inventory, explains the rest."
+  "message.realistic_survival.accueil": "First day: find water, shelter and a bed. The notebook, in your inventory, explains the rest.",
+  "message.realistic_survival.cmd_cartes_deja_conjuree": "“%s”: already lifted this season. Deal another hand first, or wait for the next season."
 }

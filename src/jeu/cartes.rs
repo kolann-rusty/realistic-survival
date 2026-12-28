@@ -1264,15 +1264,20 @@ fn origine_d_essai(h: &dyn Host, joueur: Option<PlayerRef>) -> Option<[i32; 3]> 
 /// quelle saison.
 pub fn commande_poser(h: &dyn Host, joueur: Option<PlayerRef>, ids: &[String]) -> Vec<Text> {
     let Some(origine) = origine_d_essai(h, joueur) else { return reponse("cmd_cartes_coupees", vec![]) };
+    let (jour, jps) = aujourd_hui();
+    let saison = regles::saison_absolue(jour, jps);
+    let (m, suivis) = (monde(), joueur.and_then(|j| joueur_connu(j.uuid())));
     let mut places = Vec::new();
     for id in ids {
         match regles::carte(id) {
+            // Reposée, elle resterait conjurée pour qui l'a levée.
+            Some(_) if m.as_ref().is_some_and(|m| m.deja_conjuree(id, saison, suivis.as_deref())) => {
+                return reponse("cmd_cartes_deja_conjuree", vec![nom(id)]);
+            }
             Some(c) => places.push(vec![c]),
             None => return reponse("cmd_cartes_inconnue", vec![Text::literal(id.clone())]),
         }
     }
-    let (jour, jps) = aujourd_hui();
-    let saison = regles::saison_absolue(jour, jps);
     *etat::verrou(&TIRAGE) = Some(Tirage::nouveau(Usage::Pose, saison, jps, origine, places));
     reponse("cmd_cartes_posees", vec![])
 }
