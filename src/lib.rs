@@ -436,6 +436,7 @@ impl Hooks for RealisticSurvival {
         let bout = match host {
             HostSide::Server(h) => {
                 let joueur = h.player(c.player);
+                eau::attendre_une_reponse(c.player);
                 if let Some(j) = joueur
                     && lave::chaudron_refuse(h, j, c.pos, c.stack)
                 {
@@ -1031,6 +1032,11 @@ impl Hooks for RealisticSurvival {
     }
 
     // ------------------------------------------------------------ client
+
+    /// La ligne de la boussole laisse lire les messages du jeu.
+    fn client_chat_received(&self, _host: &mut dyn ClientHost, event: &mut mod_api::ClientChatReceivedEvent<'_>) -> Flow {
+        if event.system && event.overlay && jeu::boussole::cede_la_place(event.message) { Flow::Cancel } else { Flow::Continue }
+    }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
         ecran_titre::tick(host);

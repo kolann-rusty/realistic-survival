@@ -11,10 +11,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use mod_api::{
     Compound, EntityPlaceEvent, Hand, Holder, Host, ItemDrop, ItemKey, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost, Tag, Text,
 };
+use mod_api::text::TextContent;
 
 use crate::domaine::reglages::Reglages;
 use crate::domaine::retour::{self as regles, Besoin, Constat, Perte, cap, distance};
@@ -414,7 +416,8 @@ fn ligne_de_la_boussole(host: &mut dyn ServerHost, joueur: PlayerRef) {
         memoire(|m| m.lignes.remove(&uuid));
         return;
     };
-    // Un message qui ne se dit qu'une fois garde ses trois secondes ; la ligne se repose ensuite.
+    // Un message qui ne se dit qu'une fois garde ses trois secondes, comme la réponse du jeu à un clic ; la ligne se
+    // repose ensuite. Le client retient aussi la ligne devant les autres messages du jeu (`cede_la_place`).
     if crate::jeu::eau::message_a_lire(uuid) {
         memoire(|m| m.lignes.remove(&uuid));
         return;
@@ -442,6 +445,29 @@ fn ligne_de_la_boussole(host: &mut dyn ServerHost, joueur: PlayerRef) {
         );
         let _ = joueur.action_bar(host, ligne);
     }
+}
+
+/// Client : une ligne arrive au-dessus de la barre. Celle de la boussole s'efface devant tout autre message, du jeu ou
+/// d'un autre mod, encore affiché. Vrai si elle ne doit pas se montrer.
+pub fn cede_la_place(ligne: &Text) -> bool {
+    static AUTRE: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut autre = verrou(&AUTRE);
+    if !est_la_ligne(ligne) {
+        *autre = Some(Instant::now());
+        return false;
+    }
+    autre.is_some_and(|t| t.elapsed() < A_L_ECRAN)
+}
+
+/// Le temps qu'un message reste au-dessus de la barre : 60 tics du client.
+const A_L_ECRAN: Duration = Duration::from_secs(3);
+
+/// Les clés de la ligne : la maison, le portail, la halte.
+const LIGNES: [&str; 3] = ["retour_maison", "retour_portail", "voyage_halte"];
+
+fn est_la_ligne(t: &Text) -> bool {
+    matches!(&t.content, TextContent::Translatable { key, .. }
+        if key.strip_prefix("message.realistic_survival.").is_some_and(|c| LIGNES.contains(&c)))
 }
 
 fn duree_texte(cle: &str, nombre: Option<u32>) -> Text {
@@ -899,5 +925,14 @@ mod tests {
         assert_eq!(rendre(&t, &fr), "Maison\u{a0}: sud-ouest, un jour et demi de marche");
         assert_eq!(rendre(&t, &en), "Home: southwest, a day and a half's walk");
         assert_eq!(rendre(&duree_texte("marche_jours", Some(3)), &fr), "3 jours de marche");
+    }
+
+    #[test]
+    fn la_ligne_attend_qu_un_message_du_jeu_soit_lu() {
+        let ligne = |cle: &str| message(cle, vec![message("cap_sud", vec![])]);
+        assert!(!cede_la_place(&ligne("retour_maison")), "rien d'autre à l'écran");
+        assert!(!cede_la_place(&Text::translate("block.minecraft.bed.obstructed", vec![])), "un message du jeu passe toujours");
+        assert!(LIGNES.iter().all(|c| cede_la_place(&ligne(c))));
+        assert!(!est_la_ligne(&ligne("retour_magnetite_posee")) && !est_la_ligne(&Text::literal("retour_maison")));
     }
 }

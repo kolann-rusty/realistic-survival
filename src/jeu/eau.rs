@@ -120,6 +120,12 @@ pub(crate) fn message_a_lire(joueur: u128) -> bool {
     a_lire(dit, crate::jeu::etat::game_time())
 }
 
+/// Le joueur vient de cliquer un bloc : le jeu peut lui répondre au-dessus de la barre (« Ce lit est obstrué »), sans que
+/// le serveur du mod le sache. La ligne de la boussole attend comme après un message du mod.
+pub(crate) fn attendre_une_reponse(joueur: u128) {
+    crate::jeu::etat::verrou(&DITS).insert(joueur, crate::jeu::etat::game_time());
+}
+
 /// Un message tenu est-il à l'écran ? Les avertissements du corps attendent qu'il ait été lu, trois secondes.
 pub(crate) fn message_tenu(joueur: u128) -> bool {
     let dit = crate::jeu::etat::verrou(&TENUS).get(&joueur).copied();
