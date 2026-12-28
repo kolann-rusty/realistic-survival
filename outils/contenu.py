@@ -1776,6 +1776,7 @@ MESSAGES_LANGUE = {
     "hud_soif": ("Soif", "Thirst"),
     "hud_eau": ("Eau : %s", "Water: %s"),
     "hud_sur_20": ("%s sur 20", "%s out of 20"),
+    "hud_sur_20_court": ("%s/20", "%s/20"),
     "hud_malade": ("Malade : %s", "Sick: %s"),
     "hud_malade_avarie": ("Malade : %s (aliment avarié)", "Sick: %s (spoiled food)"),
     "hud_nutrition": ("Nutrition", "Nutrition"),

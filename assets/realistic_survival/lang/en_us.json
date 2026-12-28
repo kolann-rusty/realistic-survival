@@ -1785,5 +1785,6 @@
   "message.realistic_survival.automne_pillards_paisible": "The world is on Peaceful: the pillagers will not come tomorrow.",
   "message.realistic_survival.cmd_automne_paisible": "The world is on Peaceful: the pillagers do not come.",
   "message.realistic_survival.retour_pret_ou": "Your compass points home: %s.",
-  "message.realistic_survival.retour_demenage": "If you have moved, place the lodestone in your new home."
+  "message.realistic_survival.retour_demenage": "If you have moved, place the lodestone in your new home.",
+  "message.realistic_survival.hud_sur_20_court": "%s/20"
 }

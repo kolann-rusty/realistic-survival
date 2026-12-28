@@ -1785,5 +1785,6 @@
   "message.realistic_survival.automne_pillards_paisible": "Le monde est en Paisible : les pillards ne viendront pas demain.",
   "message.realistic_survival.cmd_automne_paisible": "Le monde est en Paisible : les pillards ne viennent pas.",
   "message.realistic_survival.retour_pret_ou": "Votre boussole montre la maison : %s.",
-  "message.realistic_survival.retour_demenage": "Si vous avez déménagé, posez la magnétite dans la nouvelle maison."
+  "message.realistic_survival.retour_demenage": "Si vous avez déménagé, posez la magnétite dans la nouvelle maison.",
+  "message.realistic_survival.hud_sur_20_court": "%s/20"
 }

@@ -469,6 +469,8 @@ impl Trace {
 
 /// Écart entre l'état, les règles et les actions.
 const ECART_SECTIONS: f32 = 2.0;
+/// Après les gouttes de l'onglet Eau : où commence le nombre.
+const EAU_X: f32 = 86.0;
 
 fn lignes_du_bloc(b: &Bloc, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<String> {
     match b {
@@ -716,7 +718,7 @@ fn dessiner_page(
         Onglet::Eau => {
             creux(draw, x - 1.0, y - 1.0, pw - 14.0, 12.0);
             elements::gouttes(draw, x + 81.0, y, e.soif.niveau, horloge::secousse());
-            texte(draw, &textes::eau_sur_20(e, &l), x + 86.0, y + 1.0, g::PARCHEMIN, true, true);
+            texte(draw, &textes::eau_sur_20_court(e, &l), x + EAU_X, y + 1.0, g::PARCHEMIN, true, true);
             y += 15.0;
             textes::page_eau(e, r, &l)
         }
@@ -783,6 +785,16 @@ fn dessiner_page(
 mod tests {
     use super::*;
     use crate::jeu::etat::EtatJoueur;
+
+    #[test]
+    fn le_nombre_de_l_onglet_eau_tient_apres_les_gouttes() {
+        for l in [crate::jeu::langue::essais::francais(), crate::jeu::langue::essais::anglais()] {
+            let mut e = EtatJoueur::default();
+            e.soif.niveau = 100.0;
+            let t = textes::eau_sur_20_court(&e, &l);
+            assert!(t.starts_with("20") && EAU_X + dessin::police(&t, true) <= LIGNE_L, "{t}");
+        }
+    }
 
     // Maquette : inventaire à (155, 97) sur un écran de 640 × 360 (décalé de 77 px).
     const IX: f32 = 155.0;

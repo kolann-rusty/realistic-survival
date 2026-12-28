@@ -43,6 +43,7 @@ pub const CLES_CLIENT: &[&str] = &[
     "hud_soif",
     "hud_eau",
     "hud_sur_20",
+    "hud_sur_20_court",
     "hud_malade",
     "hud_malade_avarie",
     "hud_nutrition",

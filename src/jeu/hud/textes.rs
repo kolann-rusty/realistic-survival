@@ -193,6 +193,11 @@ pub fn eau_sur_20(e: &EtatJoueur, l: &Langue) -> String {
     l.remplir("hud_sur_20", &[&hydratation::points(e.soif.niveau).to_string()])
 }
 
+/// « 16/20 », à côté des gouttes du carnet, où « 16 sur 20 » ne tient pas.
+pub fn eau_sur_20_court(e: &EtatJoueur, l: &Langue) -> String {
+    l.remplir("hud_sur_20_court", &[&hydratation::points(e.soif.niveau).to_string()])
+}
+
 /// L'action de l'eau, entière (carte) : le conseil du mod, sinon celui du stade de la maladie.
 fn action_eau(e: &EtatJoueur, r: &Reglages, l: &Langue) -> Option<String> {
     serveur::conseil_eau(e, r).map(|a| a.texte(l)).or_else(|| conseil_du_stade(e, l))
@@ -950,6 +955,7 @@ mod tests {
         let mut e = EtatJoueur::default();
         e.soif.niveau = 8.2;
         assert_eq!(eau_sur_20(&e, &francais()), "9 sur 20");
+        assert_eq!(eau_sur_20_court(&e, &francais()), "9/20");
         assert_eq!(carte_soif(&e, &Reglages::default(), &francais()).lignes[0].0, format!("Eau{NB}: 9 sur 20"));
         assert_eq!(carte_soif(&e, &Reglages::default(), &anglais()).titre, "Thirst");
         assert_eq!(carte_soif(&e, &Reglages::default(), &anglais()).lignes[0].0, "Water: 9 out of 20");
