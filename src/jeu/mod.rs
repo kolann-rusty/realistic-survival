@@ -34,6 +34,7 @@ pub mod lave;
 pub mod lecture;
 pub mod lieux;
 pub mod mer;
+pub mod messages_longs;
 pub mod musique;
 pub mod nuit;
 pub mod produits;

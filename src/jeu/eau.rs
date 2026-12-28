@@ -138,9 +138,33 @@ pub(crate) fn tenir(host: &mut dyn ServerHost, player: PlayerRef, cle: &str, arg
     dire(host, player, cle, args);
 }
 
-/// Un message au-dessus de la barre d'objets.
+/// Un message au-dessus de la barre d'objets ; trop long pour elle, il va dans la discussion.
 pub(crate) fn dire(host: &mut dyn ServerHost, player: PlayerRef, cle: &str, args: Vec<Text>) {
+    if est_long(cle) {
+        if a_redire(player.uuid(), cle, crate::jeu::etat::game_time()) {
+            ecrire(host, player, cle, args);
+        }
+        return;
+    }
     barre(host, player, message(cle, args));
+}
+
+/// Ce message sortirait-il de l'écran au-dessus de la barre (`messages_longs`) ?
+fn est_long(cle: &str) -> bool {
+    crate::jeu::messages_longs::LONGS.binary_search(&cle).is_ok()
+}
+
+/// Le dernier long message de chaque joueur et son tic : le même ne se redit pas avant dix secondes, un clic
+/// répété ne remplit pas la discussion.
+static LONGS_DITS: LazyLock<Mutex<HashMap<u128, (String, i64)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn a_redire(joueur: u128, cle: &str, maintenant: i64) -> bool {
+    let mut dits = crate::jeu::etat::verrou(&LONGS_DITS);
+    if dits.get(&joueur).is_some_and(|(c, t)| c == cle && (0..200).contains(&maintenant.saturating_sub(*t))) {
+        return false;
+    }
+    dits.insert(joueur, (cle.to_string(), maintenant));
+    true
 }
 
 /// Un texte déjà composé au-dessus de la barre d'objets, gardé le temps de le lire.
@@ -742,6 +766,7 @@ pub fn oublier_le_monde() {
     derniers_clics().clear();
     crate::jeu::etat::verrou(&DITS).clear();
     crate::jeu::etat::verrou(&TENUS).clear();
+    crate::jeu::etat::verrou(&LONGS_DITS).clear();
 }
 
 pub fn oublier(uuid: u128) {
@@ -749,11 +774,26 @@ pub fn oublier(uuid: u128) {
     derniers_clics().remove(&uuid);
     crate::jeu::etat::verrou(&DITS).remove(&uuid);
     crate::jeu::etat::verrou(&TENUS).remove(&uuid);
+    crate::jeu::etat::verrou(&LONGS_DITS).remove(&uuid);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_long_message_va_dans_la_discussion_sans_se_repeter() {
+        assert!(crate::jeu::messages_longs::LONGS.windows(2).all(|p| p[0] < p[1]), "la recherche veut une liste triée");
+        assert!(est_long("cartes_pas_chez_soi") && !est_long("retour_maison"));
+        let joueur = 0x10_46_u128;
+        assert!(a_redire(joueur, "a", 100));
+        assert!(!a_redire(joueur, "a", 250));
+        assert!(a_redire(joueur, "b", 260) && a_redire(joueur, "a", 270));
+        assert!(a_redire(joueur, "a", 500));
+        oublier(joueur);
+        assert!(a_redire(joueur, "a", 501));
+        oublier(joueur);
+    }
 
     #[test]
     fn un_message_se_lit_pendant_trois_secondes() {

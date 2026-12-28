@@ -2473,6 +2473,29 @@ CLES_ORPHELINES = (
 )
 
 
+def largeur_de_texte(texte):
+    """Pixels d'interface d'un texte dans la police du jeu, à peu de chose près ; un argument compte 30."""
+    etroits = {"i": 2, "l": 3, "t": 4, "I": 4, "f": 5, "k": 5, " ": 4, "\u00a0": 4, "\u202f": 4, ".": 2, ",": 2, ":": 2, ";": 2,
+               "!": 2, "'": 2, "\u2019": 2, "|": 2, "(": 4, ")": 4, "[": 4, "]": 4, "î": 4, "ï": 4}
+    corps, n = re.subn(r"%(\d+\$)?s", "", texte)
+    return sum(etroits.get(c, 6) for c in corps) + 30 * n
+
+
+# Au-delà, un message au-dessus de la barre d'objets sort de l'écran (1280 × 720, échelle 3 : 426 px).
+LARGEUR_DE_LA_BARRE = 400
+
+
+def messages_longs(contenus):
+    """Les messages trop longs pour la ligne au-dessus de la barre : `eau::dire` les met dans la discussion."""
+    prefixe = f"message.{NS}."
+    longs = sorted({k[len(prefixe):] for texte in contenus.values() for k, v in json.loads(texte).items()
+                    if k.startswith(prefixe) and largeur_de_texte(v) > LARGEUR_DE_LA_BARRE})
+    lignes = ["// Écrit par `outils/contenu.py` : ne pas modifier à la main.",
+              "/// Les messages trop longs pour la ligne au-dessus de la barre d'objets, triés.", "pub const LONGS: &[&str] = &["]
+    lignes += [f'    "{k}",' for k in longs] + ["];"]
+    (MOD / "src" / "jeu" / "messages_longs.rs").write_text("\n".join(lignes) + "\n", encoding="utf-8")
+
+
 def langues(*ajouts):
     contenus = {}
     for lang in ("fr_fr", "en_us"):
@@ -2487,6 +2510,7 @@ def langues(*ajouts):
         texte = json.dumps(d, ensure_ascii=False, indent=2) + "\n"
         p.write_text(texte, encoding="utf-8")
         contenus[lang] = texte
+    messages_longs(contenus)
     # Variantes francophones officielles du jeu (F-M2 : sans `fr_ca.json`, Minecraft replie sur `en_us`).
     (ASSETS / "lang" / "fr_ca.json").write_text(contenus["fr_fr"], encoding="utf-8")
 
