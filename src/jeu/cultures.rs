@@ -466,11 +466,27 @@ pub fn appliquer(host: &mut dyn ServerHost, ici: LevelRef) {
             let proche = j.entity().position(host).is_some_and(|p| {
                 (p[0] - pos[0] as f64).powi(2) + (p[2] - pos[2] as f64).powi(2) < 48.0 * 48.0
             });
-            if proche {
+            if !proche {
+                continue;
+            }
+            // Le champ d'un village n'est pas à lui : le froid et la chaleur s'y disent comme ceux d'un voisin, le reste
+            // ne se dit pas.
+            let a_lui = crate::jeu::debut::son_champ(host, j, &dimension, pos);
+            if let Some(cle) = if a_lui { Some(sorte) } else { chez_le_voisin(sorte) } {
                 // Dans la discussion : une mort de nuit se relit au matin (revue E1).
-                ecrire(host, j, sorte, args.clone());
+                ecrire(host, j, cle, args.clone());
             }
         }
+    }
+}
+
+/// Ce qui se dit d'un champ qui n'est pas au joueur ; `None` : rien.
+fn chez_le_voisin(sorte: &str) -> Option<&'static str> {
+    match sorte {
+        "mort_gel" => Some("mort_gel_voisin"),
+        "mort_chaleur" => Some("mort_chaleur_voisin"),
+        "mort_secheresse" => Some("mort_secheresse_voisin"),
+        _ => None,
     }
 }
 
@@ -503,6 +519,11 @@ pub const CHANCE_FANER: f32 = 4.0 / 53.0;
 /// cacao, accrochée à son tronc sans terre dessous, tombe sans rien laisser.
 pub fn remplacant(culture: &str) -> &'static str {
     if culture == "minecraft:cocoa" { "minecraft:air" } else { CULTURE_MORTE }
+}
+
+/// Une culture que le climat peut tuer.
+pub fn est_une_culture(nom: &str) -> bool {
+    plage(nom).is_some()
 }
 
 /// Une culture des champs, qui tient sur la terre paillée comme sur la terre labourée.
@@ -1000,7 +1021,10 @@ pub fn infobulle(id: &str) -> Option<&'static str> {
 }
 
 /// Les messages du lot D, qui doivent être dans les deux langues.
-pub const MESSAGES: [&str; 15] = [
+pub const MESSAGES: [&str; 18] = [
+    "mort_gel_voisin",
+    "mort_chaleur_voisin",
+    "mort_secheresse_voisin",
     "paillage_fait",
     "paillage_deja",
     "paillage_terre",

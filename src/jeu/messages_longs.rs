@@ -1,6 +1,7 @@
 // Écrit par `outils/contenu.py` : ne pas modifier à la main.
 /// Les messages trop longs pour la ligne au-dessus de la barre d'objets, triés.
 pub const LONGS: &[&str] = &[
+    "accueil",
     "air_end",
     "aliment_avarie",
     "almanach_complet",
@@ -34,6 +35,7 @@ pub const LONGS: &[&str] = &[
     "climat_partie_deux",
     "cmd_automne_noir",
     "cmd_boussole_a_relier",
+    "cmd_cartes_deja_conjuree",
     "cmd_cartes_inconnue",
     "cmd_cartes_pas_encore",
     "cmd_cartes_tire",
@@ -52,11 +54,14 @@ pub const LONGS: &[&str] = &[
     "cmd_tempete_usage",
     "cmd_tempete_vent_coupe",
     "cmd_vetements_ligne",
+    "elevage_compte",
     "elevage_grace",
     "elevage_grace_1",
     "etat_culture",
     "ete_baton_sans_maitre",
     "ete_bete_malade",
+    "ete_bete_malade_1",
+    "ete_bete_soignee",
     "ete_breeze_vaincu",
     "ete_decoction_ailleurs",
     "ete_eau_profonde",
@@ -112,6 +117,7 @@ pub const LONGS: &[&str] = &[
     "meteo_du_jour",
     "meule_vide",
     "mort_chaleur",
+    "mort_chaleur_voisin",
     "mort_gel",
     "mort_ombre",
     "mort_secheresse",

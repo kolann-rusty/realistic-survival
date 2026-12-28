@@ -254,7 +254,12 @@ pub fn jours_restants(d: &Date) -> u32 {
 
 /// « Encore 8 jours », « Encore 1 jour », « Dernier jour ».
 fn encore(d: &Date, l: &Langue) -> String {
-    match jours_restants(d) {
+    encore_des_jours(jours_restants(d), l)
+}
+
+/// Le même compte pour une carte des saisons : les jours qui restent après celui-ci.
+pub fn encore_des_jours(reste: u32, l: &Langue) -> String {
+    match reste {
         0 => l.texte("hud_dernier_jour"),
         1 => l.texte("hud_encore_un"),
         n => l.remplir("hud_encore", &[&n.to_string()]),

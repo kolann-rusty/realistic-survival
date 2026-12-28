@@ -91,6 +91,38 @@ pub const CARREAU: i32 = 512;
 /// L'écart des points de départ d'une recherche de construction.
 pub const ECART_CONSTRUCTIONS: i32 = 800;
 
+/// Un appel au jeu plus long que cela, en millisecondes, se sent : la recherche souffle après lui.
+pub const APPEL_LENT_MS: f32 = 10.0;
+/// La plus longue pause entre deux appels, en tics.
+pub const PAUSE_MAX: i64 = 60;
+
+/// Combien de tics attendre après un tic de recherche : une construction coûte cher, une seule toutes les cinq tics ; après
+/// un appel lent, un tic pour deux millisecondes prises.
+pub fn pause_apres(construction: bool, ms: f32) -> i64 {
+    let base = if construction { 5 } else { 1 };
+    if ms > APPEL_LENT_MS { ((ms / 2.0).ceil() as i64).clamp(base, PAUSE_MAX) } else { base }
+}
+
+/// Ce qu'une recherche a coûté, pour le journal.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cout {
+    pub appels: u32,
+    pub ms: f32,
+    /// L'appel le plus long, et ce qu'il cherchait.
+    pub plus_long: f32,
+    pub quoi: String,
+}
+
+impl Cout {
+    pub fn noter(&mut self, quoi: &str, ms: f32) {
+        self.appels += 1;
+        self.ms += ms;
+        if ms > self.plus_long {
+            (self.plus_long, self.quoi) = (ms, quoi.to_string());
+        }
+    }
+}
+
 /// Les centres à balayer autour de l'origine, du plus proche au plus lointain, sans ceux dont la
 /// zone est entièrement hors des bornes.
 pub fn centres(ecart: i32, min: i32, max: i32) -> Vec<[i32; 2]> {
@@ -139,6 +171,25 @@ pub fn meilleur(origine: [i32; 3], min: i32, max: i32, avant: Option<Lieu>, trou
     }
 }
 
+/// Autour du joueur, un coffre se cherche à tant de blocs à plat et de haut en bas.
+const FOUILLE_A_PLAT: i32 = 48;
+const FOUILLE_EN_HAUTEUR: i32 = 32;
+/// Plus bas, jusqu'à la cave d'un igloo (33 blocs sous sa neige, davantage en montagne), de moins loin à plat.
+const CAVE_A_PLAT: i32 = 32;
+const CAVE_PROFONDE: i32 = 64;
+
+/// Une zone de recherche, coin bas et coin haut compris.
+pub type Zone = ([i32; 3], [i32; 3]);
+
+/// Où chercher un coffre jamais ouvert autour du joueur : près de lui, puis sous lui, à deux passages différents.
+pub fn zones_des_coffres(p: [i32; 3]) -> [Zone; 2] {
+    let (r, h, c) = (FOUILLE_A_PLAT, FOUILLE_EN_HAUTEUR, CAVE_A_PLAT);
+    [
+        ([p[0] - r, p[1] - h, p[2] - r], [p[0] + r, p[1] + h, p[2] + r]),
+        ([p[0] - c, p[1] - CAVE_PROFONDE, p[2] - c], [p[0] + c, p[1] - h - 1, p[2] + c]),
+    ]
+}
+
 // ---------------------------------------------------------------- dire où
 
 /// Les huit directions, dans l'ordre des clés `cartes_dir_*`.
@@ -153,6 +204,31 @@ pub fn direction(de: [i32; 3], vers: [i32; 3]) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn la_recherche_souffle_apres_un_appel_lent() {
+        assert_eq!((pause_apres(false, 0.4), pause_apres(true, 0.4), pause_apres(true, 10.0)), (1, 5, 5));
+        assert_eq!((pause_apres(false, 12.0), pause_apres(true, 72.0)), (6, 36));
+        assert_eq!(pause_apres(true, 5_000.0), PAUSE_MAX);
+        let mut c = Cout::default();
+        for (quoi, ms) in [("igloo", 3.0), ("village", 72.0), ("igloo", 1.0)] {
+            c.noter(quoi, ms);
+        }
+        assert_eq!((c.appels, c.ms, c.plus_long, c.quoi.as_str()), (3, 76.0, 72.0, "village"));
+    }
+
+    #[test]
+    fn la_cave_d_un_igloo_se_fouille_au_second_passage() {
+        let dans = |z: Zone, p: [i32; 3]| (0..3).all(|a| (z.0[a]..=z.1[a]).contains(&p[a]));
+        // L'igloo du troisième essai : le sol à Y 70, le coffre à Y 37.
+        let [pres, dessous] = zones_des_coffres([-204, 70, 1660]);
+        let coffre = [-204, 37, 1667];
+        assert!(!dans(pres, coffre) && dans(dessous, coffre));
+        assert_eq!(dessous.1[1] + 1, pres.0[1], "rien entre les deux");
+        // Le second passage regarde moins de place que le premier.
+        let place = |z: Zone| (0..3).map(|a| i64::from(z.1[a] - z.0[a] + 1)).product::<i64>();
+        assert!(place(dessous) < place(pres));
+    }
 
     #[test]
     fn la_distance_suit_la_saison_et_le_reglage() {

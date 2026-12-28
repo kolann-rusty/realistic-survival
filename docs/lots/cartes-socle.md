@@ -135,7 +135,7 @@ Rien de ce lot n'a tourné en jeu. Les points marqués ★ reposent sur l'interf
 | Carnet, onglet Cartes | ★ cinq onglets, trois vignettes nettes, clic sur chacune, « Défi », « Album », molette sur le texte |
 | Clic sur la vignette déjà choisie | l'image en grand |
 | Le jeu en anglais | tout l'onglet en anglais, aucune clé brute |
-| `/survie cartes commencer` | « La grippe commence », faveur annoncée ; `/survie cartes` dit « en cours » |
+| `/survie cartes commencer` | « Risque : … « La grippe » est là : … », faveur annoncée ; `/survie cartes` dit « en cours » |
 | `/survie cartes conjurer gel` | ★ la carte dans l'inventaire (image du grand hiver, tranche dorée, nom, sans reflet) et le pot à braise ; « Le bois sec » doublé |
 | Poser la carte dans un cadre | ★ l'image se lit |
 | `poser neigeaveugle`, aller à l'igloo du carnet, ouvrir son coffre | ★ les lunettes d'os dedans ; la carte se conjure dans la seconde |

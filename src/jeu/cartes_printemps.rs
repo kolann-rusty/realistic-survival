@@ -26,7 +26,7 @@ use crate::jeu::etat::{self, ContexteMonde, PRINTEMPS_JOUEUR, PRINTEMPS_MONDE, P
 use crate::jeu::file::FileParDimension;
 use crate::jeu::format::nombre_texte;
 use crate::jeu::lecture::{self, OVERWORLD};
-use crate::jeu::{air, cartes, cultures, eau, gourde, lieux, reserves, serveur, thermique};
+use crate::jeu::{air, betes, cartes, cultures, eau, gourde, lieux, reserves, serveur, thermique};
 
 /// Le champ et l'étable d'un joueur : plus loin que son seuil (`cartes::RAYON_DE_LA_MAISON`).
 const RAYON_DU_DOMAINE: f32 = 64.0;
@@ -907,6 +907,11 @@ fn tiques(h: &mut dyn ServerHost, joueur: PlayerRef) {
     }
 }
 
+/// Ce joueur est-il atteint de cette épreuve du corps ? `None` : elle n'a pas d'état.
+pub fn atteint(uuid: u128, id: &str) -> Option<bool> {
+    (id == "tiques").then(|| memoire(uuid, |m| m.etat.as_ref().is_some_and(|e| e.piqure.is_some())))
+}
+
 /// Marche-t-il dans les hautes herbes, sans rien sur les jambes ?
 fn jambes_dans_l_herbe(h: &dyn Host, joueur: PlayerRef, vivant: LivingRef) -> bool {
     let entite = joueur.entity();
@@ -988,10 +993,10 @@ pub fn consomme(h: &mut dyn ServerHost, joueur: PlayerRef, objet: &str, pile: &I
 /// à 10 °C avec litière, et la mère est blessée.
 pub fn naissance_permise(h: &mut dyn ServerHost, mere: u32, espece: &str, eleveur: Option<u128>) -> bool {
     let Some(force) = effets().mises_bas else { return true };
-    if elevage::espece(espece).is_none() {
+    if !elevage::est_du_betail(espece) {
         return true;
     }
-    let Some(ent) = h.entity(mere) else { return true };
+    let Some(ent) = h.entity(mere).filter(|e| !betes::epargnee(h, *e)) else { return true };
     let (Some(level), Some(pos)) = (ent.level(h), ent.block_position(h)) else { return true };
     if bonne_etable(h, level, pos) || tirage(u64::from(mere) << 20 ^ 0x4D42) >= regles::chance_d_echec(force) {
         return true;
@@ -1055,7 +1060,7 @@ fn naitre(h: &mut dyn ServerHost, level: LevelRef, espece: &str, pos: [f64; 3], 
 
 /// Des baies lumineuses tendues à une mère, au domaine. Vrai si le clic s'arrête là.
 pub fn nourrir_la_mere(h: &mut dyn ServerHost, joueur: PlayerRef, id: i32, espece: &str, main: Hand, pile: Option<&ItemStack>) -> bool {
-    if main != Hand::Main || !en_main(h, pile, BAIES_LUMINEUSES) || elevage::espece(espece).is_none() || joueur.is_spectator(h).unwrap_or(false) {
+    if main != Hand::Main || !en_main(h, pile, BAIES_LUMINEUSES) || !elevage::est_du_betail(espece) || joueur.is_spectator(h).unwrap_or(false) {
         return false;
     }
     let uuid = joueur.uuid();

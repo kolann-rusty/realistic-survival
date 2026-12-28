@@ -2162,6 +2162,9 @@ pub static VUE_CARTES: OwnerAttachmentType<crate::domaine::cartes::VueCartes> = 
                 ecrire_i64(&mut m, "conjurations", i64::from(c.conjurations));
                 ecrire_i64(&mut m, "sort", bits([c.commencee, c.conjuree]));
                 ecrire_i64(&mut m, "doublee", i64::from(c.doublee));
+                if let Some(a) = c.atteint {
+                    ecrire_i64(&mut m, "atteint", i64::from(a));
+                }
                 ecrire_progres(&mut m, &c.progres);
                 let lieux = c.lieux.iter().enumerate().filter_map(|(k, l)| {
                     let l = l.as_ref()?;
@@ -2212,6 +2215,7 @@ pub static VUE_CARTES: OwnerAttachmentType<crate::domaine::cartes::VueCartes> = 
                     conjurations: lire_u32(c, "conjurations"),
                     commencee,
                     conjuree,
+                    atteint: c.contains_key(&"atteint".into()).then(|| lire_i64(c, "atteint", 0) != 0),
                     doublee: lire_i64(c, "doublee", 0) != 0,
                     progres: lire_progres(c),
                     lieux,
@@ -3313,6 +3317,37 @@ pub static POSES: AttachmentType<Garde<Vec<Pose>>> = AttachmentType {
     sync: false,
 };
 
+/// Les repères d'un joueur (`domaine::debut`) : les chunks où il a semé, l'avis de sa première bête.
+pub static REPERES: AttachmentType<Garde<crate::domaine::debut::Reperes>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "reperes",
+    default: Garde::default,
+    codec: Some(AttachmentCodec {
+        encode: |g| {
+            if let Some(brut) = &g.inconnu {
+                return Ok(brut.clone());
+            }
+            let mut m = Compound::new();
+            ecrire_i64(&mut m, "v", 1);
+            m.insert("champs".into(), Tag::IntArray(g.val.champs.iter().flatten().copied().collect()));
+            ecrire_i64(&mut m, "elevage", i64::from(g.val.elevage_dit));
+            Ok(m)
+        },
+        decode: |m| {
+            if let Some(g) = trop_recent(m, 1) {
+                return Ok(g);
+            }
+            let champs = match m.get(&"champs".into()) {
+                Some(Tag::IntArray(v)) => v.chunks_exact(2).take(crate::domaine::debut::CHAMPS_MAX).map(|c| [c[0], c[1]]).collect(),
+                _ => Vec::new(),
+            };
+            Ok(Garde::de(crate::domaine::debut::Reperes { champs, elevage_dit: lire_i64(m, "elevage", 0) != 0 }))
+        },
+    }),
+    copy_on_death: true,
+    sync: false,
+};
+
 /// La lumière du jour reçue par un joueur (« Le mal du noir »), sa dernière aube et son dernier mât.
 pub static NOIR: AttachmentType<Garde<crate::domaine::cartes_automne::Noir>> = AttachmentType {
     namespace: MOD_ID,
@@ -4078,6 +4113,7 @@ mod tests {
                 conjurations: 1,
                 commencee: true,
                 conjuree: false,
+                atteint: Some(false),
                 doublee: false,
                 progres: Progres::default(),
                 lieux: [Some(vu), None],
@@ -4140,8 +4176,17 @@ mod tests {
         traverse(&AUTOMNE);
         traverse(&POSES);
         traverse(&NOIR);
+        traverse(&REPERES);
         traverse(&CARTES_MONDE);
         traverse(&CARTES_JOUEUR);
+    }
+
+    #[test]
+    fn les_reperes_d_un_joueur_se_relisent() {
+        let codec = REPERES.codec.as_ref().unwrap();
+        let g = Garde::de(crate::domaine::debut::Reperes { champs: vec![[-3, 7], [12, -40]], elevage_dit: true });
+        assert_eq!((codec.decode)(&(codec.encode)(&g).unwrap()).unwrap(), g);
+        assert_eq!((codec.decode)(&Compound::new()).unwrap(), Garde::default());
     }
 
     #[test]

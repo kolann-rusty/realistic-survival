@@ -12,6 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
+use std::time::Instant;
 
 use mod_api::{ClientHost, Compound, Hand, Holder, Host, HurtSource, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost, Tag, Text};
 
@@ -57,16 +58,17 @@ pub fn retour_garanti(h: &mut dyn ServerHost, joueur: PlayerRef) -> bool {
 /// La maison du joueur, dans la Surface : sa magnétite reliée, sinon son lit, sinon le point de
 /// départ du monde.
 pub fn maison(h: &dyn Host, joueur: PlayerRef) -> Option<[i32; 3]> {
+    maison_choisie(h, joueur).or_else(|| h.level(lieux::SURFACE)?.respawn_data(h).map(|d| d.pos))
+}
+
+/// La maison que le joueur s'est donnée : sa magnétite reliée, sinon son lit. Aucune tant qu'il n'a ni l'une ni l'autre.
+pub fn maison_choisie(h: &dyn Host, joueur: PlayerRef) -> Option<[i32; 3]> {
     if let Some(magnetite) = crate::jeu::boussole::maison(joueur) {
         return Some(magnetite);
     }
-    if let Some(Some(lit)) = joueur.respawn_config(h)
-        && lit.position.dimension().to_string() == lieux::SURFACE
-    {
-        let p = lit.position.pos();
-        return Some([p.x, p.y, p.z]);
-    }
-    h.level(lieux::SURFACE)?.respawn_data(h).map(|d| d.pos)
+    let lit = joueur.respawn_config(h).flatten().filter(|l| l.position.dimension().to_string() == lieux::SURFACE)?;
+    let p = lit.position.pos();
+    Some([p.x, p.y, p.z])
 }
 
 // ---------------------------------------------------------------- état en mémoire
@@ -369,16 +371,14 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
         Evenement::Exposee(id) => serveur::journal(&format!("cartes : {id} exposée")),
         Evenement::Commencee(id) => {
             serveur::journal(&format!("cartes : {id} commence"));
-            let (levee, rang) = monde().and_then(|m| m.trouver(id).map(|c| (c.levee(), c.rang()))).unwrap_or((false, regles::Rang::I));
-            for j in joueurs(h) {
-                if !levee && !joueur_connu(j.uuid()).is_some_and(|s| s.conjuree(id)) {
-                    let mal = regles::carte(id).is_some_and(|c| c.genre.mal());
-                    let cle = if mal { "cartes_commence" } else { "cartes_commence_faveur" };
-                    eau::ecrire(h, j, cle, vec![nom(id), texte_de(id, "effet")]);
-                    if let Some((cle, nombres)) = regles::effet_du_rang(id, rang) {
-                        let mut args = vec![Text::literal(rang.chiffre())];
-                        args.extend(nombres.into_iter().flatten().map(|v| nombre_texte(v, decimales(v))));
-                        eau::ecrire(h, j, cle, args);
+            if let Some(m) = monde()
+                && let Some(c) = m.trouver(id).filter(|c| !c.levee())
+            {
+                for j in joueurs(h) {
+                    // À qui n'a pas encore lu cette main, le présage la dira avec son effet, une seule fois.
+                    let connue = |s: Arc<CartesJoueur>| s.presage_dit.is_some_and(|d| d >= c.saison) && !s.conjuree(id);
+                    if joueur_connu(j.uuid()).is_some_and(connue) {
+                        dire_le_debut(h, j, c);
                     }
                 }
             }
@@ -394,6 +394,31 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
     for f in ABONNES {
         f(h, e);
     }
+}
+
+/// L'annonce d'une carte dont l'effet court : son nom, son effet, son risque s'il faut s'y exposer (`Carte::annonce`), et
+/// ce que son rang y change.
+fn dire_le_debut(h: &mut dyn ServerHost, j: PlayerRef, c: &CarteEnJeu) {
+    let Some(carte) = c.carte() else { return };
+    let (annonce, rang) = (carte.annonce(), c.rang());
+    let mut args = vec![nom(&c.id), texte_de(&c.id, "effet")];
+    if annonce == regles::Annonce::Risque {
+        args.push(texte_de(&c.id, "declencheur"));
+    }
+    eau::ecrire(h, j, annonce.cle(), args);
+    if let Some((cle, nombres)) = regles::effet_du_rang(&c.id, rang) {
+        let mut args = vec![Text::literal(rang.chiffre())];
+        args.extend(nombres.into_iter().flatten().map(|v| nombre_texte(v, decimales(v))));
+        eau::ecrire(h, j, cle, args);
+    }
+}
+
+/// Ce joueur est-il atteint en ce moment de cette épreuve du corps ? `None` : elle vaut pour tous, ou ne se sent pas.
+fn atteint(uuid: u128, id: &str) -> Option<bool> {
+    crate::jeu::cartes_printemps::atteint(uuid, id)
+        .or_else(|| crate::jeu::cartes_ete::atteint(uuid, id))
+        .or_else(|| crate::jeu::cartes_automne::atteint(uuid, id))
+        .or_else(|| crate::jeu::cartes_hiver::atteint(uuid, id))
 }
 
 /// Une décimale, seulement si le nombre en a besoin.
@@ -434,6 +459,9 @@ struct Tirage {
     lieux: [Option<Lieu>; 4],
     recherche: Option<Recherche>,
     main: Vec<CarteEnJeu>,
+    /// Pas d'appel au jeu avant ce tic.
+    prochain: i64,
+    cout: geo::Cout,
 }
 
 impl Tirage {
@@ -451,6 +479,8 @@ impl Tirage {
             lieux: [const { None }; 4],
             recherche: None,
             main: Vec::new(),
+            prochain: 0,
+            cout: geo::Cout::default(),
         }
     }
 
@@ -534,18 +564,37 @@ fn faisable(carte: &Carte, lieux: &[Option<Lieu>; 4], rang: regles::Rang) -> boo
     if rang.deux_voies() { a && b } else { a || b }
 }
 
-/// Ce que les recherches peuvent coûter en un tic (`Recherche::poids`) : une construction, ou
-/// quelques biomes de surface.
+/// Ce que les recherches peuvent coûter en un tic (`Recherche::poids`) : une construction, ou quelques biomes de surface.
+/// Un tic de recherche en est suivi d'autres sans (`lieux::pause_apres`).
 const BUDGET_DU_TIC: u32 = 4;
 
 fn avancer_le_tirage(h: &mut dyn ServerHost, level: LevelRef) {
     let Some(mut t) = etat::verrou(&TIRAGE).take() else { return };
+    let tic = etat::game_time();
+    // Une date plus lointaine que la plus longue pause : le temps du monde a reculé.
+    if (1..=geo::PAUSE_MAX).contains(&(t.prochain - tic)) {
+        *etat::verrou(&TIRAGE) = Some(t);
+        return;
+    }
     let m = monde();
     let rang = |id: &str| m.as_ref().map_or(regles::Rang::I, |m| m.rang(id));
     let mut depense = 0;
-    while depense < BUDGET_DU_TIC {
+    let (mut construction, mut pris) = (false, 0.0);
+    while depense < BUDGET_DU_TIC && pris <= geo::APPEL_LENT_MS {
         let hote: &dyn Host = h;
-        match t.pas(&rang, &mut |r| r.pas(hote, level)) {
+        let mut appel = None;
+        let suite = t.pas(&rang, &mut |r| {
+            let (quoi, c, debut) = (r.quoi(), r.construction(), Instant::now());
+            let lu = r.pas(hote, level);
+            appel = Some((quoi, c, debut.elapsed().as_secs_f32() * 1_000.0));
+            lu
+        });
+        if let Some((quoi, c, ms)) = appel {
+            t.cout.noter(quoi, ms);
+            construction |= c;
+            pris += ms;
+        }
+        match suite {
             Some(p) => depense += p,
             None => {
                 finir_le_tirage(h, level, t);
@@ -553,10 +602,18 @@ fn avancer_le_tirage(h: &mut dyn ServerHost, level: LevelRef) {
             }
         }
     }
+    t.prochain = tic + geo::pause_apres(construction, pris);
     *etat::verrou(&TIRAGE) = Some(t);
 }
 
 fn finir_le_tirage(h: &mut dyn ServerHost, level: LevelRef, t: Tirage) {
+    if t.cout.appels > 0 {
+        let c = &t.cout;
+        serveur::journal(&format!(
+            "cartes : lieux cherchés en {} appels, {:.0} ms en tout ; le plus long {:.1} ms ({})",
+            c.appels, c.ms, c.plus_long, c.quoi
+        ));
+    }
     if let Usage::Lieu(uuid) = t.usage {
         if let Some(j) = h.player(uuid) {
             for c in &t.main {
@@ -571,14 +628,16 @@ fn finir_le_tirage(h: &mut dyn ServerHost, level: LevelRef, t: Tirage) {
     serveur::journal(&format!("cartes : main de la saison {} : {}", t.saison, ids.join(", ")));
     let saison = t.saison;
     modifier_monde(|m| m.ranger(saison, t.main));
-    // Une main qui en remplace une autre (commande, calendrier déplacé) s'annonce aussi ; `journee`
-    // l'expose d'abord si son présage est passé. Sinon, elle attend son jour sans rien redire.
-    journee(h, level);
-    if monde().is_some_and(|m| m.en_jeu.iter().any(|c| c.saison == saison && c.exposee)) {
+    // Une main qui en remplace une autre (commande, calendrier déplacé) s'annonce aussi, si son présage est passé :
+    // `journee` l'expose et la commence, et chacun lit à sa seconde les cartes tirées, puis leurs effets. Sinon, elle
+    // attend son jour sans rien redire.
+    let (jour, jps) = aujourd_hui();
+    if monde().is_some_and(|m| jour >= m.jour_du_presage(saison, jps)) {
         for j in joueurs(h) {
             modifier_joueur(h, j.uuid(), |j| j.presage_dit = None);
         }
     }
+    journee(h, level);
 }
 
 /// Lance le tirage de la main d'une saison absolue. `essai` change la main (`/survie cartes tirer`). `paisible` : les
@@ -802,8 +861,14 @@ fn dire_le_presage(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
     let mut main: Vec<&CarteEnJeu> = m.en_jeu.iter().filter(|c| c.saison == saison && c.exposee).collect();
     main.sort_by_key(|c| c.genre());
     let mal = main.iter().any(|c| c.genre().is_some_and(Genre::mal));
+    let conjuree = |id: &str| joueur_connu(joueur.uuid()).is_some_and(|j| j.conjuree(id));
     for c in main {
         let Some(g) = c.genre() else { continue };
+        // Déjà en cours : l'annonce de son effet la nomme, sans la redire dans la liste.
+        if c.en_cours() && !conjuree(&c.id) {
+            dire_le_debut(h, joueur, c);
+            continue;
+        }
         let genre = eau::message(&format!("cartes_genre_{}", g.cle()), vec![]);
         eau::ecrire(h, joueur, "cartes_presage_ligne", vec![genre, nom(&c.id)]);
     }
@@ -1059,6 +1124,7 @@ fn montrer(h: &mut dyn ServerHost, joueur: PlayerRef) {
                 conjurations: c.conjurations,
                 commencee: c.commencee,
                 conjuree: suivi.conjuree || c.levee(),
+                atteint: if genre == Genre::Corps && c.en_cours() && !suivi.conjuree { atteint(uuid, &c.id) } else { None },
                 doublee: m.faveur(&c.id) == Some(true),
                 progres: if genre == Genre::Corps { suivi.progres } else { c.progres },
                 lieux: Voie::TOUTES.map(|v| if boussole { lieu_vu(c, v, suivi) } else { None }),
@@ -1139,6 +1205,7 @@ pub fn oublier(uuid: u128) {
     etat::verrou(&ENVOYE).remove(&uuid);
     etat::verrou(&APPROCHES).retain(|(u, ..)| *u != uuid);
     etat::verrou(&BILANS).remove(&uuid);
+    lieux::oublier(uuid);
 }
 
 /// Le joueur renaît : ses pièces jointes le suivent (`copy_on_death`), sa vue repart au client.
@@ -1263,15 +1330,20 @@ fn origine_d_essai(h: &dyn Host, joueur: Option<PlayerRef>) -> Option<[i32; 3]> 
 /// quelle saison.
 pub fn commande_poser(h: &dyn Host, joueur: Option<PlayerRef>, ids: &[String]) -> Vec<Text> {
     let Some(origine) = origine_d_essai(h, joueur) else { return reponse("cmd_cartes_coupees", vec![]) };
+    let (jour, jps) = aujourd_hui();
+    let saison = regles::saison_absolue(jour, jps);
+    let (m, suivis) = (monde(), joueur.and_then(|j| joueur_connu(j.uuid())));
     let mut places = Vec::new();
     for id in ids {
         match regles::carte(id) {
+            // Reposée, elle resterait conjurée pour qui l'a levée.
+            Some(_) if m.as_ref().is_some_and(|m| m.deja_conjuree(id, saison, suivis.as_deref())) => {
+                return reponse("cmd_cartes_deja_conjuree", vec![nom(id)]);
+            }
             Some(c) => places.push(vec![c]),
             None => return reponse("cmd_cartes_inconnue", vec![Text::literal(id.clone())]),
         }
     }
-    let (jour, jps) = aujourd_hui();
-    let saison = regles::saison_absolue(jour, jps);
     *etat::verrou(&TIRAGE) = Some(Tirage::nouveau(Usage::Pose, saison, jps, origine, places));
     reponse("cmd_cartes_posees", vec![])
 }
@@ -1403,6 +1475,18 @@ mod tests {
         assert_eq!(n, 2);
     }
 
+    /// Un risque s'évite : son déclencheur ne peut pas être une date.
+    #[test]
+    fn l_annonce_dit_un_risque_ou_un_mal_qui_vaut_pour_tous() {
+        let t = crate::jeu::langue::essais::table("fr_fr");
+        for c in CARTES.iter().filter(|c| matches!(c.genre, Genre::Corps | Genre::Domaine)) {
+            let quand = &t[&format!("carte.realistic_survival.{}.declencheur", c.id)];
+            let date = ["Dès ", "Entre ", "Trois dates", "Du soir "].iter().any(|d| quand.starts_with(d));
+            assert_eq!(c.annonce(), if date { regles::Annonce::PourTous } else { regles::Annonce::Risque }, "{} : {quand}", c.id);
+        }
+        assert_eq!((regles::carte("gel").unwrap().annonce(), regles::carte("boissec").unwrap().annonce()), (regles::Annonce::Fleau, regles::Annonce::Faveur));
+    }
+
     #[test]
     fn chaque_cle_des_cartes_a_son_texte() {
         for langue in ["fr_fr", "en_us"] {
@@ -1423,6 +1507,10 @@ mod tests {
                     assert!(t.contains_key(&cle), "{langue} : {cle}");
                 }
                 assert!(t.contains_key(&format!("message.realistic_survival.cartes_genre_{}", c.genre.cle())));
+            }
+            for (cle, n) in [("cartes_risque", 3), ("cartes_est_la", 2), ("cartes_commence", 2), ("cartes_commence_faveur", 2)] {
+                let s = &t[&format!("message.realistic_survival.{cle}")];
+                assert_eq!(s.matches("%").count(), n, "{langue} : {cle}");
             }
             for code in [include_str!("cartes.rs"), include_str!("cartes_depots.rs"), include_str!("lieux.rs")] {
                 let code = code.split("#[cfg(test)]").next().unwrap_or_default();

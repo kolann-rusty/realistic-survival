@@ -16,6 +16,7 @@ pub mod commandes;
 pub mod contenu;
 pub mod couchage;
 pub mod cultures;
+pub mod debut;
 pub mod eau;
 pub mod ecran_titre;
 pub mod file;

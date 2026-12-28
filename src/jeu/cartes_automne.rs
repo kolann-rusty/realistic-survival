@@ -465,6 +465,15 @@ fn lumiere_a_la_tete(h: &dyn Host, joueur: PlayerRef) -> i32 {
     level.brightness(h, LightLayer::Sky, [p[0], p[1] + 1, p[2]]).unwrap_or(0)
 }
 
+/// Ce joueur est-il atteint de cette épreuve du corps ? `None` : elle n'a pas d'état.
+pub fn atteint(uuid: u128, id: &str) -> Option<bool> {
+    match id {
+        "noir" => Some(sans_bonus(uuid)),
+        "rhumatismes" => Some(mem(|m| m.raides.contains(&uuid))),
+        _ => None,
+    }
+}
+
 /// Le mal du noir retire à ce joueur les bonus de repas et de sommeil. Lu par les nuits et les repas.
 pub fn sans_bonus(uuid: u128) -> bool {
     mem(|m| m.dans_le_noir.contains(&uuid))

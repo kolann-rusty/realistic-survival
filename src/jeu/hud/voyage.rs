@@ -53,8 +53,9 @@ pub fn page(r: &Route, m: &Moment, l: &Langue, lire: &dyn Fn(&str) -> Option<Str
     if bilan_neuf {
         page.blocs.extend(bilan.iter().cloned());
     }
-    // La maison.
+    // La maison ; un relevé fait autour du point de départ du monde n'en est pas une.
     match &r.releve {
+        _ if r.maison.is_none() => page.blocs.push(Bloc::Texte(l.texte("route_sans_maison"))),
         None => page.blocs.push(Bloc::Texte(l.texte("route_maison_inconnue"))),
         Some(releve) => {
             let a_present = releve.au_jour(m.date.jour);
@@ -173,7 +174,13 @@ mod tests {
         assert!(t.find("63 jours") < t.find("vivres"), "{t}");
         // Rien encore : la page dit quoi faire.
         let t = textes(&page(&Route::default(), &ce_jour(50), &l, &lire));
-        assert!(t.contains("chez vous") && t.contains("tente"), "{t}");
+        assert!(t.contains("Pas encore de maison : dormez dans un lit ou reliez une boussole.") && t.contains("tente"), "{t}");
+        // Un relevé du point de départ, fait par une version d'avant : il ne passe pas pour la maison.
+        let t = textes(&page(&Route { maison: None, haltes: Vec::new(), ..route() }, &ce_jour(60), &l, &lire));
+        assert!(t.contains("Pas encore de maison") && !t.contains("vivres 14"), "{t}");
+        // Une maison neuve attend son premier relevé.
+        let t = textes(&page(&Route { maison: Some([0, 64, 0]), ..Route::default() }, &ce_jour(50), &l, &lire));
+        assert!(t.contains("Restez une minute chez vous"), "{t}");
     }
 
     #[test]

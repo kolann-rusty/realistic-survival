@@ -149,7 +149,25 @@ pub fn est_du_betail(kind: &str) -> bool {
     espece(kind).is_some_and(|e| e.fourrage != Fourrage::Aucun)
 }
 
-/// Une bête que ni les loups ni les pillards ne prennent : apprivoisée, elle porte une selle, une
+/// Un lot de bêtes par espèce, la plus nombreuse d'abord, pour le dire en une ligne : « 3 vaches et 1 mouton ».
+pub fn compter_par_espece<'a>(kinds: impl IntoIterator<Item = &'a str>) -> Vec<(&'a str, usize)> {
+    let mut comptes: Vec<(&str, usize)> = Vec::new();
+    for k in kinds {
+        match comptes.iter_mut().find(|(c, _)| *c == k) {
+            Some((_, n)) => *n += 1,
+            None => comptes.push((k, 1)),
+        }
+    }
+    comptes.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    comptes
+}
+
+/// Les bêtes de bât, seules à pouvoir porter un coffre.
+pub fn porte_un_coffre(kind: &str) -> bool {
+    matches!(kind, "minecraft:donkey" | "minecraft:mule" | "minecraft:llama" | "minecraft:trader_llama")
+}
+
+/// Une bête que ni les loups, ni les pillards, ni les maladies des cartes ne prennent : apprivoisée, elle porte une selle, une
 /// couverture ou un nom ; ou bien elle est chargée d'un coffre.
 pub fn epargnee(apprivoisee: bool, equipee: bool, nommee: bool, batee: bool) -> bool {
     batee || (apprivoisee && (equipee || nommee))
@@ -1143,6 +1161,19 @@ mod tests {
         for kind in ["minecraft:cat", "minecraft:wolf", "minecraft:parrot", "minecraft:fox", "minecraft:bee", "minecraft:villager"] {
             assert!(!est_du_betail(kind), "{kind}");
         }
+    }
+
+    #[test]
+    fn un_lot_se_compte_par_espece() {
+        let lot = ["minecraft:sheep", "minecraft:cow", "minecraft:cow", "minecraft:cow"];
+        assert_eq!(compter_par_espece(lot), [("minecraft:cow", 3), ("minecraft:sheep", 1)]);
+        assert!(compter_par_espece([]).is_empty());
+    }
+
+    #[test]
+    fn seules_les_betes_de_bat_portent_un_coffre() {
+        assert!(especes().filter(|k| porte_un_coffre(k)).count() == 4 && especes().filter(|k| porte_un_coffre(k)).all(est_du_betail));
+        assert!(!porte_un_coffre("minecraft:horse"));
     }
 
     #[test]

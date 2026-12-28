@@ -442,6 +442,18 @@ pub fn ajouter_la_grippe(uuid: u128, s: &mut Symptomes) {
     }
 }
 
+/// Ce joueur est-il atteint de cette épreuve du corps ? `None` : elle n'a pas d'état.
+pub fn atteint(uuid: u128, id: &str) -> Option<bool> {
+    let s = suivi(uuid)?;
+    match id {
+        "grippe" => Some(fievre(uuid) > 0.0),
+        "engelures" => Some(s.corps.engelures.coeurs > 0),
+        "scorbut" => Some(s.corps.scorbut.malade),
+        "neigeaveugle" => Some(s.voile > 0 || etat::game_time() < s.noir),
+        _ => None,
+    }
+}
+
 /// « Le scorbut » : ce soin naturel est-il refusé ? Un point de vie au plus à la fois, comme
 /// `serveur::soin_refuse`.
 pub fn soin_refuse(entite: u32, montant: f32) -> bool {
@@ -948,12 +960,13 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
         }
     }
     let repos = regles::entre_deux_contagions(cartes::force("toux"));
+    let mut gagnees = Vec::new();
     for (air, betes) in pieces.into_values() {
         let (malades, saines): (Vec<_>, Vec<_>) = betes.iter().copied().partition(|e| tousse(h, e.id()));
         let mut saines = saines.into_iter();
         if malades.is_empty() {
             if regles::etable_malsaine(air, betes.len())
-                && let Some(e) = saines.next()
+                && let Some(e) = betes::prochaine_a_frapper(h, &mut saines)
             {
                 tomber_malade(h, e, saison, t + repos);
                 let nom = betes::nom(h, e);
@@ -975,12 +988,14 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
             }
             b.contagion = t + repos;
             serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(m.id()), b);
-            if let Some(e) = saines.next() {
+            if let Some(e) = betes::prochaine_a_frapper(h, &mut saines) {
                 tomber_malade(h, e, saison, t + repos);
-                let nom = betes::nom(h, e);
-                eau::ecrire(h, joueur, "hiver_toux_contagion", vec![nom]);
+                gagnees.push(betes::tete(h, e));
             }
         }
+    }
+    if !gagnees.is_empty() {
+        eau::ecrire(h, joueur, "hiver_toux_contagion", vec![betes::lot(&gagnees)]);
     }
 }
 

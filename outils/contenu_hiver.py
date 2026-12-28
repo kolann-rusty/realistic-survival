@@ -50,7 +50,7 @@ MESSAGES = {
                        "An animal is coughing (%s): the stable's air is at %s%%. Air it out, it infects one more each day."),
     "hiver_toux_nombre": ("Une bête tousse (%s) : elles sont %s dans la même pièce. Séparez-les, elle en contamine une par jour.",
                           "An animal is coughing (%s): there are %s in the same room. Split them up, it infects one more each day."),
-    "hiver_toux_contagion": ("La toux passe à une autre bête (%s). Isolez les malades.", "The cough spreads to another animal (%s). Isolate the sick."),
+    "hiver_toux_contagion": ("La toux gagne aussi %s. Isolez les malades.", "The cough also spreads to %s. Isolate the sick."),
     "hiver_feu_eteint": ("Le feu est éteint : allumez-le d'abord.", "The fire is out: light it first."),
     "hiver_pas_une_etable": ("Aucune bête à moins de 8 blocs : la fumée doit soigner l'étable.",
                              "No livestock within 8 blocks: the smoke must treat the stable."),

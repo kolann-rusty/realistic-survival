@@ -651,8 +651,10 @@ fn suivre_les_haltes(h: &mut dyn ServerHost, joueur: PlayerRef) {
     let surface = joueur.dimension(h).is_some_and(|d| d.to_string() == lieux::SURFACE);
     let Some(ici) = joueur.entity().block_position(h).filter(|_| surface) else { return };
     let maison = cartes::maison(h, joueur);
-    if route(uuid).is_some_and(|r| r.maison != maison) {
-        modifier(h, uuid, |r| r.maison = maison);
+    // La page Route ne parle que d'une maison choisie : le point de départ du monde n'en est pas une.
+    let choisie = cartes::maison_choisie(h, joueur);
+    if route(uuid).is_some_and(|r| r.maison != choisie) {
+        modifier(h, uuid, |r| r.maison = choisie);
     }
     let avant = verrou(&PLACES).get_or_insert_with(HashMap::new).insert(uuid, ici);
     let arrete = avant.is_some_and(|a| distance(a, ici) <= 6.0);
@@ -776,7 +778,8 @@ const COFFRE_FRAIS: f32 = 10.0;
 /// bêtes à 32 blocs. Loin, le dernier relevé reste, avec sa date.
 fn relever_la_maison(h: &mut dyn ServerHost, joueur: PlayerRef) {
     let surface = joueur.dimension(h).is_some_and(|d| d.to_string() == lieux::SURFACE);
-    let (Some(ici), Some(m), Some(level)) = (joueur.entity().block_position(h).filter(|_| surface), cartes::maison(h, joueur), joueur.level(h))
+    let (Some(ici), Some(m), Some(level)) =
+        (joueur.entity().block_position(h).filter(|_| surface), cartes::maison_choisie(h, joueur), joueur.level(h))
     else {
         return;
     };

@@ -760,6 +760,37 @@ pub fn chance_de_contagion(tics: i64, force: f32) -> f32 {
     (CONTAGION_PAR_JOUR * force * tics.clamp(0, JOUR) as f32 / JOUR as f32).clamp(0.0, 1.0)
 }
 
+/// Entre deux lignes d'une même sorte (malades, guéries, mortes), en tics de jeu : cinq minutes. Un enclos entier tombe
+/// malade en une journée, bête après bête ; ce qui arrive entre-temps attend la ligne suivante.
+pub const ENTRE_AVIS: i64 = 6_000;
+
+/// Les nouvelles d'une sorte qui attendent d'être dites ensemble.
+#[derive(Clone, Debug)]
+pub struct Avis<T> {
+    dernier: Option<i64>,
+    attente: Vec<(i64, T)>,
+}
+
+impl<T> Default for Avis<T> {
+    fn default() -> Avis<T> {
+        Avis { dernier: None, attente: Vec::new() }
+    }
+}
+
+impl<T> Avis<T> {
+    /// Range les nouvelles et rend celles à dire maintenant : la première sans attendre, les suivantes par lot. Une
+    /// nouvelle restée deux fois plus longtemps (la carte est partie) ne se dit plus.
+    pub fn passer(&mut self, neuves: Vec<T>, maintenant: i64) -> Vec<T> {
+        self.attente.retain(|(t, _)| (0..=2 * ENTRE_AVIS).contains(&(maintenant - t)));
+        self.attente.extend(neuves.into_iter().map(|n| (maintenant, n)));
+        if self.attente.is_empty() || self.dernier.is_some_and(|d| (0..ENTRE_AVIS).contains(&(maintenant - d))) {
+            return Vec::new();
+        }
+        self.dernier = Some(maintenant);
+        self.attente.drain(..).map(|(_, n)| n).collect()
+    }
+}
+
 /// Est-ce le moment d'une nouvelle malade ?
 pub fn nouvelle_malade(derniere: Option<i64>, maintenant: i64) -> bool {
     // Une date à venir (calendrier reculé) ne bloque pas le mal pour toujours.
@@ -1306,6 +1337,20 @@ mod tests {
         assert!((chance_de_contagion(JOUR, 1.0) - 0.5).abs() < 1e-6 && chance_de_contagion(-5, 1.0) == 0.0);
         let e = |l: &[&str]| meme_espece(&l.iter().map(|s| s.to_string()).collect::<Vec<_>>());
         assert_eq!((e(&["a", "b"]), e(&["a", "b", "a"]), e(&[])), (1, 2, 0));
+    }
+
+    #[test]
+    fn les_nouvelles_du_troupeau_se_disent_par_lot() {
+        let mut a = Avis::default();
+        assert_eq!(a.passer(vec![1], 1_000), [1], "la première se dit aussitôt");
+        assert!(a.passer(vec![2], 1_200).is_empty() && a.passer(vec![3, 4], 3_000).is_empty());
+        assert!(a.passer(vec![], 6_999).is_empty());
+        assert_eq!(a.passer(vec![], 7_000), [2, 3, 4], "les suivantes ensemble");
+        assert!(a.passer(vec![], 14_000).is_empty(), "rien de neuf, rien à dire");
+        // La carte s'en va puis revient : une vieille nouvelle ne se dit plus.
+        a.passer(vec![5], 14_100);
+        a.passer(vec![6], 14_200);
+        assert!(a.passer(vec![], 14_200 + 3 * ENTRE_AVIS).is_empty());
     }
 
     #[test]

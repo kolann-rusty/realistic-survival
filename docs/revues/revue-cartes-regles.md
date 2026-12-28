@@ -117,6 +117,46 @@ Douteux, laissé tel quel :
 | Page Route au printemps, bilan neuf, trois haltes ou plus | La plus proche d'abord, « et N autres » |
 | Inspecter une vache qui tousse, 1280 × 720 | La ligne tient |
 
+## Troisième essai du 28/12
+
+Troisième essai en jeu (32 min, après les corrections K1 à K11) : aucun bloquant, aucun majeur, un moyen, sept mineurs, un risque
+lu dans le code. 924 essais automatiques passent après ces corrections ; **aucune n'a été revue en jeu**.
+
+| Défaut | Commit ou raison |
+|---|---|
+| Moyen 1 : le mal du troupeau tue le chat apprivoisé | `2d22e8d`. Il ne prend que le bétail à fourrage, et jamais une bête équipée, chargée ou nommée (`betes::epargnee`) ; une telle bête déjà malade guérit. Même faute corrigée ailleurs : la toux épargne ces mêmes bêtes, les mises bas difficiles et leurs baies ne regardent que le bétail, la tempête n'affole plus chat, chien ni perroquet, « Le sang neuf » et le soufre ne comptent plus qu'une bête d'élevage, le bilan ne compte plus un chat perdu. La disette suivait déjà la bonne règle. La canicule n'a pas de règle à elle : elle réchauffe l'air, et chaque espèce garde sa plage |
+| Mineur 1 : « Le gel tue vos plants » près d'un village | `55099f5`. « Vos plants » : semés par le joueur, ou à 64 blocs de sa magnétite ou de son lit. Sinon « Le gel tue un champ voisin » (chaleur et sécheresse de même), et ni avis de gel à venir, ni maladie |
+| Mineur 2 : une ligne par bête, « Chat est morte » | `8a724f5`. « 3 vaches et 1 mouton malades » ; la première nouvelle se dit aussitôt, les suivantes par lot, toutes les cinq minutes au plus par sorte. Phrases tournées pour s'accorder avec toute espèce. La toux aussi : une ligne par passage |
+| Mineur 3, impression 10 : le mal menace-t-il ou est-il là ? | `2cd11e4` `882d588`. « Risque : deux jours de suite avec moins de 2 min de lumière du jour. « Le mal du noir » est là : … ». Les huit épreuves qui valent pour tous (la disette, la brume…) n'ont pas de risque : « … est là : … ». Un fléau « commence », comme avant. Au carnet : « Vous en êtes atteint » ou « Pas atteint », pour tiques, insolation, marais, noir, rhumatismes, grippe, engelures, scorbut et neige aveugle |
+| Mineur 4 : page Route sans maison | `1e66e84`. « Pas encore de maison : dormez dans un lit ou reliez une boussole. » Le point de départ du monde n'est plus relevé |
+| Mineur 5 : « jours restants : 7 » contre « Encore 6 jours » | `908a34f`. Le compte de la page Saison partout |
+| Mineur 6 : la faveur dite deux fois, avant le tirage | `6f34d72`. « Les cartes de la saison sont tirées. », puis chaque carte en cours avec son effet, une fois |
+| Mineur 7 : `poser` une carte déjà conjurée | `f513314`. La commande dit « déjà conjurée cette saison » et ne pose rien |
+| Impressions 3 à 6 : le premier message parle de râteliers | `93d7b86`. Un monde neuf commence par « Premier jour : trouvez à boire, un abri et un lit… » ; l'avis de l'élevage attend la première bête menée, apprivoisée, nourrie ou logée du joueur. « La faveur reste simple » et « Aucune halte » s'expliquent mieux au carnet |
+| Igloo à cave profonde | `46feccd`. S'il n'y a plus de coffre autour, la cave se regarde au passage suivant, cinq secondes plus tard, jusqu'à 64 blocs plus bas, dans la seule construction : jamais les deux recherches au même tic. Le coffre marqué vient donc cinq secondes plus tard |
+| Un tic à 72 ms pendant une recherche | `609fff3`. Une construction toutes les cinq tics ; après un appel de plus de 10 ms, un tic de pause pour 2 ms prises, 60 au plus. Le journal dit le nombre d'appels, leur durée et le plus long. Un appel lent reste lent : il ne se coupe pas. Rien ne prouve encore que la recherche soit la cause du tic |
+
+Choix et limites :
+
+- Un champ semé avant cette version, à plus de 64 blocs de la maison, passe pour « un champ voisin » tant que rien n'y est ressemé.
+- L'avis de l'élevage se dit une fois aussi au joueur d'un ancien monde, à la première de ses bêtes qu'il approche.
+- Une bête épargnée reste sensible à la tempête et aux naissances sous la faveur des portées doubles.
+- La seconde ruche posée chez soi sans effet ni message (K1), non cherchée à l'essai, n'a pas été reprise.
+
+### À revoir en jeu après le troisième essai
+
+| Essai | Résultat attendu |
+|---|---|
+| Monde neuf, saison sans épreuve | L'accueil d'abord, puis « Les cartes de la saison sont tirées. », la faveur et son effet, le carnet ; rien sur les bêtes |
+| Mettre une vache en laisse ce jour-là | L'avis de l'élevage, une fois |
+| Un chat, un cheval sellé et 10 vaches, `poser mouches troupeau`, commencer, `/time add 24000` cinq fois | Le chat et le cheval intacts ; une ligne pour plusieurs vaches, au plus toutes les cinq minutes |
+| Un champ de village l'hiver, loin de chez soi ; puis un champ semé de sa main au même endroit | ★ « un champ voisin » ; puis « vos plants » |
+| `poser noir`, commencer, onglet Cartes ; deux jours sans lumière | « Risque : … », « Pas atteint », puis « Vous en êtes atteint » |
+| `/survie cartes conjurer ruches`, puis `poser ruches` | « déjà conjurée cette saison » |
+| Page Route avant tout lit | « Pas encore de maison… » |
+| Igloo dont le coffre est à plus de 32 blocs sous l'entrée | ★ Aucun coffre marqué ; relique dans le coffre de la cave |
+| `poser disette loups grippe`, `/tick query` pendant la recherche, puis le journal | « lieux cherchés en … appels … le plus long … ms » ; un tic long au plus par pause |
+
 ## À vérifier en jeu
 
 ★ : repose sur un crochet ou une lecture jamais éprouvés.
