@@ -374,7 +374,9 @@ fn prevenir(h: &mut dyn ServerHost, e: &Evenement) {
                 && let Some(c) = m.trouver(id).filter(|c| !c.levee())
             {
                 for j in joueurs(h) {
-                    if !joueur_connu(j.uuid()).is_some_and(|s| s.conjuree(id)) {
+                    // À qui n'a pas encore lu cette main, le présage la dira avec son effet, une seule fois.
+                    let connue = |s: Arc<CartesJoueur>| s.presage_dit.is_some_and(|d| d >= c.saison) && !s.conjuree(id);
+                    if joueur_connu(j.uuid()).is_some_and(connue) {
                         dire_le_debut(h, j, c);
                     }
                 }
@@ -593,14 +595,16 @@ fn finir_le_tirage(h: &mut dyn ServerHost, level: LevelRef, t: Tirage) {
     serveur::journal(&format!("cartes : main de la saison {} : {}", t.saison, ids.join(", ")));
     let saison = t.saison;
     modifier_monde(|m| m.ranger(saison, t.main));
-    // Une main qui en remplace une autre (commande, calendrier déplacé) s'annonce aussi ; `journee`
-    // l'expose d'abord si son présage est passé. Sinon, elle attend son jour sans rien redire.
-    journee(h, level);
-    if monde().is_some_and(|m| m.en_jeu.iter().any(|c| c.saison == saison && c.exposee)) {
+    // Une main qui en remplace une autre (commande, calendrier déplacé) s'annonce aussi, si son présage est passé :
+    // `journee` l'expose et la commence, et chacun lit à sa seconde les cartes tirées, puis leurs effets. Sinon, elle
+    // attend son jour sans rien redire.
+    let (jour, jps) = aujourd_hui();
+    if monde().is_some_and(|m| jour >= m.jour_du_presage(saison, jps)) {
         for j in joueurs(h) {
             modifier_joueur(h, j.uuid(), |j| j.presage_dit = None);
         }
     }
+    journee(h, level);
 }
 
 /// Lance le tirage de la main d'une saison absolue. `essai` change la main (`/survie cartes tirer`). `paisible` : les
@@ -824,8 +828,14 @@ fn dire_le_presage(h: &mut dyn ServerHost, joueur: PlayerRef, m: &CartesMonde) {
     let mut main: Vec<&CarteEnJeu> = m.en_jeu.iter().filter(|c| c.saison == saison && c.exposee).collect();
     main.sort_by_key(|c| c.genre());
     let mal = main.iter().any(|c| c.genre().is_some_and(Genre::mal));
+    let conjuree = |id: &str| joueur_connu(joueur.uuid()).is_some_and(|j| j.conjuree(id));
     for c in main {
         let Some(g) = c.genre() else { continue };
+        // Déjà en cours : l'annonce de son effet la nomme, sans la redire dans la liste.
+        if c.en_cours() && !conjuree(&c.id) {
+            dire_le_debut(h, joueur, c);
+            continue;
+        }
         let genre = eau::message(&format!("cartes_genre_{}", g.cle()), vec![]);
         eau::ecrire(h, joueur, "cartes_presage_ligne", vec![genre, nom(&c.id)]);
     }
