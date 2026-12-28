@@ -2822,7 +2822,7 @@ MESSAGES_CARTES = {
     "cartes_etat_conjuree": ("Conjurée", "Lifted"),
     "cartes_etat_demain": ("Commence demain", "Starts tomorrow"),
     "cartes_etat_dans": ("Commence dans %s jours", "Starts in %s days"),
-    "cartes_etat_reste": ("En cours, jours restants : %s", "In effect, days left: %s"),
+    "cartes_etat_reste": ("En cours. %s", "In effect. %s"),
     "cartes_titre_effet": ("L'effet", "Effect"),
     "cartes_titre_quand": ("Ce qui la déclenche", "What sets it off"),
     "cartes_titre_parade": ("La parade", "How to cope"),

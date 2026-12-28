@@ -1005,7 +1005,7 @@
   "message.realistic_survival.cartes_etat_conjuree": "Lifted",
   "message.realistic_survival.cartes_etat_demain": "Starts tomorrow",
   "message.realistic_survival.cartes_etat_dans": "Starts in %s days",
-  "message.realistic_survival.cartes_etat_reste": "In effect, days left: %s",
+  "message.realistic_survival.cartes_etat_reste": "In effect. %s",
   "message.realistic_survival.cartes_titre_effet": "Effect",
   "message.realistic_survival.cartes_titre_quand": "What sets it off",
   "message.realistic_survival.cartes_titre_parade": "How to cope",

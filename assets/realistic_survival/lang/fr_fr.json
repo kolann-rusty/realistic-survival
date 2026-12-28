@@ -1005,7 +1005,7 @@
   "message.realistic_survival.cartes_etat_conjuree": "Conjurée",
   "message.realistic_survival.cartes_etat_demain": "Commence demain",
   "message.realistic_survival.cartes_etat_dans": "Commence dans %s jours",
-  "message.realistic_survival.cartes_etat_reste": "En cours, jours restants : %s",
+  "message.realistic_survival.cartes_etat_reste": "En cours. %s",
   "message.realistic_survival.cartes_titre_effet": "L'effet",
   "message.realistic_survival.cartes_titre_quand": "Ce qui la déclenche",
   "message.realistic_survival.cartes_titre_parade": "La parade",

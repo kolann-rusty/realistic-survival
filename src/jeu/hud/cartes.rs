@@ -239,7 +239,9 @@ pub fn lignes_effet(c: &CarteVue, seule: bool, jour: i64, l: &Langue, lire: Lire
         let reste = (c.debut - jour).max(1);
         if reste == 1 { l.texte("cartes_etat_demain") } else { l.remplir("cartes_etat_dans", &[&reste.to_string()]) }
     } else {
-        l.remplir("cartes_etat_reste", &[&(c.fin - jour).max(1).to_string()])
+        // Le même compte que la page Saison : les jours après celui-ci.
+        let reste = u32::try_from(c.fin - jour - 1).unwrap_or(0);
+        l.remplir("cartes_etat_reste", &[&super::textes::encore_des_jours(reste, l)])
     };
     t.bloc(&etat, if c.conjuree { OR } else { g::PARCHEMIN }, false);
     t.partie(&l.texte("cartes_titre_effet"), champ(lire, &c.id, "effet"));
@@ -585,6 +587,20 @@ mod tests {
         assert!(texte.contains("Rang II : 22,5 °C de moins, au lieu de 15"), "{texte}");
         let rats = CarteVue { conjurations: 2, ..vue_de("rats") };
         assert!(joint(&lignes_effet(&rats, false, 84, &l, &lire, &mesure)).contains("Rang III : effets doublés"));
+    }
+
+    #[test]
+    fn la_carte_en_cours_compte_les_jours_comme_la_saison() {
+        let l = essais::francais();
+        let t = essais::table("fr_fr");
+        let lire = |cle: &str| t.get(cle).cloned();
+        let c = CarteVue { commencee: true, debut: 84, ..vue_de("grippe") };
+        let texte = |c: &CarteVue, jour| joint(&lignes_effet(c, false, jour, &l, &lire, &mesure));
+        // Le jour 22 sur 28 : la page Saison dit « Encore 6 jours ».
+        let page = super::super::textes::entete_saison(&crate::domaine::saisons::date(105, 0.5, 28), &l).1.replace('\u{a0}', " ");
+        assert_eq!(page, "Encore 6 jours");
+        assert!(texte(&c, 105).contains(&format!("En cours. {page}")), "{}", texte(&c, 105));
+        assert!(texte(&c, 111).contains("Dernier jour"));
     }
 
     #[test]
