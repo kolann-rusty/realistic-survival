@@ -1537,7 +1537,7 @@
   "message.realistic_survival.route_froid": "No wood left at home: you will find it cold.",
   "message.realistic_survival.route_plat_chaud": "Hot meal: +%s °C against the cold, %s min left.",
   "message.realistic_survival.route_quatre": "Four food groups: mining +%s%%, %s min left.",
-  "message.realistic_survival.route_haltes": "Camps, on foot from home:",
+  "message.realistic_survival.route_haltes": "Camps, from home:",
   "message.realistic_survival.route_halte": "%s, %s: %s d",
   "message.realistic_survival.route_haltes_autres": "and %s more.",
   "message.realistic_survival.route_aucune_halte": "No camp yet: far from home, pitch a tent or unroll a sleeping bag, with a fire or a chest.",
@@ -1786,5 +1786,8 @@
   "message.realistic_survival.cmd_automne_paisible": "The world is on Peaceful: the pillagers do not come.",
   "message.realistic_survival.retour_pret_ou": "Your compass points home: %s.",
   "message.realistic_survival.retour_demenage": "If you have moved, place the lodestone in your new home.",
-  "message.realistic_survival.hud_sur_20_court": "%s/20"
+  "message.realistic_survival.hud_sur_20_court": "%s/20",
+  "message.realistic_survival.route_haltes_autres_1": "and %s more.",
+  "message.realistic_survival.route_haltes_au_carnet": "%s camps noted.",
+  "message.realistic_survival.route_haltes_au_carnet_1": "%s camp noted."
 }

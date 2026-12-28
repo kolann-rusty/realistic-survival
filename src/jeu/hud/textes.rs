@@ -376,6 +376,28 @@ pub enum Bloc {
     Glyphes(Vec<(Glyphe, String)>),
     Espace(f32),
     Action(String),
+    Liste(Liste),
+}
+
+/// Une liste qui se raccourcit quand la page est pleine, sans perdre une ligne en silence.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Liste {
+    pub titre: String,
+    /// Toutes ses lignes, la plus utile d'abord.
+    pub lignes: Vec<String>,
+    /// Celles qui s'écrivent.
+    pub vues: usize,
+    /// Ce qui se dit de `k` lignes cachées, à la place `k` ; toutes cachées, ce texte remplace aussi le titre.
+    pub autres: Vec<String>,
+}
+
+impl Liste {
+    pub fn textes(&self) -> Vec<String> {
+        let cachees = self.lignes.len().saturating_sub(self.vues);
+        let titre = (self.vues > 0).then_some(&self.titre);
+        let reste = self.autres.get(cachees).filter(|_| cachees > 0);
+        titre.into_iter().chain(self.lignes.iter().take(self.vues)).chain(reste).cloned().collect()
+    }
 }
 
 /// Une page du carnet : ce qui dit l'état du joueur, les règles générales (retirées depuis la fin
@@ -861,6 +883,7 @@ mod tests {
                 let t = match b {
                     Bloc::Texte(t) | Bloc::Action(t) => t,
                     Bloc::Glyphes(g) => g.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>().join(" "),
+                    Bloc::Liste(l) => l.textes().join(" "),
                     Bloc::Espace(_) => continue,
                 };
                 assert!(!t.chars().any(|c| "éèêàâçôûù".contains(c)), "{t}");

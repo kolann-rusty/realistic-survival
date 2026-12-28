@@ -1537,7 +1537,7 @@
   "message.realistic_survival.route_froid": "Plus de bois à la maison : vous la retrouverez froide.",
   "message.realistic_survival.route_plat_chaud": "Plat chaud : +%s °C contre le froid, encore %s min.",
   "message.realistic_survival.route_quatre": "Quatre groupes : minage +%s %%, encore %s min.",
-  "message.realistic_survival.route_haltes": "Haltes, à pied depuis la maison :",
+  "message.realistic_survival.route_haltes": "Haltes, de la maison :",
   "message.realistic_survival.route_halte": "%s, %s : %s j",
   "message.realistic_survival.route_haltes_autres": "et %s autres.",
   "message.realistic_survival.route_aucune_halte": "Aucune halte : loin de chez vous, montez une tente ou déroulez un sac, avec un feu ou un coffre.",
@@ -1786,5 +1786,8 @@
   "message.realistic_survival.cmd_automne_paisible": "Le monde est en Paisible : les pillards ne viennent pas.",
   "message.realistic_survival.retour_pret_ou": "Votre boussole montre la maison : %s.",
   "message.realistic_survival.retour_demenage": "Si vous avez déménagé, posez la magnétite dans la nouvelle maison.",
-  "message.realistic_survival.hud_sur_20_court": "%s/20"
+  "message.realistic_survival.hud_sur_20_court": "%s/20",
+  "message.realistic_survival.route_haltes_autres_1": "et %s autre.",
+  "message.realistic_survival.route_haltes_au_carnet": "%s haltes notées.",
+  "message.realistic_survival.route_haltes_au_carnet_1": "%s halte notée."
 }

@@ -476,13 +476,14 @@ fn lignes_du_bloc(b: &Bloc, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<String> {
     match b {
         Bloc::Texte(t) => places::couper(t, LIGNE_L, |s| mesure(s, false)),
         Bloc::Action(t) => places::couper(t, LIGNE_L - 7.0, |s| mesure(s, true)),
+        Bloc::Liste(l) => l.textes().iter().flat_map(|t| places::couper(t, LIGNE_L, |s| mesure(s, false))).collect(),
         Bloc::Glyphes(_) | Bloc::Espace(_) => Vec::new(),
     }
 }
 
 fn hauteur_du_bloc(b: &Bloc, mesure: &dyn Fn(&str, bool) -> f32) -> f32 {
     match b {
-        Bloc::Texte(_) | Bloc::Action(_) => 10.0 * lignes_du_bloc(b, mesure).len() as f32,
+        Bloc::Texte(_) | Bloc::Action(_) | Bloc::Liste(_) => 10.0 * lignes_du_bloc(b, mesure).len() as f32,
         Bloc::Glyphes(l) => 11.0 * l.len() as f32,
         Bloc::Espace(e) => *e,
     }
@@ -495,7 +496,8 @@ fn hauteur(sections: &[&[Bloc]], mesure: &dyn Fn(&str, bool) -> f32) -> f32 {
 }
 
 /// Pose la page entre `y0` et `y_max` : l'état, les règles générales, puis les actions. Tant que
-/// tout ne tient pas, les règles générales partent depuis la fin, puis l'état ; les actions restent.
+/// tout ne tient pas, les règles générales partent depuis la fin, puis l'état ; les actions restent. Une liste se
+/// raccourcit d'abord ; il en reste une ligne, puis son seul compte, qui part en dernier.
 pub fn disposer(page: &Page, y0: f32, y_max: f32, mesure: &dyn Fn(&str, bool) -> f32) -> Vec<Trace> {
     let mut blocs = page.blocs.clone();
     let mut regles = page.regles.clone();
@@ -504,8 +506,18 @@ pub fn disposer(page: &Page, y0: f32, y_max: f32, mesure: &dyn Fn(&str, bool) ->
     while hauteur(&[&blocs, &regles, &actions], mesure) > dispo && !regles.is_empty() {
         regles.pop();
     }
-    while hauteur(&[&blocs, &regles, &actions], mesure) > dispo && !blocs.is_empty() {
-        blocs.pop();
+    while hauteur(&[&blocs, &regles, &actions], mesure) > dispo {
+        if let Some(l) = blocs.iter_mut().find_map(|b| if let Bloc::Liste(l) = b { Some(l) } else { None }.filter(|l| l.vues > 1)) {
+            l.vues -= 1;
+            continue;
+        }
+        let n = blocs.len();
+        match blocs.last_mut() {
+            Some(Bloc::Liste(l)) if l.vues > 0 => l.vues = 0,
+            Some(Bloc::Liste(_)) if n > 1 => drop(blocs.remove(n - 2)),
+            Some(_) => drop(blocs.pop()),
+            None => break,
+        }
     }
     let mut traces = Vec::new();
     let mut y = y0;
@@ -520,7 +532,7 @@ pub fn disposer(page: &Page, y0: f32, y_max: f32, mesure: &dyn Fn(&str, bool) ->
         premiere = false;
         for b in section.iter() {
             match b {
-                Bloc::Texte(_) => {
+                Bloc::Texte(_) | Bloc::Liste(_) => {
                     for l in lignes_du_bloc(b, mesure) {
                         traces.push(Trace::Texte { y, texte: l, gras: false });
                         y += 10.0;
