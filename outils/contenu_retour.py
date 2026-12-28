@@ -309,7 +309,7 @@ MESSAGES = {
                             "Return: the lodestone is in place, the compass is missing."),
     "cmd_boussole_manque": ("Retour : il manque la magnétite, la boussole, ou les deux.",
                             "Return: the lodestone, the compass, or both are missing."),
-    "cmd_boussole_maison": ("Magnétite en %s %s %s, à %s blocs, au %s.", "Lodestone at %s %s %s, %s blocks away, %s."),
+    "cmd_boussole_maison": ("Magnétite en %s %s %s, à %s blocs, %s.", "Lodestone at %s %s %s, %s blocks away, %s."),
     "cmd_boussole_suivie": ("Une boussole perdue sera remplacée au lever du jour, une fois par saison.",
                              "A lost compass will be replaced at sunrise, once per season."),
     "cmd_boussole_pas_suivie": ("Aucun présage encore : /survie boussole donner fait comme un présage.",

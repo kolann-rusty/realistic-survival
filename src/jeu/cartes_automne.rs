@@ -1476,7 +1476,7 @@ fn envoyer(h: &mut dyn ServerHost, ici: LevelRef, joueur: PlayerRef, maison: [i3
     }
     let (dx, dz) = (f64::from(d[0] - maison[0]), f64::from(d[2] - maison[2]));
     let vers = [f64::from(maison[0]) + dx * 2.0, f64::from(d[1]), f64::from(maison[2]) + dz * 2.0];
-    let dir = eau::message(&format!("cartes_dir_{}", geo::DIRECTIONS[usize::from(geo::direction(maison, d))]), vec![]);
+    let dir = lieux::au_nord(maison, d);
     joueur.play_sound(h, "minecraft:event.raid.horn", SoundSource::Hostile, 1.0, 1.0);
     prevenir_pres(h, ici, maison, "automne_pillards_arrivent", vec![dir]);
     serveur::journal(&format!("pillards : {} partent de {d:?} vers {maison:?}", membres.len()));
@@ -1812,7 +1812,7 @@ fn reveler(h: &mut dyn ServerHost, ici: LevelRef, m: &CartesMonde) {
         let connu = |p: [i32; 3]| m.en_jeu.iter().flat_map(|c| c.lieux.iter().flatten()).any(|l| geo::distance(l.pos, p) < 200.0);
         if let Some(l) = trouve.filter(|l| !connu(l.pos)) {
             let blocs = nombre(geo::distance(origine, l.pos).round() as i32);
-            let dir = eau::message(&format!("cartes_dir_{}", geo::DIRECTIONS[usize::from(geo::direction(origine, l.pos))]), vec![]);
+            let dir = lieux::au_nord(origine, l.pos);
             let args = vec![lieux::nom_du_lieu(&l.id, true), dir, blocs];
             serveur::journal(&format!("bon cap : {} en {:?}", l.id, l.pos));
             if cartes::noter_le_lieu("boncap", l) {

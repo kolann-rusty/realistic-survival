@@ -26,7 +26,6 @@ use crate::domaine::lieux as geo;
 use crate::domaine::maladie::Symptomes;
 use crate::domaine::meteo::{Ciel, Hasard, MeteoJour};
 use crate::domaine::nutrition;
-use crate::domaine::retour::cap;
 use crate::domaine::voyage::RAYON_SANS_FEU;
 use crate::jeu::etat::{self, Garde, HIVER_BETE, HIVER_JOUEUR, HIVER_MONDE, HIVER_VOILE, JOUEUR};
 use crate::jeu::cartes::progres;
@@ -181,10 +180,10 @@ fn au_lieu(h: &dyn Host, joueur: PlayerRef, id: &str, voie: Voie) -> bool {
     lieux::pres_du_lieu(h, joueur, id, voie) == Some(0.0)
 }
 
-/// « au nord-est », vu du joueur.
+/// « au nord-est », « à l'est », vu du joueur.
 fn direction(h: &dyn Host, joueur: PlayerRef, vers: [i32; 3]) -> Text {
     let ici = joueur.entity().block_position(h).unwrap_or(vers);
-    eau::message(cap(ici, vers).cle(), vec![])
+    lieux::au_nord(ici, vers)
 }
 
 /// Les entités à `r` blocs à plat et `dy` en hauteur de `centre`, chunks chargés seulement.

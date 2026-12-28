@@ -848,7 +848,7 @@ pub fn lignes_etat(host: &mut dyn ServerHost, joueur: PlayerRef) -> Vec<Text> {
         let entier = |v: i32| Text::literal(v.to_string());
         l.push(message(
             "cmd_boussole_maison",
-            vec![entier(p[0]), entier(p[1]), entier(p[2]), nombre_texte(distance(ici, p), 0), message(cap(ici, p).cle(), vec![])],
+            vec![entier(p[0]), entier(p[1]), entier(p[2]), nombre_texte(distance(ici, p), 0), crate::jeu::lieux::au_nord(ici, p)],
         ));
     }
     l.push(message(if e.suivi { "cmd_boussole_suivie" } else { "cmd_boussole_pas_suivie" }, vec![]));
