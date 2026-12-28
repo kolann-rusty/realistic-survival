@@ -2192,6 +2192,36 @@ fn prevenir_l_eleveur(host: &mut dyn ServerHost, ent: mod_api::EntityRef, level:
     eau::ecrire(host, joueur, "bete_souffre", vec![nom, causes_en_mots(causes)]);
 }
 
+/// L'état d'une bête en une ligne, au-dessus de la barre : le stress et ses causes, puis ce qu'elle supporte. La ligne
+/// ne se replie pas : plus elle a de causes, moins elle en dit du reste (420 px, un écran de 1280 × 720).
+fn ligne_de_la_bete(stress: f32, causes: u8, espece: &elevage::Espece, confort_bas: f32, grace: bool) -> Text {
+    let degres = |cle: &str, bas: f32, haut: f32| eau::message(cle, vec![Text::literal(format!("{bas:.0}")), Text::literal(format!("{haut:.0}"))]);
+    let points = Text::literal(format!("{stress:.0}"));
+    let etat = match (stress >= 1.0, causes) {
+        (false, 0) => eau::message("bete_calme", vec![]),
+        (true, 0) => eau::message("bete_se_calme", vec![points]),
+        // Une cause vient d'apparaître, ou la grâce des premiers jours la retient encore.
+        (false, _) => eau::message("bete_encore_calme", vec![causes_en_mots(causes)]),
+        (true, _) => eau::message("bete_stressee", vec![points, causes_en_mots(causes)]),
+    };
+    let mut parties = vec![etat];
+    let n = causes.count_ones();
+    if espece.cave {
+        if n <= 1 {
+            parties.push(eau::message("bete_des_caves", vec![]));
+        }
+    } else if n <= 2 {
+        parties.push(degres("bete_confort", confort_bas, espece.confort_haut));
+        if n <= 1 && !grace {
+            parties.push(degres("bete_survie", espece.survie_bas, espece.survie_haut));
+        }
+    }
+    if grace && n <= 1 && !espece.cave {
+        parties.push(eau::message("bete_en_grace", vec![]));
+    }
+    crate::jeu::format::joindre(parties, " · ")
+}
+
 /// Accroupi, main droite vide, un clic droit sur une bête dit son état et ses causes de stress, et
 /// sa plage de confort (E1). L'hiver, sa nourriture tendue la nourrit pour la journée (A1). Vrai si
 /// le clic s'arrête là.
@@ -2214,31 +2244,10 @@ pub fn bete_cliquee(host: &mut dyn ServerHost, player: PlayerRef, id: i32, kind:
         None if player.entity().is_shift_key_down(host).unwrap_or(false)
             && crate::jeu::bouilloire::main_nue(host, player, main, stack) =>
         {
-            let etat = if b.stress < 1.0 && b.causes == 0 {
-                eau::message("bete_calme", vec![])
-            } else if b.causes == 0 {
-                eau::message("bete_se_calme", vec![Text::literal(format!("{:.0}", b.stress))])
-            } else {
-                eau::message("bete_stressee", vec![Text::literal(format!("{:.0}", b.stress)), causes_en_mots(b.causes)])
-            };
             // Un mouton tondu l'hiver dit la plage qui compte pour lui.
             let tondu = crate::jeu::produits::tondu_l_hiver(host, ent, kind);
             let confort_bas = elevage::confort_bas(&espece, date_du_jour().0.saison, tondu);
-            let plage = if espece.cave {
-                eau::message("bete_des_caves", vec![])
-            } else {
-                eau::message(
-                    "bete_plage",
-                    vec![
-                        Text::literal(format!("{confort_bas:.0}")),
-                        Text::literal(format!("{:.0}", espece.confort_haut)),
-                        Text::literal(format!("{:.0}", espece.survie_bas)),
-                        Text::literal(format!("{:.0}", espece.survie_haut)),
-                    ],
-                )
-            };
-            let grace = if elevage_en_grace() { Text::literal(" · ").append(eau::message("bete_en_grace", vec![])) } else { Text::literal("") };
-            crate::jeu::eau::barre(host, player, etat.append(Text::literal(" · ")).append(plage).append(grace));
+            crate::jeu::eau::barre(host, player, ligne_de_la_bete(b.stress, b.causes, &espece, confort_bas, elevage_en_grace()));
             true
         }
         Some(s) => {
@@ -2610,6 +2619,34 @@ mod tests {
         assert!(!soin_refuse(entite, 4.0), "une potion passe toujours");
         ralentir_regeneration(entite, uuid, false);
         assert!(!soin_refuse(entite, 1.0));
+    }
+
+    #[test]
+    fn la_ligne_d_une_bete_tient_a_l_ecran_et_ne_dit_pas_stress_zero() {
+        use crate::jeu::hud::dessin::police;
+        use crate::jeu::langue::essais::{rendre, table};
+        let (fr, en) = (table("fr_fr"), table("en_us"));
+        let vache = elevage::espece("minecraft:cow").unwrap();
+        let ligne = |stress, causes, langue| rendre(&ligne_de_la_bete(stress, causes, &vache, vache.confort_bas, false), langue).replace('\u{a0}', " ");
+        // L'essai du 28/12 disait « Stressée (0 sur 100) : toux ».
+        assert!(ligne(0.0, elevage::CAUSE_TOUX, &fr).starts_with("Encore calme : toux · confort"));
+        assert!(ligne(0.0, elevage::CAUSE_TOUX, &en).starts_with("Still calm: cough · comfort"));
+        assert!(ligne(45.0, elevage::CAUSE_FROID, &fr).starts_with("Stress 45/100 : froid · confort"));
+        assert!(ligne(45.0, 0, &fr).starts_with("Stress 45/100, en baisse"));
+        let mut n = 0;
+        for langue in [&fr, &en] {
+            for kind in ["cow", "sheep", "goat", "pig", "chicken", "rabbit", "horse", "mule", "llama", "camel", "bee", "axolotl"] {
+                let Some(e) = elevage::espece(&format!("minecraft:{kind}")) else { continue };
+                for causes in (0..64u8).filter(|c| c & 3 != 3) {
+                    for (stress, grace) in [(0.0, true), (0.0, false), (100.0, true), (100.0, false)] {
+                        let t = rendre(&ligne_de_la_bete(stress, causes, &e, e.confort_bas - 10.0, grace), langue);
+                        assert!(police(&t, false) <= 420.0, "{} px : {t}", police(&t, false));
+                        n += 1;
+                    }
+                }
+            }
+        }
+        assert!(n > 2_000, "{n}");
     }
 
     #[test]

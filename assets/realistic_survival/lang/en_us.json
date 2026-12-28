@@ -272,10 +272,9 @@
   "message.realistic_survival.elevage_grace_1": "Husbandry: cold, heat and winter hunger will count for animals in %s day. Fill hay racks and bedding.",
   "message.realistic_survival.bete_calme": "Calm",
   "message.realistic_survival.bete_se_calme": "Stress %s/100, easing",
-  "message.realistic_survival.bete_stressee": "Stressed (%s/100): %s",
-  "message.realistic_survival.bete_plage": "comfortable from %s to %s °C, survives from %s to %s °C",
+  "message.realistic_survival.bete_stressee": "Stress %s/100: %s",
   "message.realistic_survival.bete_des_caves": "cave creature: no season, no sky",
-  "message.realistic_survival.bete_en_grace": "first days' grace",
+  "message.realistic_survival.bete_en_grace": "days of grace",
   "message.realistic_survival.bete_nourrie": "Fed for the day.",
   "message.realistic_survival.bete_souffre": "%s is suffering (%s): it is losing health.",
   "message.realistic_survival.cause_froid": "cold",
@@ -1789,5 +1788,8 @@
   "message.realistic_survival.hud_sur_20_court": "%s/20",
   "message.realistic_survival.route_haltes_autres_1": "and %s more.",
   "message.realistic_survival.route_haltes_au_carnet": "%s camps noted.",
-  "message.realistic_survival.route_haltes_au_carnet_1": "%s camp noted."
+  "message.realistic_survival.route_haltes_au_carnet_1": "%s camp noted.",
+  "message.realistic_survival.bete_encore_calme": "Still calm: %s",
+  "message.realistic_survival.bete_confort": "comfort %s to %s °C",
+  "message.realistic_survival.bete_survie": "survival %s to %s °C"
 }
