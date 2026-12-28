@@ -282,7 +282,7 @@ pub fn almanach_complet(conjurations: &dyn Fn(&str) -> u32) -> bool {
 /// La page « Route » d'un joueur, gardée avec lui et copiée à son client.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Route {
-    /// La maison d'où se comptent les directions.
+    /// La maison que le joueur s'est donnée (magnétite ou lit), d'où se comptent les directions ; `None` : pas encore.
     pub maison: Option<[i32; 3]>,
     pub haltes: Vec<Halte>,
     pub releve: Option<Releve>,

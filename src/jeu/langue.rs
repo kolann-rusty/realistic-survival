@@ -192,6 +192,7 @@ pub const CLES_CLIENT: &[&str] = &[
     "route_releve_hier",
     "route_releve_le",
     "route_maison_inconnue",
+    "route_sans_maison",
     "route_froid",
     "route_plat_chaud",
     "route_quatre",

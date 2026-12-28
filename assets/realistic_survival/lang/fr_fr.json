@@ -1539,7 +1539,7 @@
   "message.realistic_survival.route_haltes": "Haltes, de la maison :",
   "message.realistic_survival.route_halte": "%s, %s : %s j",
   "message.realistic_survival.route_haltes_autres": "et %s autres.",
-  "message.realistic_survival.route_aucune_halte": "Aucune halte : loin de chez vous, montez une tente ou déroulez un sac, avec un feu ou un coffre.",
+  "message.realistic_survival.route_aucune_halte": "Aucune halte notée. Une halte, c'est un campement loin de chez vous : une tente ou un sac, avec un feu ou un coffre.",
   "message.realistic_survival.route_bilan": "An %s : %s jours, épreuves conjurées %s, traversées %s, bêtes perdues %s.",
   "message.realistic_survival.route_bilan_vivres": "Au printemps, il restait %s jours de vivres.",
   "message.realistic_survival.route_regle_quatre": "Les quatre groupes dans la journée : minage +%s %%, %s min.",
@@ -1829,5 +1829,6 @@
   "message.realistic_survival.cartes_pas_atteint": "Pas atteint",
   "message.realistic_survival.cartes_risque": "Risque : %3$s « %1$s » est là : %2$s",
   "message.realistic_survival.cartes_est_la": "« %s » est là : %s",
-  "message.realistic_survival.cmd_cartes_deja_conjuree": "« %s » : déjà conjurée cette saison. Posez d'abord une autre main, ou attendez la saison suivante."
+  "message.realistic_survival.cmd_cartes_deja_conjuree": "« %s » : déjà conjurée cette saison. Posez d'abord une autre main, ou attendez la saison suivante.",
+  "message.realistic_survival.route_sans_maison": "Pas encore de maison : dormez dans un lit ou reliez une boussole."
 }

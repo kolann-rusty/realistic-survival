@@ -1539,7 +1539,7 @@
   "message.realistic_survival.route_haltes": "Camps, from home:",
   "message.realistic_survival.route_halte": "%s, %s: %s d",
   "message.realistic_survival.route_haltes_autres": "and %s more.",
-  "message.realistic_survival.route_aucune_halte": "No camp yet: far from home, pitch a tent or unroll a sleeping bag, with a fire or a chest.",
+  "message.realistic_survival.route_aucune_halte": "No camp noted. A camp, far from home, is a tent or a sleeping bag with a fire or a chest.",
   "message.realistic_survival.route_bilan": "Year %s: %s days, trials lifted %s, endured %s, animals lost %s.",
   "message.realistic_survival.route_bilan_vivres": "In spring, %s days of food were left.",
   "message.realistic_survival.route_regle_quatre": "All four food groups in a day: mining +%s%%, %s min.",
@@ -1829,5 +1829,6 @@
   "message.realistic_survival.cartes_pas_atteint": "You do not have it",
   "message.realistic_survival.cartes_risque": "Risk: %3$s “%1$s” is here: %2$s",
   "message.realistic_survival.cartes_est_la": "“%s” is here: %s",
-  "message.realistic_survival.cmd_cartes_deja_conjuree": "“%s”: already lifted this season. Deal another hand first, or wait for the next season."
+  "message.realistic_survival.cmd_cartes_deja_conjuree": "“%s”: already lifted this season. Deal another hand first, or wait for the next season.",
+  "message.realistic_survival.route_sans_maison": "No home yet: sleep in a bed or bind a compass."
 }
