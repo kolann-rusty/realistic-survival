@@ -841,14 +841,17 @@ fn relever_la_maison(h: &mut dyn ServerHost, joueur: PlayerRef) {
 
 // ---------------------------------------------------------------- climat d'un lieu lointain
 
-/// Par lieu : son biome, et la nuit calculée pour un jour du calendrier.
-type Nuits = HashMap<[i32; 3], (Option<String>, i64, Option<i32>)>;
+/// Par lieu : son biome, et la nuit calculée pour un jour du calendrier et l'écart des cartes, au degré près.
+type Nuits = HashMap<[i32; 3], (Option<String>, (i64, i32), Option<i32>)>;
 static NUITS: Mutex<Option<Nuits>> = Mutex::new(None);
 
 /// La nuit qui attend le voyageur à ce lieu en cette saison, en °C. Rien ne se charge : le biome d'une construction se
-/// demande au générateur du monde, une fois par lieu ; la nuit se recalcule une fois par jour.
+/// demande au générateur du monde, une fois par lieu ; la nuit se recalcule une fois par jour, et quand le grand hiver ou
+/// la canicule gagne ou perd un degré.
 pub fn nuit_au_lieu(h: &dyn Host, lieu: &Lieu) -> Option<i32> {
-    let jour = etat::monde().jour();
+    let m = etat::monde();
+    let carte = if m.meteo.carte.is_finite() { m.meteo.carte } else { 0.0 };
+    let jour = (m.jour(), carte.round() as i32);
     let connu = verrou(&NUITS).as_ref().and_then(|n| n.get(&lieu.pos).cloned());
     if let Some((_, j, nuit)) = &connu
         && *j == jour
@@ -867,9 +870,8 @@ pub fn nuit_au_lieu(h: &dyn Host, lieu: &Lieu) -> Option<i32> {
     let nuit = biome.as_ref().and_then(|b| {
         let r = etat::reglages();
         let p = level.biome_properties(h, b)?;
-        let m = etat::monde();
         let (date, _) = serveur::date_et_meteo(&m, &r);
-        let t = regles::nuit_du_biome(b, p.temperature, p.downfall, &date, m.ciel_du_jour(), &r);
+        let t = regles::nuit_du_biome(b, p.temperature, p.downfall, &date, m.ciel_du_jour(), carte, &r);
         t.is_finite().then(|| t.round() as i32)
     });
     let mut g = verrou(&NUITS);
