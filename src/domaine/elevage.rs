@@ -149,6 +149,19 @@ pub fn est_du_betail(kind: &str) -> bool {
     espece(kind).is_some_and(|e| e.fourrage != Fourrage::Aucun)
 }
 
+/// Un lot de bêtes par espèce, la plus nombreuse d'abord, pour le dire en une ligne : « 3 vaches et 1 mouton ».
+pub fn compter_par_espece<'a>(kinds: impl IntoIterator<Item = &'a str>) -> Vec<(&'a str, usize)> {
+    let mut comptes: Vec<(&str, usize)> = Vec::new();
+    for k in kinds {
+        match comptes.iter_mut().find(|(c, _)| *c == k) {
+            Some((_, n)) => *n += 1,
+            None => comptes.push((k, 1)),
+        }
+    }
+    comptes.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    comptes
+}
+
 /// Les bêtes de bât, seules à pouvoir porter un coffre.
 pub fn porte_un_coffre(kind: &str) -> bool {
     matches!(kind, "minecraft:donkey" | "minecraft:mule" | "minecraft:llama" | "minecraft:trader_llama")
@@ -1148,6 +1161,13 @@ mod tests {
         for kind in ["minecraft:cat", "minecraft:wolf", "minecraft:parrot", "minecraft:fox", "minecraft:bee", "minecraft:villager"] {
             assert!(!est_du_betail(kind), "{kind}");
         }
+    }
+
+    #[test]
+    fn un_lot_se_compte_par_espece() {
+        let lot = ["minecraft:sheep", "minecraft:cow", "minecraft:cow", "minecraft:cow"];
+        assert_eq!(compter_par_espece(lot), [("minecraft:cow", 3), ("minecraft:sheep", 1)]);
+        assert!(compter_par_espece([]).is_empty());
     }
 
     #[test]

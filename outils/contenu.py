@@ -1206,7 +1206,7 @@ MESSAGES_E = {
     "bete_des_caves": ("bête des caves : ni saison ni ciel", "cave creature: no season, no sky"),
     "bete_en_grace": ("jours de grâce", "days of grace"),
     "bete_nourrie": ("Nourrie pour la journée.", "Fed for the day."),
-    "bete_souffre": ("%s souffre (%s) : elle perd de la vie.", "%s is suffering (%s): it is losing health."),
+    "bete_souffre": ("%s souffre (%s) et perd de la vie.", "%s is suffering (%s) and losing health."),
     "cause_froid": ("froid", "cold"),
     "cause_chaleur": ("chaleur", "heat"),
     "cause_faim": ("pas de fourrage", "no fodder"),

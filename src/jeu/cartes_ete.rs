@@ -138,7 +138,16 @@ struct Passager {
     glaciere: Option<f32>,
     /// Dernier passage auprès des bêtes, en tics du calendrier.
     betes: Option<i64>,
+    /// Les nouvelles du troupeau à dire par lot : malades, guéries, mortes.
+    avis: [regles::Avis<Nouvelle>; 3],
     joueurs: HashMap<u128, Instants>,
+}
+
+/// Une bête dont on parle, et où elle était.
+#[derive(Clone, Debug)]
+struct Nouvelle {
+    tete: betes::Tete,
+    p: [f64; 3],
 }
 
 /// D'une seconde à l'autre, pour un joueur.
@@ -1269,11 +1278,27 @@ fn proches(a: &Bete, b: &Bete, portee: f64) -> bool {
 }
 
 
-/// Dit quelque chose d'une bête à ceux qui sont à 48 blocs d'elle.
-fn dire_aux_voisins(h: &mut dyn ServerHost, ici: LevelRef, b: &Bete, cle: &str, args: Vec<Text>) {
-    for j in ici.online_players(h).unwrap_or_default() {
-        if j.entity().position(h).is_some_and(|p| (p[0] - b.p[0]).hypot(p[2] - b.p[2]) <= 48.0) {
-            ecrire(h, j, cle, args.clone());
+/// Dit les nouvelles du troupeau à ceux qui sont à 48 blocs des bêtes, une ligne par sorte pour tout un lot.
+fn dire_les_nouvelles(h: &mut dyn ServerHost, ici: LevelRef, neuves: [Vec<Nouvelle>; 3]) {
+    let tic = etat::game_time();
+    let a_dire = passager(|p| {
+        let mut neuves = neuves.into_iter();
+        p.avis.each_mut().map(|a| a.passer(neuves.next().unwrap_or_default(), tic))
+    });
+    for (l, cle) in a_dire.into_iter().zip(["ete_bete_malade", "ete_bete_guerie", "ete_bete_morte"]) {
+        if l.is_empty() {
+            continue;
+        }
+        for j in ici.online_players(h).unwrap_or_default() {
+            let Some(p) = j.entity().position(h) else { continue };
+            let pres: Vec<betes::Tete> =
+                l.iter().filter(|n| (p[0] - n.p[0]).hypot(p[2] - n.p[2]) <= 48.0).map(|n| n.tete.clone()).collect();
+            if pres.is_empty() {
+                continue;
+            }
+            // « 1 vache malade », « 4 vaches malades ».
+            let cle = if cle == "ete_bete_malade" { reserves::accorde(cle, pres.len() as i64) } else { cle.to_string() };
+            ecrire(h, j, &cle, vec![betes::lot(&pres)]);
         }
     }
 }
@@ -1321,10 +1346,9 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
             monde(|m| m.derniere_malade = Some(maintenant));
         }
     }
-    for i in nouvelles {
-        let nom = betes::nom(h, betes[i].ent);
-        dire_aux_voisins(h, ici, &betes[i], "ete_bete_malade", vec![nom]);
-    }
+    let nouvelle = |h: &dyn Host, b: &Bete| Nouvelle { tete: betes::tete(h, b.ent), p: b.p };
+    let malades: Vec<Nouvelle> = nouvelles.into_iter().map(|i| nouvelle(h, &betes[i])).collect();
+    let (mut gueries, mut mortes) = (Vec::new(), Vec::new());
     for (b, avant) in betes.iter_mut().zip(avant) {
         if b.mal.malade() && maintenant >= b.mal.soignee_jusqua && b.mal.soins < regles::SOINS_POUR_GUERIR {
             manger_au_ratelier(h, ici, b, maintenant, r.roles_des_betes);
@@ -1339,12 +1363,10 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
             }
             Sort::Guerie => {
                 b.mal = MalDeBete::default();
-                let nom = betes::nom(h, b.ent);
-                dire_aux_voisins(h, ici, b, "ete_bete_guerie", vec![nom]);
+                gueries.push(nouvelle(h, b));
             }
             Sort::Morte => {
-                let nom = betes::nom(h, b.ent);
-                dire_aux_voisins(h, ici, b, "ete_bete_morte", vec![nom]);
+                mortes.push(nouvelle(h, b));
                 if b.ent.hurt(h, "minecraft:generic", 1_000.0, None, None) == Some(true) {
                     cartes::bete_perdue();
                 }
@@ -1355,6 +1377,7 @@ fn mal_du_troupeau(h: &mut dyn ServerHost, ici: LevelRef, maintenant: i64) {
             serveur::ecrire_garde(h, &ETE_BETE, Holder::Entity(b.ent.id()), b.mal);
         }
     }
+    dire_les_nouvelles(h, ici, [malades, gueries, mortes]);
 }
 
 fn manger_au_ratelier(h: &mut dyn ServerHost, ici: LevelRef, b: &mut Bete, maintenant: i64, roles: bool) {

@@ -948,6 +948,7 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
         }
     }
     let repos = regles::entre_deux_contagions(cartes::force("toux"));
+    let mut gagnees = Vec::new();
     for (air, betes) in pieces.into_values() {
         let (malades, saines): (Vec<_>, Vec<_>) = betes.iter().copied().partition(|e| tousse(h, e.id()));
         let mut saines = saines.into_iter();
@@ -977,10 +978,12 @@ fn etable(h: &mut dyn ServerHost, joueur: PlayerRef) {
             serveur::ecrire_garde(h, &HIVER_BETE, Holder::Entity(m.id()), b);
             if let Some(e) = betes::prochaine_a_frapper(h, &mut saines) {
                 tomber_malade(h, e, saison, t + repos);
-                let nom = betes::nom(h, e);
-                eau::ecrire(h, joueur, "hiver_toux_contagion", vec![nom]);
+                gagnees.push(betes::tete(h, e));
             }
         }
+    }
+    if !gagnees.is_empty() {
+        eau::ecrire(h, joueur, "hiver_toux_contagion", vec![betes::lot(&gagnees)]);
     }
 }
 

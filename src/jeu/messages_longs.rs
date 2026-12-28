@@ -57,6 +57,8 @@ pub const LONGS: &[&str] = &[
     "etat_culture",
     "ete_baton_sans_maitre",
     "ete_bete_malade",
+    "ete_bete_malade_1",
+    "ete_bete_soignee",
     "ete_breeze_vaincu",
     "ete_decoction_ailleurs",
     "ete_eau_profonde",
