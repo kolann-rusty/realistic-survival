@@ -3313,7 +3313,7 @@ pub static POSES: AttachmentType<Garde<Vec<Pose>>> = AttachmentType {
     sync: false,
 };
 
-/// Les repères d'un joueur (`domaine::debut`) : les chunks où il a semé.
+/// Les repères d'un joueur (`domaine::debut`) : les chunks où il a semé, l'avis de sa première bête.
 pub static REPERES: AttachmentType<Garde<crate::domaine::debut::Reperes>> = AttachmentType {
     namespace: MOD_ID,
     name: "reperes",
@@ -3326,6 +3326,7 @@ pub static REPERES: AttachmentType<Garde<crate::domaine::debut::Reperes>> = Atta
             let mut m = Compound::new();
             ecrire_i64(&mut m, "v", 1);
             m.insert("champs".into(), Tag::IntArray(g.val.champs.iter().flatten().copied().collect()));
+            ecrire_i64(&mut m, "elevage", i64::from(g.val.elevage_dit));
             Ok(m)
         },
         decode: |m| {
@@ -3336,7 +3337,7 @@ pub static REPERES: AttachmentType<Garde<crate::domaine::debut::Reperes>> = Atta
                 Some(Tag::IntArray(v)) => v.chunks_exact(2).take(crate::domaine::debut::CHAMPS_MAX).map(|c| [c[0], c[1]]).collect(),
                 _ => Vec::new(),
             };
-            Ok(Garde::de(crate::domaine::debut::Reperes { champs }))
+            Ok(Garde::de(crate::domaine::debut::Reperes { champs, elevage_dit: lire_i64(m, "elevage", 0) != 0 }))
         },
     }),
     copy_on_death: true,
@@ -4178,7 +4179,7 @@ mod tests {
     #[test]
     fn les_reperes_d_un_joueur_se_relisent() {
         let codec = REPERES.codec.as_ref().unwrap();
-        let g = Garde::de(crate::domaine::debut::Reperes { champs: vec![[-3, 7], [12, -40]] });
+        let g = Garde::de(crate::domaine::debut::Reperes { champs: vec![[-3, 7], [12, -40]], elevage_dit: true });
         assert_eq!((codec.decode)(&(codec.encode)(&g).unwrap()).unwrap(), g);
         assert_eq!((codec.decode)(&Compound::new()).unwrap(), Garde::default());
     }

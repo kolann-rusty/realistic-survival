@@ -204,6 +204,7 @@ impl Hooks for RealisticSurvival {
         jeu::vent::arrivee(h, joueur);
         // Une fois par seconde, décalé d'un joueur à l'autre.
         if (game_time + (joueur.uuid() % 20) as i64) % 20 == 0 {
+            jeu::debut::accueillir(h, joueur);
             serveur::tick_joueur(h, joueur);
             // Le vent qui pousse (lot « vent ») : envoyé au client, qui pousse le joueur.
             jeu::vent::seconde(h, joueur);
@@ -312,6 +313,7 @@ impl Hooks for RealisticSurvival {
         jeu::boussole::oublier(event.player);
         jeu::renvoi::oublier(event.player);
         jeu::nuit::oublier(event.player);
+        jeu::debut::oublier(event.player);
         jeu::cartes::oublier(event.player);
         jeu::cartes_depots::oublier(event.player);
         jeu::cartes_printemps::oublier(event.player);
@@ -555,6 +557,7 @@ impl Hooks for RealisticSurvival {
         jeu::boussole::oublier_le_monde();
         jeu::renvoi::oublier_le_monde();
         jeu::nuit::oublier_le_monde();
+        jeu::debut::oublier_le_monde();
         jeu::cartes::oublier_le_monde();
         jeu::cartes_depots::oublier_le_monde();
         jeu::cartes_printemps::oublier_le_monde();
@@ -994,10 +997,11 @@ impl Hooks for RealisticSurvival {
         serveur::arrivee(event.player);
         jeu::cartes::arrivee(host, event.player);
         if let Some(j) = host.player(event.player) {
-            // L'inventaire ne vieillit pas hors ligne (lot E, E16) ; la grâce de l'élevage se dit (A2).
+            // Le tout premier message d'un monde neuf, avant tout le reste.
+            jeu::debut::arrivee(host, j);
+            // L'inventaire ne vieillit pas hors ligne (lot E, E16).
             fraicheur::connexion(host, j);
             jeu::renvoi::nettoyer(host, j);
-            serveur::prevenir_de_la_grace(host, j);
         }
     }
 

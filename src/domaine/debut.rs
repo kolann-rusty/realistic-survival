@@ -1,5 +1,5 @@
 //! Ce que le mod retient d'un joueur pour ne lui parler que de ce qui le concerne : les champs qu'il a semés, loin de
-//! chez lui aussi.
+//! chez lui aussi, et s'il a déjà eu ses premières bêtes.
 
 /// Champs retenus par joueur, par chunk : les plus anciens sortent.
 pub const CHAMPS_MAX: usize = 64;
@@ -11,6 +11,14 @@ pub const RAYON_DU_JARDIN: f32 = 64.0;
 pub struct Reperes {
     /// Les chunks de la Surface où il a semé, du plus ancien au plus récent.
     pub champs: Vec<[i32; 2]>,
+    /// L'avis de sa première bête d'élevage (froid, chaleur, faim d'hiver) lui a été dit.
+    pub elevage_dit: bool,
+}
+
+/// Le premier message n'est que pour qui arrive le premier jour du monde, et que le mod n'a jamais vu : ni un ancien
+/// monde, ni un retour.
+pub fn a_accueillir(inconnu: bool, tic_du_monde: i64) -> bool {
+    inconnu && (0..24_000).contains(&tic_du_monde)
 }
 
 impl Reperes {
@@ -29,6 +37,12 @@ impl Reperes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seul_un_monde_neuf_accueille() {
+        assert!(a_accueillir(true, 0) && a_accueillir(true, 23_999));
+        assert!(!a_accueillir(false, 0) && !a_accueillir(true, 24_000), "un retour, un vieux monde");
+    }
 
     #[test]
     fn les_champs_semes_se_retiennent_sans_grossir_sans_fin() {

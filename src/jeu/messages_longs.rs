@@ -1,6 +1,7 @@
 // Écrit par `outils/contenu.py` : ne pas modifier à la main.
 /// Les messages trop longs pour la ligne au-dessus de la barre d'objets, triés.
 pub const LONGS: &[&str] = &[
+    "accueil",
     "air_end",
     "aliment_avarie",
     "almanach_complet",
@@ -52,6 +53,7 @@ pub const LONGS: &[&str] = &[
     "cmd_tempete_usage",
     "cmd_tempete_vent_coupe",
     "cmd_vetements_ligne",
+    "elevage_compte",
     "elevage_grace",
     "elevage_grace_1",
     "etat_culture",

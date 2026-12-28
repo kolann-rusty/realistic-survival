@@ -1200,6 +1200,11 @@ MESSAGES_E = {
     "conteneur_chaud": ("chaud", "warm"),
     "elevage_grace": ("Élevage : le froid, la chaleur et la faim d'hiver compteront pour les bêtes dans %s jours. Garnissez râteliers et litières.",
                       "Husbandry: cold, heat and winter hunger will count for animals in %s days. Fill hay racks and bedding."),
+    # À la première bête d'élevage d'un joueur, la grâce passée ; le premier message d'un monde neuf.
+    "elevage_compte": ("Élevage : le froid, la chaleur et la faim d'hiver comptent pour vos bêtes. Garnissez râteliers et litières.",
+                       "Husbandry: cold, heat and winter hunger count for your animals. Fill hay racks and bedding."),
+    "accueil": ("Premier jour : trouvez à boire, un abri et un lit. Le carnet, dans l'inventaire, explique le reste.",
+                "First day: find water, shelter and a bed. The notebook, in your inventory, explains the rest."),
     "elevage_grace_1": ("Élevage : le froid, la chaleur et la faim d'hiver compteront pour les bêtes dans %s jour. Garnissez râteliers et litières.",
                         "Husbandry: cold, heat and winter hunger will count for animals in %s day. Fill hay racks and bedding."),
     "bete_calme": ("Calme", "Calm"),

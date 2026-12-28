@@ -574,7 +574,7 @@ pub fn tick_niveau(host: &mut dyn ServerHost, level: LevelRef) {
     let carte = crate::jeu::cartes_hiver::ecart_de_l_air() + crate::jeu::cartes_ete::decalage_de_l_air();
     let jour = m.jour();
     if r.modules.elevage && m.elevage_depuis.is_none() {
-        m.elevage_depuis = allumer_l_elevage(host, level, jour);
+        m.elevage_depuis = allumer_l_elevage(host, jour);
     }
     if jour != m.jour_meteo {
         let aujourd_hui = date(jour, 0.0, r.jours_par_saison);
@@ -645,18 +645,14 @@ fn monde_neuf(game_time: i64, day_time: i64, calendrier_jamais_ecrit: bool) -> b
 }
 
 /// Le jour où le stress des bêtes s'est allumé, relu sur le niveau principal ; la première fois, il
-/// est noté et les joueurs sont prévenus des trois jours de grâce (A2 du lot E). `None` si la pièce
-/// jointe ne se lit pas : on réessaie au tic suivant, sans rien écrire.
-fn allumer_l_elevage(host: &mut dyn ServerHost, level: LevelRef, jour: i64) -> Option<i64> {
+/// est noté : trois jours de grâce (A2 du lot E), dits à chaque joueur à sa première bête
+/// (`debut::premiere_bete`). `None` si la pièce jointe ne se lit pas : on réessaie au tic suivant, sans rien écrire.
+fn allumer_l_elevage(host: &mut dyn ServerHost, jour: i64) -> Option<i64> {
     let e = etat::ELEVAGE.get(host.attachments(), Holder::Level).ok()?;
     if let Some(d) = e.depuis {
         return Some(d);
     }
     ecrire(host, &etat::ELEVAGE, Holder::Level, etat::Elevage { depuis: Some(jour) });
-    for p in level.online_players(host).unwrap_or_default() {
-        let cle = crate::jeu::reserves::accorde("elevage_grace", elevage::GRACE_JOURS);
-        crate::jeu::eau::ecrire(host, p, &cle, vec![Text::literal(elevage::GRACE_JOURS.to_string())]);
-    }
     Some(jour)
 }
 
@@ -666,19 +662,12 @@ pub fn elevage_en_grace() -> bool {
     m.elevage_depuis.is_none_or(|d| elevage::en_grace(d, m.jour()))
 }
 
-/// À la connexion, pendant la grâce : le joueur apprend que ses bêtes vont compter (A2).
-pub fn prevenir_de_la_grace(host: &mut dyn ServerHost, player: PlayerRef) {
+/// Les jours de grâce qui restent aux bêtes ; `None` : tout compte déjà.
+pub fn jours_de_grace() -> Option<i64> {
     let m = etat::monde();
-    if !etat::reglages().modules.elevage {
-        return;
-    }
-    if let Some(d) = m.elevage_depuis
-        && elevage::en_grace(d, m.jour())
-    {
-        let reste = (d + elevage::GRACE_JOURS - m.jour()).max(1);
-        let cle = crate::jeu::reserves::accorde("elevage_grace", reste);
-        crate::jeu::eau::ecrire(host, player, &cle, vec![Text::literal(reste.to_string())]);
-    }
+    let depuis = m.elevage_depuis.filter(|d| elevage::en_grace(*d, m.jour()))?;
+    // Un calendrier reculé ne promet pas plus que la grâce entière.
+    Some((depuis + elevage::GRACE_JOURS - m.jour()).clamp(1, elevage::GRACE_JOURS))
 }
 
 // ---------------------------------------------------------------- joueur
@@ -2065,6 +2054,9 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
     };
     b.dernier = maintenant;
     let elevage_ici = est_d_elevage(host, ent, level, p);
+    if elevage_ici {
+        crate::jeu::debut::premiere_bete(host, ent, level, kind, p);
+    }
     // L'hiver de l'Overworld, une bête d'élevage mange au râtelier visible à 8 blocs qui a son
     // fourrage, ou à la main (A1, F13) ; la faune sauvage s'en passe.
     let overworld = dimension == "minecraft:overworld";
@@ -2173,24 +2165,26 @@ pub fn tick_bete(host: &mut dyn ServerHost, dimension: &str, id: u32, kind: &str
 /// Une bête souffre pour la première fois du jour : son maître, sinon le joueur le plus proche à
 /// 32 blocs, l'apprend une fois (E1).
 fn prevenir_l_eleveur(host: &mut dyn ServerHost, ent: mod_api::EntityRef, level: LevelRef, causes: u8) {
-    let Some(ici) = ent.position(host) else { return };
     let maitre = LivingRef::new(ent).owner(host).and_then(|u| host.player(u));
-    let proche = || {
-        level
-            .online_players(host)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|p| {
-                let q = p.entity().position(host)?;
-                let d2 = (q[0] - ici[0]).powi(2) + (q[1] - ici[1]).powi(2) + (q[2] - ici[2]).powi(2);
-                (d2 <= 32.0 * 32.0).then_some((d2, p))
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, p)| p)
-    };
-    let Some(joueur) = maitre.or_else(proche) else { return };
+    let Some(joueur) = maitre.or_else(|| joueur_proche(host, level, ent)) else { return };
     let nom = crate::jeu::betes::nom(host, ent);
     eau::ecrire(host, joueur, "bete_souffre", vec![nom, causes_en_mots(causes)]);
+}
+
+/// Le joueur le plus proche d'une bête, à 32 blocs au plus.
+pub(crate) fn joueur_proche(host: &dyn mod_api::Host, level: LevelRef, ent: mod_api::EntityRef) -> Option<PlayerRef> {
+    let ici = ent.position(host)?;
+    level
+        .online_players(host)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|p| {
+            let q = p.entity().position(host)?;
+            let d2 = (q[0] - ici[0]).powi(2) + (q[1] - ici[1]).powi(2) + (q[2] - ici[2]).powi(2);
+            (d2 <= 32.0 * 32.0).then_some((d2, p))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, p)| p)
 }
 
 /// L'état d'une bête en une ligne, au-dessus de la barre : le stress et ses causes, puis ce qu'elle supporte. La ligne
