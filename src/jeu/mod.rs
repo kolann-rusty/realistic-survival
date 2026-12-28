@@ -37,6 +37,7 @@ pub mod mer;
 pub mod musique;
 pub mod nuit;
 pub mod produits;
+pub mod renvoi;
 pub mod reserves;
 pub mod serveur;
 pub mod sol;
