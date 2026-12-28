@@ -295,20 +295,36 @@ pub fn sorties() -> Vec<Sortie> {
     std::mem::take(&mut *etat::verrou(&SORTIES))
 }
 
-/// Reste-t-il un coffre jamais ouvert autour du joueur (bloc ou wagonnet) ?
-fn coffre_a_ouvrir(h: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
-    const R: i32 = 48;
-    const HAUT: i32 = 32;
-    let (bas, haut) = ([pos[0] - R, pos[1] - HAUT, pos[2] - R], [pos[0] + R, pos[1] + HAUT, pos[2] + R]);
-    let garni = |c: &Compound| c.contains_key(&"LootTable".into());
+/// Les joueurs autour de qui il n'y a plus de coffre, et dont il reste à regarder la cave : joueur, carte, voie.
+static CAVES_A_VOIR: Mutex<Vec<(u128, String, Voie)>> = Mutex::new(Vec::new());
+
+/// Ce coffre ou ce wagonnet n'a-t-il jamais été ouvert ?
+fn garni(c: &Compound) -> bool {
+    c.contains_key(&"LootTable".into())
+}
+
+/// Y a-t-il dans cette zone un coffre jamais ouvert, à une place qui convient ?
+fn un_coffre_garni(h: &mut dyn ServerHost, level: LevelRef, (bas, haut): lieux::Zone, bon: &dyn Fn(&dyn Host, [i32; 3]) -> bool) -> bool {
     let blocs = level.block_entities(h, bas, haut).unwrap_or_default();
-    if blocs
+    blocs
         .iter()
         .filter(|b| b.id.ends_with("chest") || b.id.ends_with("barrel"))
-        .any(|b| h.block_entity(level, b.pos).and_then(|e| e.data(h)).is_some_and(|c| garni(&c)))
-    {
+        .any(|b| h.block_entity(level, b.pos).and_then(|e| e.data(h)).is_some_and(|c| garni(&c)) && bon(h, b.pos))
+}
+
+/// Reste-t-il un coffre jamais ouvert dans une cave de la construction, plus bas que `coffre_a_ouvrir` ? Un coffre qui
+/// n'est pas d'elle (un donjon, une mine) ne compte pas.
+fn coffre_dans_la_cave(h: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], but: But) -> bool {
+    un_coffre_garni(h, level, lieux::zones_des_coffres(pos)[1], &|h, p| dans_la_construction(h, level, p, but))
+}
+
+/// Reste-t-il un coffre jamais ouvert autour du joueur (bloc ou wagonnet) ?
+fn coffre_a_ouvrir(h: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
+    let zone = lieux::zones_des_coffres(pos)[0];
+    if un_coffre_garni(h, level, zone, &|_, _| true) {
         return true;
     }
+    let (bas, haut) = zone;
     let betes = level.entities_in(h, bas.map(f64::from), haut.map(f64::from)).unwrap_or_default();
     betes.into_iter().any(|e| {
         e.kind(h).is_some_and(|k| k.id(h) == "minecraft:chest_minecart") && e.nbt(h).is_some_and(|c| garni(&c))
@@ -362,7 +378,22 @@ pub fn approche(h: &mut dyn ServerHost, joueur: PlayerRef, c: &CarteEnJeu, voie:
     let Some(defi) = c.carte().and_then(|x| x.defi(voie)) else { return };
     let dedans = dans_la_construction(h, level, pos, defi.but)
         || (!souterraine(&lieu.id) && lieux::distance(lieu.pos, pos) <= 24.0);
-    if !dedans || coffre_a_ouvrir(h, level, pos) {
+    if !dedans {
+        return;
+    }
+    // Près de lui, puis, au passage suivant (cinq secondes), la cave : jamais les deux au même tic.
+    let cle = (joueur.uuid(), c.id.clone(), voie);
+    let la_cave = {
+        let mut l = etat::verrou(&CAVES_A_VOIR);
+        l.iter().position(|x| *x == cle).map(|i| l.swap_remove(i)).is_some()
+    };
+    if !la_cave {
+        if !coffre_a_ouvrir(h, level, pos) {
+            etat::verrou(&CAVES_A_VOIR).push(cle);
+        }
+        return;
+    }
+    if coffre_dans_la_cave(h, level, pos, defi.but) {
         return;
     }
     let Some((place, eau_ici)) = place_du_coffre(h, level, pos) else { return };
@@ -445,6 +476,12 @@ pub fn cle_du_lieu(id: &str, construction: bool) -> String {
 pub fn oublier_le_monde() {
     etat::verrou(&SORTIES).clear();
     etat::verrou(&VOULUES).clear();
+    etat::verrou(&CAVES_A_VOIR).clear();
+}
+
+/// Un joueur s'en va.
+pub fn oublier(uuid: u128) {
+    etat::verrou(&CAVES_A_VOIR).retain(|(u, ..)| *u != uuid);
 }
 
 #[cfg(test)]

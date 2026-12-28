@@ -139,6 +139,25 @@ pub fn meilleur(origine: [i32; 3], min: i32, max: i32, avant: Option<Lieu>, trou
     }
 }
 
+/// Autour du joueur, un coffre se cherche à tant de blocs à plat et de haut en bas.
+const FOUILLE_A_PLAT: i32 = 48;
+const FOUILLE_EN_HAUTEUR: i32 = 32;
+/// Plus bas, jusqu'à la cave d'un igloo (33 blocs sous sa neige, davantage en montagne), de moins loin à plat.
+const CAVE_A_PLAT: i32 = 32;
+const CAVE_PROFONDE: i32 = 64;
+
+/// Une zone de recherche, coin bas et coin haut compris.
+pub type Zone = ([i32; 3], [i32; 3]);
+
+/// Où chercher un coffre jamais ouvert autour du joueur : près de lui, puis sous lui, à deux passages différents.
+pub fn zones_des_coffres(p: [i32; 3]) -> [Zone; 2] {
+    let (r, h, c) = (FOUILLE_A_PLAT, FOUILLE_EN_HAUTEUR, CAVE_A_PLAT);
+    [
+        ([p[0] - r, p[1] - h, p[2] - r], [p[0] + r, p[1] + h, p[2] + r]),
+        ([p[0] - c, p[1] - CAVE_PROFONDE, p[2] - c], [p[0] + c, p[1] - h - 1, p[2] + c]),
+    ]
+}
+
 // ---------------------------------------------------------------- dire où
 
 /// Les huit directions, dans l'ordre des clés `cartes_dir_*`.
@@ -153,6 +172,19 @@ pub fn direction(de: [i32; 3], vers: [i32; 3]) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn la_cave_d_un_igloo_se_fouille_au_second_passage() {
+        let dans = |z: Zone, p: [i32; 3]| (0..3).all(|a| (z.0[a]..=z.1[a]).contains(&p[a]));
+        // L'igloo du troisième essai : le sol à Y 70, le coffre à Y 37.
+        let [pres, dessous] = zones_des_coffres([-204, 70, 1660]);
+        let coffre = [-204, 37, 1667];
+        assert!(!dans(pres, coffre) && dans(dessous, coffre));
+        assert_eq!(dessous.1[1] + 1, pres.0[1], "rien entre les deux");
+        // Le second passage regarde moins de place que le premier.
+        let place = |z: Zone| (0..3).map(|a| i64::from(z.1[a] - z.0[a] + 1)).product::<i64>();
+        assert!(place(dessous) < place(pres));
+    }
 
     #[test]
     fn la_distance_suit_la_saison_et_le_reglage() {

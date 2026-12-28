@@ -1172,6 +1172,7 @@ pub fn oublier(uuid: u128) {
     etat::verrou(&ENVOYE).remove(&uuid);
     etat::verrou(&APPROCHES).retain(|(u, ..)| *u != uuid);
     etat::verrou(&BILANS).remove(&uuid);
+    lieux::oublier(uuid);
 }
 
 /// Le joueur renaît : ses pièces jointes le suivent (`copy_on_death`), sa vue repart au client.
