@@ -1216,7 +1216,7 @@ MESSAGES_E = {
                        "This food was spoiled: it only half feeds your body's reserves and may make you sick."),
     # Le froid (règles validées par Kolann le 17/12/2026) : congelé, il ne se mange pas ; le titre
     # d'un conteneur ouvert dit sa température, après le nom du jeu (« Coffre · 3 °C · réfrigéré »).
-    "aliment_congele": ("Congelé\u00a0: laissez-le dégeler 2 h (1 h près d'un feu), ou cuisez-le s'il est cru.",
+    "aliment_congele": ("Congelé\u00a0: laissez-le dégeler 2\u00a0h (1\u00a0h près d'un feu), ou cuisez-le s'il est cru.",
                         "Frozen: thaw it (2 h > 0 °C, 1 h near a fire), or cook if raw."),
     "conteneur_titre": (" · %s\u00a0°C · %s", " · %s °C · %s"),
     "conteneur_temperature": (" · %s\u00a0°C", " · %s °C"),
@@ -2803,7 +2803,7 @@ RELIQUES_CARTES = [
     ("igloo_ice", 1, "Glace de la cave", "Cellar Ice",
      "Elle n'a pas fondu depuis des années. À rapporter chez vous.", "It has not melted in years. Bring it home."),
     ("bone_goggles", 1, "Lunettes en os", "Bone Goggles",
-     "Une fente étroite, contre la neige aveugle.", "A narrow slit, against snow blindness."),
+     "Une fente étroite, contre la neige aveuglante.", "A narrow slit, against snow blindness."),
     ("stray_headband", 16, "Bandeau du vagabond", "Stray's Headband",
      "Laine raidie par le givre, prise sur un vagabond.", "Wool stiff with frost, taken from a stray."),
     ("berry_cask", 1, "Tonneau de baies confites", "Cask of Candied Berries",
