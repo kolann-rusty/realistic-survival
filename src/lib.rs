@@ -1003,6 +1003,9 @@ impl Hooks for RealisticSurvival {
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        for (nom, e) in etat::rendre_privees(host.attachments(), event.player) {
+            serveur::journal(&format!("{nom} : ne se réserve pas au joueur ({e:?})"));
+        }
         // Rien ne part au client pendant ses premières secondes (coupure « Backpressure »).
         serveur::arrivee(event.player);
         jeu::cartes::arrivee(host, event.player);

@@ -537,6 +537,33 @@ struct Retenue {
 /// pièce : le corps vit, rien ne part. Une sauvegarde faite pendant cette minute au plus garde l'état d'avant.
 static RETENUES: LazyLock<Mutex<HashMap<u128, HashMap<&'static str, Retenue>>>> = LazyLock::new(Mutex::default);
 
+/// Les pièces d'un joueur qui vont à son client, et à lui seul.
+fn pieces_privees() -> [&'static str; 8] {
+    [
+        JOUEUR.key().name,
+        VENT.key().name,
+        CONTENEUR.key().name,
+        MUSIQUE.key().name,
+        VUE_CARTES.key().name,
+        COLLECTION.key().name,
+        HIVER_VOILE.key().name,
+        ROUTE.key().name,
+    ]
+}
+
+/// À la connexion, avant que les envois soient retenus : ce qu'un monde de l'alpha.4 gardait pour tous les témoins ne
+/// va plus qu'au joueur. Retenue, une pièce se lit et s'écrit sans passer par `OwnerAttachmentType`, qui le ferait ; et
+/// une pièce que rien ne réécrit resterait à tous (contre-revue du 28/12/2026, M3). Rend les erreurs.
+pub fn rendre_privees(store: &mut dyn AttachmentStore, uuid: u128) -> Vec<(&'static str, AttachmentError)> {
+    pieces_privees()
+        .into_iter()
+        .filter_map(|nom| match store.sync_to_owner(Holder::Player(uuid), MOD_ID, nom, false) {
+            Ok(()) | Err(AttachmentError::ReadOnlyHolder) => None,
+            Err(e) => Some((nom, e)),
+        })
+        .collect()
+}
+
 /// Retient ce que le serveur écrit pour ce joueur.
 pub fn retenir_les_envois(uuid: u128) {
     verrou(&RETENUES).entry(uuid).or_default();
@@ -3445,6 +3472,24 @@ mod tests {
         assert_eq!(JOUEUR.presente(&mut m, moi).unwrap().unwrap().air, 42, "rien ne se perd");
         assert!(m.synced().is_empty());
         assert_eq!(m.owner_synced().len(), 1);
+
+        // Pendant l'arrivée, les envois sont retenus : la pièce de l'alpha.4 est déjà privée, sans lecture ni écriture.
+        let tard = 0x4a3_u128;
+        let mut a = Attachments::default();
+        AVANT.set(&mut a, Holder::Player(tard), EtatJoueur::default()).unwrap();
+        let mut a = Attachments::from_nbt(a.to_nbt());
+        assert_eq!(a.synced().len(), 1);
+        assert!(rendre_privees(&mut a, tard).is_empty());
+        retenir_les_envois(tard);
+        JOUEUR.prendre(&mut a, Holder::Player(tard)).unwrap();
+        assert!(a.synced().is_empty());
+        assert_eq!(a.owner_synced().len(), 1);
+        oublier_les_envois(tard);
+        // Aucune pièce privée n'est oubliée de la liste.
+        let privees = include_str!("etat.rs")
+            .lines()
+            .filter(|l| l.starts_with("pub static") && l.trim_end().ends_with("= OwnerAttachmentType::new("));
+        assert_eq!(privees.count(), pieces_privees().len());
 
         let lieu = crate::domaine::voyage::Route { maison: Some([10, 64, -20]), ..Default::default() };
         ROUTE.mettre(&mut m, moi, Garde { val: lieu.clone(), inconnu: None }).unwrap();
