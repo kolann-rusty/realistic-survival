@@ -645,7 +645,7 @@ mod tests {
         let texte = joint(&lignes);
         assert!(texte.contains("soufre : 5 sur 8"), "{texte}");
         assert!(texte.contains("Grottes de soufre, au nord-est de la maison, un jour et demi de marche"), "{texte}");
-        assert!(texte.contains("nuit vers -20"), "{texte}");
+        assert!(texte.contains("nuits autour de -20"), "{texte}");
         assert_eq!(lignes.iter().filter_map(|l| l.barre).next(), Some(0.625));
         // Au rang II, le défi demande plus que son texte ne le dit.
         assert!(!texte.contains("davantage"), "{texte}");
@@ -752,7 +752,7 @@ mod tests {
     #[test]
     fn la_marche_se_dit_comme_a_la_boussole() {
         let l = essais::francais();
-        let voulu = ["un quart de jour", "une demi-journée", "un jour", "un jour et demi", "2 jours", "2 jours et demi"];
+        let voulu = ["un quart de journée", "une demi-journée", "un jour", "un jour et demi", "2 jours", "2 jours et demi"];
         assert_eq!([25, 50, 100, 150, 200, 250].map(|n| marche(&l, n)), voulu.map(|t| format!("{t} de marche")));
     }
 }

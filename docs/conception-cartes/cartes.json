@@ -10,8 +10,8 @@
   "parade": "Garder du grain sain, vivre du troupeau, de la pêche et des réserves.",
   "lien": "Seul un grain d'avant la maladie peut la vaincre.",
   "defi": "Le grain des anciens",
-  "voie_a": "Trouver la jarre de grain ancien dans un temple du désert et la semer chez soi.",
-  "voie_b": "Obtenir le même grain au grenier d'un village de savane.",
+  "voie_a": "Trouver la jarre de grain ancien dans une pyramide du désert et en semer le grain chez soi.",
+  "voie_b": "Obtenir le même grain au grenier d'un village de la savane.",
   "reste": "Champignons et baies des grottes, verrues du Nether, bêtes et poissons."
  },
  {
@@ -25,9 +25,9 @@
   "parade": "Champs en hauteur, chemins de planches, enduit imperméable.",
   "lien": "La mer déborde parce qu'on lui a pris son cœur.",
   "defi": "Le cœur de la mer",
-  "voie_a": "Trouver le trésor enfoui dont une épave garde le secret, et rendre le cœur de la mer à l'océan : clic droit, cœur en main, en mer.",
+  "voie_a": "Trouver le trésor enfoui dont une épave garde le secret et rendre le cœur de la mer à l'océan (clic droit au large, cœur en main).",
   "voie_b": "Rapporter une éponge d'un monument océanique.",
-  "reste": "La barque passe partout, la pêche donne le double."
+  "reste": "Le bateau passe partout, la pêche donne le double."
  },
  {
   "id": "foins",
@@ -39,7 +39,7 @@
   "declencheur": "Fleurs à moins de 6 blocs, par beau temps.",
   "parade": "Masque filtrant, abords fauchés, sorties après la pluie.",
   "defi": "Le miel d'ailleurs",
-  "voie_a": "Récolter et manger le miel d'un nid sauvage, dans un biome où l'on n'a jamais dormi.",
+  "voie_a": "Récolter et boire le miel d'un nid d'abeilles sauvage, dans un biome où l'on n'a jamais dormi.",
   "voie_b": "Passer une nuit en mer, à 200 blocs de toute terre.",
   "lien": "Le miel d'un pays habitue aux fleurs de ce pays."
  },
@@ -49,13 +49,13 @@
   "saison": "printemps",
   "genre": "corps",
   "icone": "troubles",
-  "effet": "La fonte salit rivières et lacs : 25 points de risque en plus de tomber malade.",
+  "effet": "La fonte des neiges salit rivières et lacs : +25 points de risque de tomber malade.",
   "declencheur": "Dès le premier jour du printemps.",
-  "parade": "Bouillir, filtrer, recueillir la pluie.",
+  "parade": "Faire bouillir l'eau, la filtrer, recueillir la pluie.",
   "defi": "La source haute",
   "voie_a": "Remplir une gourde vide au-dessus de Y 150 et la boire chez soi.",
-  "voie_b": "Remplir une gourde vide dans une grotte luxuriante et la boire chez soi.",
-  "lien": "L'eau prise à la source n'a pas encore ramassé la boue."
+  "voie_b": "Remplir une gourde vide dans une caverne luxuriante et la boire chez soi.",
+  "lien": "L'eau puisée à la source ne charrie pas encore de boue."
  },
  {
   "id": "tiques",
@@ -65,11 +65,11 @@
   "icone": "tiques",
   "effet": "Deux jours de Faiblesse, puis un jour de répit, jusqu'au remède.",
   "declencheur": "Marcher dans les hautes herbes, jambes nues.",
-  "parade": "Pantalon, chemins fauchés.",
+  "parade": "Pantalon ou jambières, chemins fauchés.",
   "lien": "La sorcière des marais connaît ce mal.",
   "defi": "Le remède de la sorcière",
   "voie_a": "Trouver une cabane de sorcière et prendre la fiole dans le coffre marqué.",
-  "voie_b": "Rapporter 4 morceaux de résine d'un jardin pâle et s'en frotter (clic droit, un par un)."
+  "voie_b": "Rapporter 4 amas de résine d'un jardin pâle et s'en frotter (clic droit, un par un)."
  },
  {
   "id": "gelees",
@@ -81,8 +81,8 @@
   "declencheur": "Entre le huitième et le vingtième jour du printemps.",
   "parade": "Voile d'hivernage, terre paillée, semis échelonnés.",
   "defi": "Le seigle du nord",
-  "voie_a": "Récolter 16 seigles ou orges mûrs dans un biome froid et les ressemer chez soi.",
-  "voie_b": "Tenir un feu de veille allumé toute une nuit sur un sommet, au-dessus de Y 160.",
+  "voie_a": "Récolter 16 épis de seigle ou d'orge mûrs dans un biome froid et les ressemer chez soi.",
+  "voie_b": "Garder un feu de veille allumé toute une nuit sur un sommet, au-dessus de Y 160.",
   "lien": "Le seigle des pays froids ne craint pas ces nuits-là."
  },
  {
@@ -92,11 +92,11 @@
   "genre": "domaine",
   "icone": "misesbas",
   "effet": "Une naissance sur deux échoue et la mère perd trois cœurs.",
-  "declencheur": "Toute naissance hors d'une étable à 10 °C avec litière.",
+  "declencheur": "Toute naissance hors d'une étable à 10 °C minimum, avec litière.",
   "parade": "Litière propre, étable tiède, mère bien nourrie.",
   "defi": "Le berger d'à côté",
   "voie_a": "Échanger avec un berger dans un village situé à plus de 800 blocs.",
-  "voie_b": "Rapporter 8 baies lumineuses d'une grotte luxuriante et les donner aux mères.",
+  "voie_b": "Rapporter 8 baies lumineuses d'une caverne luxuriante et les donner aux mères.",
   "lien": "Un berger qui a vu cent naissances montre le geste."
  },
  {
@@ -105,7 +105,7 @@
   "saison": "printemps",
   "genre": "domaine",
   "icone": "ruches",
-  "effet": "Sans abeilles, courges, melons, baies et fruitiers ne donnent rien.",
+  "effet": "Sans abeilles, citrouilles, pastèques, baies et arbres fruitiers ne donnent rien.",
   "declencheur": "Dès le premier jour du printemps.",
   "parade": "Blé, orge et racines continuent de pousser.",
   "lien": "Une ruche d'ailleurs repeuple la vallée.",
@@ -146,7 +146,7 @@
   "saison": "printemps",
   "genre": "faveur",
   "icone": "etape",
-  "effet": "Marcher sur un chemin donne un quart de vitesse en plus.",
+  "effet": "Marcher sur un chemin augmente la vitesse d'un quart.",
   "doublee": "Les montures en profitent aussi."
  },
  {
@@ -172,10 +172,10 @@
   "icone": "vents",
   "effet": "Chaque jour entre 11 h et 18 h, une tempête presque sûre (95 %) et une seconde probable (60 %), de 90 à 150 km/h.",
   "declencheur": "Au huitième jour, pour toute la saison.",
-  "parade": "Vivre le matin et le soir, haies et murs au vent, abris le long des chemins.",
-  "lien": "Ces vents ont un maître : un Breeze, dans une chambre d'épreuve.",
+  "parade": "Vivre le matin et le soir, haies et murs coupe-vent, abris le long des chemins.",
+  "lien": "Ces vents ont un maître : un Breeze, dans les chambres des épreuves.",
   "defi": "Le maître du vent",
-  "voie_a": "Vaincre un Breeze dans une chambre d'épreuve et planter son bâton au sommet de sa maison.",
+  "voie_a": "Vaincre un Breeze dans les chambres des épreuves et planter son bâton de Breeze au sommet de sa maison.",
   "voie_b": "Allumer, le même jour, un feu au sommet de trois collines, à ciel ouvert, à plus de 300 blocs l'une de l'autre.",
   "reste": "Avant 11 h, on fait encore 1 400 blocs à pied."
  },
@@ -187,12 +187,12 @@
   "icone": "canicule",
   "effet": "10 °C de plus. L'après-midi, il fait 39 °C en plaine, et les mares s'assèchent.",
   "declencheur": "Au huitième jour, pour toute la saison.",
-  "parade": "Lin et paille, cave de jour, eau à portée, ombrières.",
-  "lien": "Un morceau de banquise, noyé dans la rivière, rafraîchit la vallée.",
+  "parade": "Lin et paille, cave le jour, eau à portée, ombrières.",
+  "lien": "Un morceau de banquise, plongé dans la rivière, rafraîchit la vallée.",
   "defi": "L'iceberg",
-  "voie_a": "Rapporter 8 glaces bleues d'un iceberg et les laisser fondre dans la rivière la plus proche.",
+  "voie_a": "Rapporter 8 blocs de glace bleue d'un iceberg et les laisser fondre dans la rivière la plus proche.",
   "voie_b": "Rapporter la glace gardée dans la cave d'un igloo.",
-  "reste": "Travailler la nuit, vivre dans la pierre, descendre aux grottes."
+  "reste": "Travailler la nuit, vivre dans la pierre, descendre dans les grottes."
  },
  {
   "id": "insolation",
@@ -200,13 +200,13 @@
   "saison": "ete",
   "genre": "corps",
   "icone": "insolation",
-  "effet": "Nausée par vagues, soif × 2 et course coupée, jusqu'à cinq minutes d'ombre et une boisson.",
+  "effet": "Nausée par vagues, soif × 2 et course impossible, jusqu'à cinq minutes à l'ombre avec une boisson.",
   "declencheur": "Trois minutes en plein soleil, tête nue, entre 11 h et 16 h, au-dessus de 24 °C.",
   "parade": "Chapeau de paille, sieste, travail le matin et le soir.",
   "defi": "La traversée",
   "voie_a": "Parcourir 800 blocs de désert en plein jour, dans la même journée, sans coup de chaleur.",
   "voie_b": "Tenir 10 min d'affilée dans le Nether sans coup de chaleur.",
-  "lien": "Une journée de désert apprend au corps à supporter le soleil."
+  "lien": "Une journée dans le désert apprend au corps à supporter le soleil."
  },
  {
   "id": "marais",
@@ -219,7 +219,7 @@
   "parade": "Feu ou torche à côté de soi, corps couvert, maison loin de l'étang.",
   "defi": "L'écorce amère",
   "voie_a": "Écorcer 16 bûches dans une jungle et boire la décoction sur place.",
-  "voie_b": "Faire de même dans une mangrove.",
+  "voie_b": "Faire de même dans un marais à mangroves.",
   "lien": "L'écorce amère fait tomber la fièvre."
  },
  {
@@ -232,7 +232,7 @@
   "declencheur": "Dormir deux nuits de suite dans la même chambre.",
   "parade": "Changer de lit, dormir dehors sous une tente.",
   "lien": "Un pilleur a troublé une tombe. Il faut rendre ce qu'il a pris.",
-  "defi": "Rendre au temple",
+  "defi": "Rendre l'amulette au temple",
   "voie_a": "Trouver l'amulette dans l'épave du pilleur, puis la reposer dans un temple de la jungle.",
   "voie_b": "Rapporter 4 membranes de Phantom et en doubler son oreiller : clic droit sur son lit, les 4 en main."
  },
@@ -246,7 +246,7 @@
   "declencheur": "Dès le huitième jour de l'été.",
   "parade": "Paillage, rigoles, champs resserrés.",
   "defi": "L'eau d'en dessous",
-  "voie_a": "Remplir une gourde dans une grotte luxuriante et la vider dans le chaudron de la maison.",
+  "voie_a": "Remplir une gourde dans une caverne luxuriante et la vider dans un chaudron chez soi.",
   "voie_b": "Rapporter 8 blocs de glace d'un biome froid et les poser à moins de 8 blocs d'un champ : ils y fondent.",
   "lien": "L'eau profonde, versée au grand air, rappelle la pluie."
  },
@@ -260,8 +260,8 @@
   "declencheur": "Dès le premier jour chaud.",
   "parade": "Saler, sécher, fumer le jour même. Descendre les coffres à la cave.",
   "defi": "La glacière",
-  "voie_a": "Rapporter 4 blocs de glace d'un sommet et tenir une pièce sous 8 °C pendant deux jours.",
-  "voie_b": "Rapporter 12 sels d'une mine de sel gemme et les mettre dans un tonneau, chez soi.",
+  "voie_a": "Rapporter 4 blocs de glace d'un sommet et maintenir une pièce sous 8 °C pendant deux jours.",
+  "voie_b": "Rapporter 12 unités de sel d'un filon de sel gemme et les mettre dans un tonneau, chez soi.",
   "lien": "Le froid et le sel éloignent les mouches."
  },
  {
@@ -274,7 +274,7 @@
   "declencheur": "Plus de 8 bêtes dans le même enclos.",
   "parade": "Petits enclos, quarantaine, râtelier garni.",
   "defi": "Le sang neuf",
-  "voie_a": "Ramener vivantes, en laisse, montées ou en barque, deux bêtes de la même espèce prises à plus de 1 000 blocs.",
+  "voie_a": "Ramener vivantes, en laisse, montées ou en bateau, deux bêtes de la même espèce prises à plus de 1 000 blocs.",
   "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre et les passer sur les bêtes de l'enclos (clic droit, un par un).",
   "lien": "Des bêtes venues d'ailleurs apportent un sang résistant."
  },
@@ -325,7 +325,7 @@
   "parade": "Faire des planches dès le présage, garder quelques bûches pour un feu de camp, bâtir en pierre.",
   "lien": "La souche mère pousse sur les vieux étais d'une mine abandonnée.",
   "defi": "La souche mère",
-  "voie_a": "Trouver la mine abandonnée, brûler la souche mère et tenir le feu 3 min parmi les araignées.",
+  "voie_a": "Trouver la mine abandonnée, brûler la souche mère et entretenir le feu 3 min parmi les araignées.",
   "voie_b": "Rapporter le remède d'une cabane de sorcière et en arroser 8 pousses.",
   "reste": "Le bois des autres climats reste sain, comme celui du Nether et des mines."
  },
@@ -341,7 +341,7 @@
   "lien": "Ils ont un camp. Sans chef, ils se dispersent.",
   "defi": "L'avant-poste",
   "voie_a": "Prendre la bannière du capitaine dans un avant-poste de pillards.",
-  "voie_b": "Défendre un village contre un raid jusqu'au bout.",
+  "voie_b": "Défendre un village contre une invasion jusqu'au bout.",
   "reste": "La nuit de l'attaque est connue : on peut les attendre."
  },
  {
@@ -369,7 +369,7 @@
   "parade": "Sortir à midi, varier les repas.",
   "defi": "Au-dessus des nuages",
   "voie_a": "Voir le soleil se lever, à ciel ouvert, depuis Y 200 ou plus.",
-  "voie_b": "Rapporter 8 baies lumineuses d'une grotte luxuriante et les planter au plafond de sa chambre, à moins de 8 blocs du lit.",
+  "voie_b": "Rapporter 8 baies lumineuses d'une caverne luxuriante et les planter au plafond de sa chambre, à moins de 8 blocs du lit.",
   "lien": "Une aube vue d'assez haut suffit à chasser le noir."
  },
  {
@@ -378,7 +378,7 @@
   "saison": "automne",
   "genre": "corps",
   "icone": "brume",
-  "effet": "On ne voit plus à 32 blocs, et le soleil ne guide plus. La boussole, elle, reste juste.",
+  "effet": "On ne voit plus au-delà de 32 blocs, et le soleil ne guide plus. La boussole, elle, reste fiable.",
   "declencheur": "Du soir au matin, et toute la journée par temps calme.",
   "parade": "Baliser ses chemins de lanternes, partir par jour de vent.",
   "lien": "Le capitaine disparu avait une lanterne qui perce la brume.",
@@ -394,9 +394,9 @@
   "icone": "moisissure",
   "effet": "Dans une pièce mal aérée, pain, grain et farine se gâtent deux fois plus vite.",
   "declencheur": "Réserve sans grille ni ouverture, ou air sous 90 %.",
-  "parade": "Une grille de cuivre par cave, le grain à part.",
+  "parade": "Une grille en cuivre par cave, le grain à part.",
   "defi": "Le sel des profondeurs",
-  "voie_a": "Miner 12 sels dans le sel gemme et les ranger dans des coffres ou des tonneaux, chez soi.",
+  "voie_a": "Miner 12 unités de sel dans le sel gemme et les ranger dans des coffres ou des tonneaux, chez soi.",
   "voie_b": "Rapporter 8 blocs de soufre d'une grotte de soufre et les brûler chez soi, dans un foyer ou un feu de camp allumé (clic droit, un par un).",
   "lien": "Le sel et le soufre tuent la moisissure."
  },
@@ -408,11 +408,11 @@
   "icone": "tempetes",
   "effet": "Trois tempêtes de 130 km/h ou plus. Les bêtes laissées dehors prennent 20 points de stress à chacune.",
   "declencheur": "Trois dates tirées à partir du huitième jour, annoncées deux jours avant.",
-  "parade": "Haies, murs au vent, bêtes rentrées.",
+  "parade": "Haies, murs coupe-vent, bêtes rentrées.",
   "defi": "Le mât",
   "voie_a": "Planter une bannière sur un sommet, au-dessus de Y 160, par un vent de 60 km/h ou plus.",
-  "voie_b": "Retrouver une épave et rapporter le contenu d'un de ses coffres.",
-  "lien": "La bannière montre d'où viendra le vent, et on se bâtit en conséquence."
+  "voie_b": "Retrouver une épave et rapporter le journal de bord trouvé dans un de ses coffres.",
+  "lien": "La bannière montre d'où viendra le vent, et l'on bâtit en conséquence."
  },
  {
   "id": "rats",
@@ -426,7 +426,7 @@
   "lien": "Un chat règle la question.",
   "defi": "Le chat du village",
   "voie_a": "Trouver un village, gagner la confiance d'un chat et le ramener vivant.",
-  "voie_b": "Prendre le chat noir d'une cabane de sorcière."
+  "voie_b": "Apprivoiser le chat noir d'une cabane de sorcière."
  },
  {
   "id": "betesgrasses",
@@ -434,7 +434,7 @@
   "saison": "automne",
   "genre": "faveur",
   "icone": "betesgrasses",
-  "effet": "Une viande de plus par bête, et une fourrure de plus par bête à fourrure.",
+  "effet": "Un morceau de viande en plus par bête, et une fourrure en plus par bête à fourrure.",
   "doublee": "Deux de plus."
  },
  {
@@ -462,7 +462,7 @@
   "genre": "faveur",
   "icone": "boncap",
   "effet": "Le carnet donne la distance exacte du défi, en blocs, au lieu de jours de marche.",
-  "doublee": "Et révèle une construction encore inconnue."
+  "doublee": "Et révèle une structure encore inconnue."
  },
  {
   "id": "gel",
@@ -475,8 +475,8 @@
   "parade": "Doubler la fourrure et les lits, resserrer la maison autour d'un foyer, rentrer les bêtes.",
   "lien": "Un feu assez grand, au cœur d'une vieille forêt, réchauffe l'air de tout le pays.",
   "defi": "Le brasier",
-  "voie_a": "Dresser un bûcher de 64 bûches au cœur d'une forêt noire et le garder allumé toute une nuit.",
-  "voie_b": "Rapporter du Nether une braise dans un pot, en moins de 10 min, et en allumer sa cheminée.",
+  "voie_a": "Dresser un bûcher de 64 bûches au cœur d'une forêt sombre et le garder allumé toute une nuit.",
+  "voie_b": "Rapporter du Nether une braise dans un pot, en moins de 10 min, et en allumer sa cheminée ou son poêle.",
   "reste": "Sortir en milieu de journée, vivre sur ses réserves, passer par les grottes à 12 °C."
  },
  {
@@ -490,7 +490,7 @@
   "parade": "Éclairer les abords, relier maison et étable par un couloir, travailler sous terre.",
   "lien": "Dans le jardin pâle, le cœur d'un grinceur boit la lumière.",
   "defi": "Le cœur pâle",
-  "voie_a": "Trouver un jardin pâle de nuit, prendre le cœur d'un grinceur et le brûler dans son foyer allumé (clic droit).",
+  "voie_a": "Trouver un jardin pâle de nuit, prendre un cœur de grinceur et le brûler dans son foyer allumé (clic droit).",
   "voie_b": "Fouiller une cité antique et en rapporter la lanterne sourde.",
   "reste": "Miner, soigner les bêtes, préparer le printemps."
  },
@@ -502,10 +502,10 @@
   "icone": "grippe",
   "effet": "Trois jours de fièvre (+1 °C) : Faiblesse, soif × 1,5, et le lit ne donne plus de bonus. Elle passe d'un joueur à l'autre à moins de 4 blocs.",
   "declencheur": "Corps sous 36,5 °C pendant 5 min dans la journée, ou au réveil d'une nuit sous 8 °C.",
-  "parade": "Rester sec, chauffer la chambre, doubler son lit. Une tisane et un lit chaud raccourcissent d'un jour.",
+  "parade": "Rester au sec, chauffer la chambre, doubler son lit. Une tisane et un lit chaud la raccourcissent d'un jour.",
   "defi": "La nuit bleue",
   "voie_a": "Dormir une nuit dans une grotte de glace, en sac de couchage, sans feu, et se réveiller à 36 °C ou plus.",
-  "voie_b": "La même nuit sur un sommet enneigé, au-dessus de Y 140 : sac de couchage, aucun feu à 8 blocs, réveil à 36 °C ou plus.",
+  "voie_b": "La même nuit sur un sommet enneigé, au-dessus de Y 140 : sac de couchage, aucun feu à moins de 8 blocs, réveil à 36 °C ou plus.",
   "lien": "Le corps qui a tenu une nuit à −30 °C ne craint plus le froid de la saison."
  },
  {
@@ -517,7 +517,7 @@
   "effet": "Un cœur de vie maximale en moins, trois au plus. Une nuit en chambre chaude (16 °C) rend un cœur.",
   "declencheur": "Une minute avec le corps sous 35 °C.",
   "parade": "Fourrure, serviette, feu avant de repartir.",
-  "defi": "La pêche blanche",
+  "defi": "La pêche sur glace",
   "voie_a": "Percer la glace d'un océan gelé et y pêcher 8 poissons.",
   "voie_b": "Revenir d'une taïga enneigée avec 6 fourrures.",
   "lien": "La graisse des poissons des glaces protège la peau."
@@ -528,17 +528,17 @@
   "saison": "hiver",
   "genre": "corps",
   "icone": "scorbut",
-  "effet": "La vie remonte trois fois moins vite, et manger redonne moins de force.",
+  "effet": "La vie remonte trois fois moins vite, et la nourriture rassasie moins.",
   "declencheur": "Cinq jours sans légume, fruit ni conserve.",
   "parade": "Conserves, fruits secs, pommes gardées à la cave.",
-  "lien": "Les gens du froid savent quelles baies sauvent l'hiver.",
+  "lien": "Les gens du froid savent quelles baies font passer l'hiver.",
   "defi": "Le tonneau de baies",
   "voie_a": "Trouver un village de la taïga et en rapporter le tonneau de baies confites.",
   "voie_b": "Cueillir 16 baies sucrées dans une taïga et les manger en trois repas."
  },
  {
   "id": "neigeaveugle",
-  "nom": "La neige aveugle",
+  "nom": "La neige aveuglante",
   "saison": "hiver",
   "genre": "corps",
   "icone": "neigeaveugle",
@@ -548,7 +548,7 @@
   "lien": "Les gens des neiges taillent des lunettes à fente étroite.",
   "defi": "Les lunettes d'os",
   "voie_a": "Trouver un igloo et prendre les lunettes d'os dans son coffre.",
-  "voie_b": "Vaincre un vagabond gelé sur une plaine enneigée : il laisse son bandeau."
+  "voie_b": "Vaincre un vagabond dans les plaines enneigées : il laisse son bandeau."
  },
  {
   "id": "toux",
@@ -558,10 +558,10 @@
   "icone": "toux",
   "effet": "Une bête malade prend 6 points de stress par jour et ne donne plus rien. Elle en contamine une autre chaque jour.",
   "declencheur": "Étable où l'air passe sous 80 %, ou plus de 12 bêtes dans la même pièce.",
-  "parade": "Grille de cuivre, bêtes réparties en deux pièces, malade isolée.",
+  "parade": "Grille en cuivre, bêtes réparties en deux pièces, malade isolée.",
   "defi": "La fumigation",
   "voie_a": "Rapporter 8 blocs de soufre d'une grotte de soufre et les brûler dans un foyer allumé de l'étable (clic droit, un par un).",
-  "voie_b": "Rapporter 4 poudres de Blaze du Nether et les brûler de même.",
+  "voie_b": "Rapporter 4 doses de poudre de Blaze du Nether et les brûler de même.",
   "lien": "La fumée de soufre assainit l'étable."
  },
  {
@@ -575,7 +575,7 @@
   "parade": "Les réserves de l'automne, ou abattre une partie du troupeau et la saler.",
   "defi": "Le convoi",
   "voie_a": "Mener une mule ou un âne à un village situé à plus de 800 blocs, y échanger trois lots de vivres et rentrer avec la bête.",
-  "voie_b": "Ramener vivantes deux bêtes prises à plus de 1 000 blocs, en laisse, montées ou en barque.",
+  "voie_b": "Ramener vivantes deux bêtes prises à plus de 1 000 blocs, en laisse, montées ou en bateau.",
   "lien": "Les vivres viennent d'un pays que la disette n'a pas touché."
  },
  {
@@ -589,8 +589,8 @@
   "parade": "Rentrer le troupeau, éclairer, garder un chien.",
   "lien": "La meute suit une louve grise. Où elle va, ils vont.",
   "defi": "La louve grise",
-  "voie_a": "Suivre sa piste jusqu'à une vieille taïga, puis l'apprivoiser ou la vaincre.",
-  "voie_b": "Jeter au sol 16 viandes, la nuit tombée, à plus de 500 blocs, trois nuits de suite."
+  "voie_a": "Suivre sa piste jusqu'à une taïga ancienne, puis l'apprivoiser ou la vaincre.",
+  "voie_b": "Jeter au sol 16 morceaux de viande, la nuit tombée, à plus de 500 blocs, trois nuits de suite."
  },
  {
   "id": "boissec",
@@ -625,7 +625,7 @@
   "saison": "hiver",
   "genre": "faveur",
   "icone": "colporteur",
-  "effet": "Un marchand passe tous les sept jours, vivres et fourrures à l'échange.",
+  "effet": "Un marchand passe tous les sept jours, avec des vivres et des fourrures à échanger.",
   "doublee": "Il reprend aussi les reliques en double."
  }
 ]

@@ -46,14 +46,14 @@ impl Provenance {
     /// Ce que dit la bouteille.
     pub fn libelle(self) -> &'static str {
         match self {
-            Provenance::Souterraine => "Eau souterraine : à faire bouillir",
-            Provenance::Riviere => "Eau de rivière : à faire bouillir",
-            Provenance::Lac => "Eau de lac : à faire bouillir",
-            Provenance::Marais => "Eau de marais : très souillée, à faire bouillir",
-            Provenance::Mer => "Eau de mer : salée, elle donne soif",
-            // Bouillie, filtrée ou de pluie (lot B : le filtre et la pluie donnent la même eau).
-            Provenance::Pure => "Eau potable : bouillie, filtrée ou de pluie",
-            Provenance::Inconnue => "Eau d'origine inconnue : à faire bouillir",
+            Provenance::Souterraine => "Eau souterraine\u{a0}: à faire bouillir",
+            Provenance::Riviere => "Eau de rivière\u{a0}: à faire bouillir",
+            Provenance::Lac => "Eau de lac\u{a0}: à faire bouillir",
+            Provenance::Marais => "Eau de marais\u{a0}: très souillée, à faire bouillir",
+            Provenance::Mer => "Eau de mer\u{a0}: salée, elle donne soif",
+            // Bouillie, filtrée ou de pluie (lot B\u{a0}: le filtre et la pluie donnent la même eau).
+            Provenance::Pure => "Eau potable\u{a0}: bouillie, filtrée ou de pluie",
+            Provenance::Inconnue => "Eau d'origine inconnue\u{a0}: à faire bouillir",
         }
     }
 
@@ -157,7 +157,7 @@ impl Stade {
         match self {
             Stade::Saine | Stade::Incubation => "en bonne santé",
             Stade::Malaise => "mal au ventre (1/4)",
-            Stade::Gastro => "gastro (2/4)",
+            Stade::Gastro => "gastro-entérite (2/4)",
             Stade::Dysenterie => "dysenterie (3/4)",
             Stade::Epuisement => "épuisement (4/4)",
         }

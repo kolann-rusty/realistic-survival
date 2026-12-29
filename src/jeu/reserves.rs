@@ -1226,7 +1226,7 @@ mod tests {
         assert_eq!(accorde("sechoir_seche", 3), "sechoir_seche");
         let (fr, en) = (table("fr_fr"), table("en_us"));
         let msg = |k: i64| crate::jeu::eau::message(&accorde("sechoir_seche", k), vec![n(k), n(50), duree(12_000)]);
-        assert_eq!(rendre(&msg(1), &fr), "1 morceau, sec à 50 % : encore 12 heures de beau temps.");
+        assert_eq!(rendre(&msg(1), &fr), "1 morceau, sec à 50\u{a0}%\u{a0}: encore 12 heures de beau temps.");
         assert_eq!(rendre(&msg(1), &en), "1 piece, 50% dry: 12 hours more of dry weather.");
         assert_eq!(rendre(&msg(3), &en), "3 pieces, 50% dry: 12 hours more of dry weather.");
     }

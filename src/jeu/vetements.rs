@@ -1078,7 +1078,7 @@ mod tests {
         let mouille = ligne_vetements(true, &e, 2.7, (-7.5, 21.5), 25.0);
         assert_eq!(
             rendre(&mouille, &fr),
-            "Vêtements\u{a0}: isolation +9, réduite à +2,7 car mouillés · ventilation -3 · confort habillé de -8 à 22\u{a0}°C · trop couvert"
+            "Vêtements\u{a0}: isolation +9, réduite à +2,7 (mouillés) · ventilation -3 · confort habillé de -8 à 22\u{a0}°C · trop couvert"
         );
         assert_eq!(
             rendre(&mouille, &en),

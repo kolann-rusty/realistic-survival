@@ -9,7 +9,7 @@ NS = "realistic_survival"
 # clé : (français, anglais)
 MESSAGES = {
     # L'insolation.
-    "ete_soleil_attention": ("Le soleil tape : couvrez-vous la tête ou gagnez l'ombre, vite.",
+    "ete_soleil_attention": ("Le soleil tape : couvrez-vous la tête ou mettez-vous vite à l'ombre.",
                              "The sun is beating down: cover your head or find shade, quickly."),
     "ete_insolation": ("Insolation : trop de soleil, tête nue. Il vous faut %s minutes d'ombre et une boisson.",
                        "Sunstroke: too much sun on a bare head. You need %s minutes of shade and a drink."),
@@ -39,28 +39,29 @@ MESSAGES = {
                          "A bad dream wakes you at midnight: you have not slept. Elsewhere, the night would be quiet."),
     "ete_membranes": ("Il faut %s membranes de Phantom pour doubler l'oreiller.", "You need %s phantom membranes to line the pillow."),
     # La sécheresse.
-    "ete_eau_profonde": ("Votre gourde garde l'eau d'en dessous : videz-la dans un chaudron, chez vous (clic droit).",
+    "ete_eau_profonde": ("Votre gourde contient de l'eau des profondeurs : videz-la dans un chaudron chez vous (clic droit).",
                          "Your canteen holds water from below: empty it into a cauldron at home (right-click)."),
     "ete_eau_sans_effet": ("La sécheresse est finie : gardez cette eau pour vous.", "The drought is over: keep this water for yourself."),
     "ete_glace_au_champ": ("La glace commence à fondre : la terre du champ la boit.", "The ice starts melting: the soil of the field drinks it."),
     "ete_glace_loin_du_champ": ("Trop loin du champ : posez la glace à moins de %s blocs d'une terre labourée.",
                                 "Too far from the field: place the ice within %s blocks of tilled soil."),
-    "ete_meteo_secheresse": ("Sécheresse : pas de pluie en vue, l'eau n'irrigue que les cases proches.",
+    "ete_meteo_secheresse": ("Sécheresse : pas de pluie en vue, l'eau n'irrigue que les blocs proches.",
                              "Drought: no rain in sight, water only reaches the nearest tiles."),
     # La canicule.
     "ete_meteo_canicule": ("Canicule : %s °C de plus dans l'air.", "Heatwave: %s °C hotter than usual."),
-    "ete_glace_sans_iceberg": ("Il faut la glace d'un iceberg : allez la chercher sur la mer gelée.",
+    "ete_glace_sans_iceberg": ("Il faut la glace d'un iceberg : allez la chercher dans un océan gelé.",
                                "It takes ice from an iceberg: fetch it from the frozen ocean."),
     "ete_glace_hors_riviere": ("Pour rafraîchir la vallée, posez-la dans l'eau d'une rivière, à moins de 512 blocs de chez vous.",
                                "To cool the valley, place it in the water of a river, within 512 blocks of home."),
     "ete_glace_fond": ("La glace commence à fondre dans la rivière…", "The ice starts melting in the river…"),
     # Les mouches.
-    "ete_glace_sans_sommet": ("Cette glace fait du froid, mais les mouches ne craignent que celle d'un sommet enneigé.",
+    "ete_glace_sans_sommet": ("Cette glace rafraîchit, mais les mouches ne craignent que celle d'un sommet enneigé.",
                               "This ice keeps things cold, but flies only fear the ice of a snowy peak."),
-    "ete_glaciere_glaces": ("Glacière : %s glaces sur %s.", "Icehouse: %s blocks of ice out of %s."),
-    "ete_glaciere_prete": ("Glacière prête : tenez cette pièce à 8 °C ou moins pendant %s jours. Le temps ne compte que si vous êtes chez vous.",
+    "ete_glaciere_glaces": ("Glacière : %s sur %s blocs de glace.", "Icehouse: %s blocks of ice out of %s."),
+    "ete_glaciere_prete": ("Glacière prête : maintenez cette pièce à 8 °C ou moins pendant %s jours. Le "
+                           "temps ne compte que si vous êtes chez vous.",
                            "Icehouse ready: keep this room at 8 °C or below for %s days. Time only counts while you are home."),
-    "ete_glaciere_glace_perdue": ("Une glace de la glacière a fondu : il en reste %s sur %s.",
+    "ete_glaciere_glace_perdue": ("Un bloc de glace de la glacière a fondu : il en reste %s sur %s.",
                                   "A block of the icehouse has melted: %s left out of %s."),
     "ete_glaciere_perdue": ("La glacière a dépassé 8 °C : le compte des jours repart de zéro.",
                             "The icehouse rose above 8 °C: the count of days starts over."),
@@ -70,7 +71,7 @@ MESSAGES = {
                         "Herd sickness: %s ill. Keep the others more than 6 blocks away, and feed each sick one two days in a row."),
     "ete_bete_malade_1": ("Mal du troupeau : %s malade. Éloignez les autres de plus de 6 blocs, et nourrissez chaque malade deux jours de suite.",
                           "Herd sickness: %s ill. Keep the others more than 6 blocks away, and feed each sick one two days in a row."),
-    "ete_bete_guerie": ("Mal du troupeau, de nouveau en bonne santé : %s.", "Herd sickness, healthy again: %s."),
+    "ete_bete_guerie": ("Guérison du mal du troupeau : %s.", "Herd sickness, healthy again: %s."),
     "ete_bete_morte": ("Le mal du troupeau emporte %s, faute de soins.", "Herd sickness takes %s, for lack of care."),
     "lot_et": (" et ", " and "),
     "lot_cow": ("%s vaches", "%s cows"),
@@ -110,7 +111,7 @@ MESSAGES = {
     # La pluie d'étoiles.
     "ete_pierres_annonce": ("Le soleil se couche sur un ciel zébré : des pierres tomberont cette nuit, loin des maisons. Rentrez les bêtes.",
                             "The sun sets on a streaked sky: stones will fall tonight, far from homes. Bring the animals in."),
-    "ete_pierre_tombee": ("Une pierre est tombée du ciel %s, à %s blocs. Son cratère garde du fer céleste.",
+    "ete_pierre_tombee": ("Une pierre est tombée du ciel %s, à %s blocs. Son cratère renferme du fer céleste.",
                           "A stone fell from the sky to the %s, %s blocks away. Its crater holds sky iron."),
     "ete_portail_eclats": ("Éclats remis au portail : %s sur %s.", "Shards returned to the portal: %s out of %s."),
     "ete_portail_briser": ("Le portail a retrouvé ses éclats. Brisez un bloc de son cadre pour le refermer.",
@@ -120,7 +121,7 @@ MESSAGES = {
     # Les vents du midi.
     "ete_breeze_vaincu": ("Le maître des vents est vaincu : plantez un bâton de Breeze au sommet de votre maison.",
                           "The master of the winds is beaten: plant a breeze rod on top of your house."),
-    "ete_baton_sans_maitre": ("Ce bâton ne commande rien : il faut d'abord vaincre le Breeze d'une chambre d'épreuve.",
+    "ete_baton_sans_maitre": ("Ce bâton ne commande rien : il faut d'abord vaincre le Breeze des chambres des épreuves.",
                               "This rod commands nothing: first beat the Breeze of a trial chamber."),
     "ete_baton_plus_haut": ("Plus haut : plantez-le à l'air libre, au point le plus haut de votre maison.",
                             "Higher: plant it in the open, at the highest point of your house."),

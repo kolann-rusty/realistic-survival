@@ -1243,8 +1243,8 @@ mod tests {
         // Revue F9 : les chiffres écrits par le générateur sont ceux du code.
         let (fr, en) = langues();
         let texte = |v: &Value, c: &str| v[format!("infobulle.realistic_survival.{c}")].as_str().unwrap().to_string();
-        for (v, sp) in [(&fr, " "), (&en, "\u{a0}")] {
-            let deg = |x: f32| format!("{x:.0}{sp}°C");
+        for v in [&fr, &en] {
+            let deg = |x: f32| format!("{x:.0}\u{a0}°C");
             assert!(texte(v, "straw").contains(&format!("+{}", deg(PROTECTION_PAILLAGE))));
             assert!(texte(v, "winter_fleece").contains(&format!("+{}", deg(PROTECTION_VOILE))));
             assert!(texte(v, "winter_fleece").contains(&format!("{:.0}", PERTE_POUSSE_VOILE * 100.0)));
@@ -1257,7 +1257,7 @@ mod tests {
             }
         }
         let message = fr["message.realistic_survival.paillage_fait"].as_str().unwrap();
-        assert!(message.contains(&format!("{PROTECTION_PAILLAGE:.0} °C")), "{message}");
+        assert!(message.contains(&format!("{PROTECTION_PAILLAGE:.0}\u{a0}°C")), "{message}");
         let message_en = en["message.realistic_survival.paillage_fait"].as_str().unwrap();
         assert!(message_en.contains(&format!("{PROTECTION_PAILLAGE:.0}\u{a0}°C")), "{message_en}");
     }

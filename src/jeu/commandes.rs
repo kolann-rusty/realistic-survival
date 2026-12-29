@@ -387,7 +387,7 @@ pub fn executer(
     Flow::Cancel
 }
 
-/// « Gravité de la maladie fixée à 30 (gastro (2/4)). », la borne quand la demande la dépasse, et le
+/// « Gravité de la maladie fixée à 30 (gastro-entérite (2/4)). », la borne quand la demande la dépasse, et le
 /// rappel quand le module hydratation est coupé.
 fn ligne_maladie_fixee<N: PartialEq + ToString + Copy>(demande: N, applique: N, plafond: i32, stade: Stade, hydratation: bool) -> Text {
     let borne = if applique != demande {
@@ -914,7 +914,7 @@ mod tests {
              The hydration module is off: no effect."
         );
         let fixe = rendre(&ligne_maladie_fixee(30, 30, 100, Stade::Gastro, true), &fr);
-        assert_eq!(fixe, "Gravité de la maladie fixée à 30 (gastro (2/4)).");
+        assert_eq!(fixe, "Gravité de la maladie fixée à 30 (gastro-entérite (2/4)).");
     }
 
     #[test]

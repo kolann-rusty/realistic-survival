@@ -902,7 +902,7 @@ mod tests {
         };
         assert_eq!(
             rendre(&msg(0), &fr),
-            "Le filtre est trop usé pour toute cette eau : il ne lui reste plus d'usage."
+            "Le filtre est trop usé pour toute cette eau\u{a0}: il ne lui reste aucune utilisation."
         );
         assert_eq!(
             rendre(&msg(0), &en),
@@ -910,7 +910,7 @@ mod tests {
         );
         assert_eq!(
             rendre(&msg(1), &fr),
-            "Le filtre est trop usé pour toute cette eau : il ne lui reste qu'une eau."
+            "Le filtre est trop usé pour toute cette eau\u{a0}: il ne lui reste qu'une utilisation."
         );
         assert_eq!(
             rendre(&msg(1), &en),
@@ -918,7 +918,7 @@ mod tests {
         );
         assert_eq!(
             rendre(&msg(3), &fr),
-            "Le filtre est trop usé pour toute cette eau : il ne lui reste que 3 eaux."
+            "Filtre trop usé pour toute cette eau\u{a0}: il ne lui reste que 3 utilisations."
         );
         assert_eq!(
             rendre(&msg(3), &en),

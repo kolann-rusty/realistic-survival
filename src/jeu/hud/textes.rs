@@ -650,7 +650,7 @@ mod tests {
         assert!(s(3.0).lenteur && !s(3.5).lenteur);
         assert!(s(0.0).degats && !s(0.5).degats);
         let eau = textes(&page_eau(&EtatJoueur::default(), &r, &fr).regles);
-        assert_eq!(eau[0], format!("À 6 ou moins{NB}: ni course, ni régénération."));
+        assert_eq!(eau[0], format!("À 6 ou moins{NB}: ni course ni régénération."));
         assert_eq!(eau[1], format!("À 3 ou moins{NB}: lenteur."));
         // Page Nutrition : « Sous 20 % », « au-dessus de 60 % », « 20 % de moins ».
         assert_eq!((nutrition::malus(19.9), nutrition::malus(20.0)), (1, 0));
@@ -675,14 +675,14 @@ mod tests {
         assert_eq!(verdict(&ble, froid, &Situation::default(), 0.26), Verdict::Arret);
         let d = saisons::date(28 * 3 + 2, 0.5, 28);
         let sa = textes(&page_saison(&EtatJoueur::default(), &r, &d, None, &fr).regles);
-        assert_eq!(sa[0], format!("Cultures{NB}: hors de leur plage (gel, chaleur), elles perdent un stade une fois sur 4."));
+        assert_eq!(sa[0], format!("Cultures{NB}: hors de leur plage de température (gel, chaleur), elles perdent un stade une fois sur 4."));
         assert_eq!(sa[1], format!("Paillage{NB}: +3{NB}°C"));
         assert_eq!(sa[2], format!("Voile d'hivernage{NB}: +4{NB}°C, pousse -20{NB}%"));
         assert_eq!(sa[3], format!("Fumier sous le champ{NB}: +5{NB}°C pendant 10 jours"));
         // conseils calculés : le froid d'après le seuil du blé, l'automne, la chaleur
         let ble = plage("minecraft:wheat").unwrap();
         let gel = conseil_cultures(ble.gel, Saison::Printemps, &fr);
-        assert!(gel[0].contains("Paillez ou voilez"), "{gel:?}");
+        assert!(gel[0].contains("Paillez vos cultures ou posez un voile"), "{gel:?}");
         assert_eq!(conseil_cultures(15.0, Saison::Automne, &fr), vec!["Récoltez avant les gelées.".to_string()]);
         assert!(conseil_cultures(15.0, Saison::Ete, &fr).is_empty());
         assert!(conseil_cultures(ble.chaleur.unwrap(), Saison::Ete, &fr)[0].contains("ombrière"));
@@ -690,7 +690,7 @@ mod tests {
         let corps = textes(&page_corps(&EtatJoueur::default(), &r, &fr).regles);
         assert_eq!(corps[0], format!("Sous 36,5 °C{NB}: frissons, la faim vient 30{NB}% plus vite."));
         assert_eq!(corps[1], format!("Sous 35 °C{NB}: hypothermie, lenteur, minage ralenti."));
-        assert_eq!(corps[3], format!("Au-dessus de 37,5 °C{NB}: chaud, vous avez soif plus vite."));
+        assert_eq!(corps[3], format!("Au-dessus de 37,5 °C{NB}: vous avez chaud et soif plus vite."));
         assert_eq!(crate::domaine::corps::FAIM_AU_FROID, 1.3);
         // L'état chaud fait bien boire plus (`hydratation::multiplicateur`).
         let b = |c| hydratation::Besoins { t_res: 20.0, corps: c, sprint: false, minage: false, maladie: 1.0 };
@@ -703,7 +703,7 @@ mod tests {
         let e = EtatJoueur { t_corps: 35.2, t_amb: 2.0, vent: 42.0, mouillure: 0.4, ..EtatJoueur::default() };
         let fr = francais();
         let p = page_corps(&e, &r, &fr);
-        assert_eq!(p.blocs[0], Bloc::Texte(format!("Effet{NB}: vous brûlez plus, la faim vient 30{NB}% plus vite.")));
+        assert_eq!(p.blocs[0], Bloc::Texte(format!("Effet{NB}: vous dépensez plus d'énergie, la faim vient 30{NB}% plus vite.")));
         let Bloc::Glyphes(g) = &p.blocs[1] else { panic!("{p:?}") };
         assert_eq!(g[0].1, "Vent 42\u{a0}km/h");
         assert_eq!(g[1].1, format!("Mouillé à 40{NB}%"));
@@ -734,7 +734,7 @@ mod tests {
         e.soif.niveau = 5.0;
         e.nutrition.jauges = [70.0, 10.0, 70.0, 70.0];
         let fr = francais();
-        assert_eq!(page_corps(&e, &r, &fr).actions, vec!["Abritez-vous, séchez-vous ou approchez d'un feu.".to_string()]);
+        assert_eq!(page_corps(&e, &r, &fr).actions, vec!["Abritez-vous, séchez-vous ou approchez-vous d'un feu.".to_string()]);
         assert_eq!(page_eau(&e, &r, &fr).actions, vec!["Buvez.".to_string()]);
         assert_eq!(page_nutrition(&e, &r, &fr).actions, vec!["Mangez viande ou poisson.".to_string()]);
         // La carte dit le texte entier, comme la barre d'action.

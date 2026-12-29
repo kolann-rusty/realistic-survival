@@ -887,7 +887,7 @@ mod tests {
         assert_eq!(refus_du_bouton(false, 640.0), None);
         assert_eq!(en.texte("carnet_refus_livre"), "Close the recipe book to open the notebook");
         assert_eq!(en.remplir("carnet_touche", &["H"]), "In game, hold H: details on screen");
-        assert_eq!(fr.remplir("carnet_touche", &["H"]), "En jeu, tenez H\u{a0}: le détail sur l'écran");
+        assert_eq!(fr.remplir("carnet_touche", &["H"]), "En jeu, maintenez H pour afficher le détail");
         assert_eq!(en.texte("carnet_titre"), "Survival notebook");
         assert_eq!(en.texte("carnet_rien"), "Nothing to report.");
         // La touche que le jeu nomme passe par une clé que le jeu traduit.

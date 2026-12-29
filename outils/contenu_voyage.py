@@ -302,20 +302,20 @@ def recettes(c):
 # clé : (français, anglais)
 MESSAGES = {
     # La tente.
-    "tente_montee": ("Tente montée : ni vent ni pluie dessous. Un clic, main vide, la plie.",
+    "tente_montee": ("Tente montée : ni vent ni pluie dessous. Un clic droit, main vide, la replie.",
                      "Tent pitched: no wind or rain inside. Click it empty-handed to pack it up."),
     "tente_montee_sac": ("Tente montée au-dessus de votre sac.", "Tent pitched over your sleeping bag."),
     "tente_sol_plat": ("La tente demande deux blocs de sol plat, devant vous.", "The tent needs two blocks of flat ground in front of you."),
-    "tente_place": ("Pas la place : il faut deux blocs de long et deux de haut, libres.",
+    "tente_place": ("Pas assez de place : il faut deux blocs de long et deux de haut, libres.",
                     "Not enough room: it takes two free blocks in length and two in height."),
     # Le réchaud.
     "rechaud_charbon": ("Le réchaud ne brûle que du charbon ou du charbon de bois.", "The camp stove only burns coal or charcoal."),
     "rechaud_allume": ("Réchaud allumé : encore %s min de charbon.", "Camp stove lit: %s min of coal left."),
     "rechaud_eteint": ("Réchaud éteint : mettez-y du charbon.", "The camp stove is out: add some coal."),
     "rechaud_occupe": ("Il y a déjà de l'eau sur le réchaud.", "There is already water on the camp stove."),
-    "rechaud_trop": ("Trop de réchauds garnis dans cette dimension.", "Too many camp stoves in use in this dimension."),
-    "rechaud_chauffe": ("L'eau chauffe : elle bout dans %s s.", "The water is heating: it boils in %s s."),
-    "rechaud_encore": ("L'eau chauffe encore : %s s de feu. Accroupi, vous la reprenez telle quelle.",
+    "rechaud_trop": ("Trop de réchauds en service dans cette dimension.", "Too many camp stoves in use in this dimension."),
+    "rechaud_chauffe": ("L'eau chauffe\u00a0: elle bouillira dans %s\u00a0s.", "The water is heating: it boils in %s s."),
+    "rechaud_encore": ("L'eau chauffe encore\u00a0: %s\u00a0s restantes. Accroupissez-vous pour la reprendre telle quelle.",
                        "Still heating: %s s of fire to go. Sneak to take it back as it is."),
     "rechaud_prete": ("Eau bouillie : vous pouvez la boire.", "Boiled water: safe to drink."),
     "rechaud_reprise": ("Eau reprise avant l'ébullition.", "Water taken back before it boiled."),
@@ -334,7 +334,7 @@ MESSAGES = {
     "almanach_complet": ("L'almanach est complet : les 34 épreuves et fléaux ne reviendront plus. Voici de quoi le raconter.",
                          "The almanac is complete: the 34 trials and plagues will not come back. Here is something to tell the tale."),
     # Le carnet.
-    "cartes_lieu_nuit": ("En cette saison, nuit vers %s °C.", "This season, nights around %s °C."),
+    "cartes_lieu_nuit": ("En cette saison, nuits autour de %s °C.", "This season, nights around %s °C."),
     "onglet_route": ("Route", "Travel"),
     "route_maison": ("À la maison : vivres %s jours, foin %s, bois %s.", "At home: food for %s days, hay %s, wood %s."),
     "route_maison_sans_betes": ("À la maison : vivres %s jours, bois %s.", "At home: food for %s days, wood %s."),
@@ -347,8 +347,8 @@ MESSAGES = {
     "route_froid": ("Plus de bois à la maison : vous la retrouverez froide.", "No wood left at home: you will find it cold."),
     "route_plat_chaud": ("Plat chaud : +%s °C contre le froid, encore %s min.", "Hot meal: +%s °C against the cold, %s min left."),
     "route_quatre": ("Quatre groupes : minage +%s %%, encore %s min.", "Four food groups: mining +%s%%, %s min left."),
-    "route_haltes": ("Haltes, de la maison :", "Camps, from home:"),
-    "route_halte": ("%s, %s : %s j", "%s, %s: %s d"),
+    "route_haltes": ("Haltes (depuis la maison) :", "Camps, from home:"),
+    "route_halte": ("%s, %s\u00a0: %s\u00a0j", "%s, %s: %s d"),
     "route_haltes_autres": ("et %s autres.", "and %s more."),
     "route_haltes_autres_1": ("et %s autre.", "and %s more."),
     "route_haltes_au_carnet": ("%s haltes notées.", "%s camps noted."),
@@ -362,12 +362,12 @@ MESSAGES = {
 }
 
 INFOBULLES = {
-    "tent": ("Se monte d'un clic sur deux blocs de sol plat, ou au-dessus d'un sac déroulé ; se plie main vide. "
-             "Coupe le vent et la pluie, garde un peu de chaleur.",
+    "tent": ("Se monte d'un clic sur deux blocs de sol plat, ou au-dessus d'un sac de couchage déroulé ; se "
+             "replie à main nue. Coupe le vent et la pluie, garde un peu de chaleur.",
              "Pitches with a click on two blocks of flat ground, or over an unrolled sleeping bag; packs up empty-handed. "
              "Stops wind and rain, keeps a little warmth."),
-    "camp_stove": ("Charbon ou charbon de bois. Tiédit une tente, sèche les vêtements, fait bouillir une bouteille ou une gourde. "
-                   "C'est un feu : les défis « sans feu » le comptent.",
+    "camp_stove": ("Charbon ou charbon de bois. Tiédit une tente, sèche les vêtements, fait bouillir une "
+                   "fiole ou une gourde. Compte comme un feu pour les défis « sans feu ».",
                    "Coal or charcoal. Takes the chill off a tent, dries clothes, boils a bottle or a canteen. "
                    "It is a fire: \"no fire\" quests count it."),
     "complete_almanac": ("Les 34 épreuves et fléaux, conjurés trois fois chacun. À exposer chez vous.",
