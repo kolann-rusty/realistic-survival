@@ -105,7 +105,7 @@ pub fn tic(h: &mut dyn ServerHost, joueur: PlayerRef) {
         }
         Some(Etape::Marquee(n)) if n < TICS => drop(attentes(|t| t.insert(uuid, Etape::Marquee(n + 1)))),
         // Un joueur mort qui garde son inventaire ne se réécrit qu'une fois debout.
-        Some(Etape::Marquee(_)) if !LivingRef::new(joueur.entity()).alive(h).unwrap_or(true) => {}
+        Some(Etape::Marquee(_)) if !LivingRef::new(joueur.entity()).alive(h).unwrap_or(false) => {}
         Some(Etape::Marquee(_)) => {
             nettoyer(h, joueur);
             // Au bout de la souris ou dans la grille, l'objet reviendra dans une case : le mod l'y attend.

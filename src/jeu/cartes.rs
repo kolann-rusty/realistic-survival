@@ -792,14 +792,16 @@ fn recompenser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str) {
     }
 }
 
-/// Faux si le joueur est mort : rien n'est donné.
+/// Faux si le joueur ne peut rien recevoir : rien n'est donné. Mort, le jeu le dit `Stale` en solo (essai du 29/12/2026),
+/// `Dead` ailleurs.
 fn remettre(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, annee: i64) -> bool {
     let souvenir = regles::carte(id).and_then(|c| c.souvenir).and_then(lieux::pile_souvenir);
     for pile in [pile_carte(id, annee), souvenir].into_iter().flatten() {
         match joueur.give_stack(h, pile) {
             Ok(()) => {}
-            Err(PlayerDataRefusal::Dead) => return false,
-            Err(e) => serveur::journal(&format!("cartes : la récompense de {id} ne se donne pas ({e:?})")),
+            // Un objet que le jeu refuse ne passera pas plus tard.
+            Err(e @ PlayerDataRefusal::Stack(_)) => serveur::journal(&format!("cartes : la récompense de {id} ne se donne pas ({e:?})")),
+            Err(_) => return false,
         }
     }
     eau::son(h, joueur, "minecraft:ui.toast.challenge_complete");
