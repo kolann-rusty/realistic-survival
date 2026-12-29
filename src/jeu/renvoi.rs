@@ -104,21 +104,26 @@ pub fn tic(h: &mut dyn ServerHost, joueur: PlayerRef) {
             attentes(|t| t.insert(uuid, Etape::Marquee(0)));
         }
         Some(Etape::Marquee(n)) if n < TICS => drop(attentes(|t| t.insert(uuid, Etape::Marquee(n + 1)))),
+        // Un joueur mort qui garde son inventaire ne se réécrit qu'une fois debout.
+        Some(Etape::Marquee(_)) if !LivingRef::new(joueur.entity()).alive(h).unwrap_or(true) => {}
         Some(Etape::Marquee(_)) => {
             nettoyer(h, joueur);
-            // Au bout de la souris ou dans la grille, l'objet reviendra dans une case : le mod l'y attend. Un joueur mort
-            // qui garde son inventaire ne se réécrit qu'une fois debout.
-            let debout = LivingRef::new(joueur.entity()).alive(h).unwrap_or(true);
-            if debout && !hors_des_cases(h, joueur) {
+            // Au bout de la souris ou dans la grille, l'objet reviendra dans une case : le mod l'y attend.
+            if !hors_des_cases(h, joueur) {
                 attentes(|t| t.remove(&uuid));
             }
         }
     }
 }
 
-/// Retire la marque de tout ce que porte le joueur : elle a pu changer de case en deux tics, ou rester d'un arrêt
-/// brutal (à la connexion).
-pub fn nettoyer(h: &mut dyn ServerHost, joueur: PlayerRef) {
+/// À la connexion : une marque a pu rester d'un arrêt brutal ou d'un départ depuis l'écran de mort. `tic` l'ôte dès que
+/// le joueur est debout.
+pub fn arrivee(uuid: u128) {
+    attentes(|t| t.insert(uuid, Etape::Marquee(TICS)));
+}
+
+/// Retire la marque de tout ce que porte le joueur : elle a pu changer de case en deux tics.
+fn nettoyer(h: &mut dyn ServerHost, joueur: PlayerRef) {
     for (i, s) in joueur.inventory_slots(h).unwrap_or_default() {
         if let Some(propre) = sans_marque(&s) {
             let _ = joueur.update_inventory_slot(h, i, propre);
@@ -150,8 +155,11 @@ pub fn au_sol(h: &mut dyn ServerHost, entite: EntityRef) {
 /// Un conteneur s'ouvre : le jeu envoie alors toutes les cases au client, la marque ne sert plus et n'ira pas dans le
 /// conteneur. Un objet qui la porterait depuis une version d'avant la perd là aussi.
 pub fn conteneur_ouvert(h: &mut dyn ServerHost, joueur: PlayerRef, pos: Option<[i32; 3]>) {
-    if attentes(|t| t.remove(&joueur.uuid())).is_some() {
+    let uuid = joueur.uuid();
+    if attentes(|t| t.contains_key(&uuid)) {
         nettoyer(h, joueur);
+        // `tic` repasse : l'objet encore au bout de la souris revient dans une case.
+        attentes(|t| t.insert(uuid, Etape::Marquee(TICS)));
     }
     if let Some(pos) = pos {
         nettoyer_le_conteneur(h, joueur, pos);

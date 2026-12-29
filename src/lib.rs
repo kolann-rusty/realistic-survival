@@ -1003,18 +1003,19 @@ impl Hooks for RealisticSurvival {
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        // D'abord les pièces privées : celle d'un monde de l'alpha.4 part encore une fois, à son joueur seul.
         for (nom, e) in etat::rendre_privees(host.attachments(), event.player) {
             serveur::journal(&format!("{nom} : ne se réserve pas au joueur ({e:?})"));
         }
         // Rien ne part au client pendant ses premières secondes (coupure « Backpressure »).
         serveur::arrivee(event.player);
         jeu::cartes::arrivee(host, event.player);
+        jeu::renvoi::arrivee(event.player);
         if let Some(j) = host.player(event.player) {
             // Le tout premier message d'un monde neuf, avant tout le reste.
             jeu::debut::arrivee(host, j);
             // L'inventaire ne vieillit pas hors ligne (lot E, E16).
             fraicheur::connexion(host, j);
-            jeu::renvoi::nettoyer(host, j);
         }
     }
 
