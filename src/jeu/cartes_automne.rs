@@ -1632,6 +1632,17 @@ fn fuir(h: &mut dyn ServerHost, ici: LevelRef, p: Patrouille, mut f: Fuite, main
     let voleur = h.entity(f.voleur).filter(|_| p.membres.contains(&f.voleur));
     let bete = f.bete.and_then(|id| h.entity(id)).filter(|e| e.is_alive(h).unwrap_or(false));
     let Some(v) = voleur else {
+        // Parti avec son chunk, il n'est pas mort : son butin tomberait dans le vide. La fuite attend, puis finit.
+        if !ici.is_loaded(h, f.lieu.map(|c| c.floor() as i32)) {
+            if maintenant.saturating_sub(f.depuis) < FUITE_MAX {
+                return Some(Patrouille { fuite: Some(f), ..p });
+            }
+            congedier(h, &p.membres);
+            if f.bete.is_some() || !f.butin.is_empty() {
+                prevenir_pres(h, ici, p.maison, "automne_pillards_partis", vec![]);
+            }
+            return None;
+        }
         let rendu = bete.is_some() || !f.butin.is_empty();
         lacher(h, ici, bete, f);
         if rendu {
