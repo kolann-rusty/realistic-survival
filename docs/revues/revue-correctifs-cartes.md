@@ -19,7 +19,7 @@ Branche `lot-correctifs-cartes`, partie de `lot-nightly-a397cae` (`22e6cd7`). Ni
 | m4 : un autre joueur fermait le coffre pour le résident | Corrigé | `0fb92f5` |
 | m5 : `/survie saison fixer` sur un monde de l'alpha.4 | Ouvert (commande d'opérateur) | |
 | m6 : glaces qui fondent sans borne en mémoire | Corrigé, avec un test | `c09ea2c`, `c3d0162` |
-| m7 : nettoyages, fièvre dans `/survie etat` | Corrigé `de89e04`, `5c17fc8` |
+| m7 : nettoyages, fièvre dans `/survie etat` | Corrigé | `de89e04`, `5c17fc8` |
 
 ## Relecture indépendante des correctifs
 
