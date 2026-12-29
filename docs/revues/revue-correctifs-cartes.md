@@ -56,6 +56,8 @@ Relecture d'Antigravity du 29/12/2026 sur les 1832 textes : 509 propositions, co
 - Raccourcies ou gardées comme avant : une vingtaine de phrases que l'allongement envoyait au chat, au lieu de la ligne
   au-dessus de la barre d'objets, ou qui sortaient de la page du carnet ; et les pluriels « (s) ».
 - Mêmes marqueurs `%s` partout, anglais inchangé.
-- Laissé au choix de Kolann : le tonneau du mod porte le même nom que celui du jeu.
+- Le bloc du mod qui portait le même nom que le tonneau du jeu s'appelle « Fût » en français (choix de Kolann,
+  29/12/2026, `7523619`) ; la carte « Les mouches » dit que le tonneau et le fût comptent tous les deux, et la carte des
+  rats dit « barrels » en anglais, car le fût n'accepte pas de grain. L'objet « Tonneau de baies confites » garde son nom.
 
 928 tests réussis, 5 ignorés ; `cargo horizon-mod check` passe.
