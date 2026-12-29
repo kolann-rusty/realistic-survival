@@ -181,6 +181,7 @@ impl Hooks for RealisticSurvival {
             jeu::fumier::appliquer(h, event.level);
             // Partir et revenir : ce que rend un lit parti, et les magnétites du présage.
             jeu::couchage::appliquer(h, event.level);
+            jeu::voyage::ramasser_les_tentes(h, event.level);
             jeu::boussole::appliquer(h, event.level);
             jeu::thermique::garder_les_airs(h, event.level);
         }

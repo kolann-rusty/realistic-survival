@@ -49,6 +49,10 @@ impl<T> FileParDimension<T> {
         true
     }
 
+    pub fn est_vide(&self) -> bool {
+        verrou(&self.file).is_empty()
+    }
+
     /// Retire et rend les changements qui visent `ici`. Ceux d'une autre dimension restent ; ceux
     /// d'une dimension qui n'est plus chargée n'ont plus d'objet et partent.
     pub fn prendre_pour(&self, host: &dyn Host, ici: LevelRef) -> Vec<T> {
