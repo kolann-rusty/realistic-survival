@@ -1638,7 +1638,8 @@ fn fuir(h: &mut dyn ServerHost, ici: LevelRef, p: Patrouille, mut f: Fuite, main
                 return Some(Patrouille { fuite: Some(f), ..p });
             }
             congedier(h, &p.membres);
-            if f.bete.is_some() || !f.butin.is_empty() {
+            // Les vivres sont perdus ; la bête, elle, est restée dans son chunk et reviendra avec lui.
+            if !f.butin.is_empty() {
                 prevenir_pres(h, ici, p.maison, "automne_pillards_partis", vec![]);
             }
             return None;
