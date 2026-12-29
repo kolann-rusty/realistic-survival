@@ -70,7 +70,8 @@ pub fn ouvert(h: &mut dyn ServerHost, joueur: PlayerRef, pos: [i32; 3]) {
 /// Il le referme : le sel en plus ou en moins depuis la dernière lecture.
 pub fn ferme(h: &mut dyn ServerHost, joueur: PlayerRef, pos: [i32; 3]) {
     let Some(level) = joueur.level(h) else { return };
-    if !etat::verrou(&OUVERTS).iter().any(|o| o.pos == pos && o.level == level) {
+    // Un autre joueur ou un spectateur qui referme le même coffre ne compte pas : le sel n'est pas le sien.
+    if !etat::verrou(&OUVERTS).iter().any(|o| o.pos == pos && o.level == level && o.lecteurs.contains(&joueur.uuid())) {
         return;
     }
     let apres = sel_dans(h, level, pos);
