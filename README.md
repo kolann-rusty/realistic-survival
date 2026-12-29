@@ -29,6 +29,11 @@ wear and what you store start to matter.
   Every animal has a role: cows for meat, sheep for wool, pigs for lard and leftovers, hens for eggs and down, horses for manure that keeps a field from freezing.
 - **Shelter and heat.** Heat spreads block by block. A fireplace or a stove warms a room; air goes bad deep underground and in closed rooms with a fire. Brown bubbles above the food bar and a wheeze
   say so: open a door or add a copper grate. Stale air makes you dizzy after a while, and sleeping in it is a bad night.
+- **Season cards.** Each season draws up to three cards: two trials and one boon, sometimes a blight that hits the whole land. Flu,
+  worm-eaten wood, a storm every noon... Live with it, protect your home, or lift it by completing its challenge, often far away:
+  an abandoned mine, an ice cave, a pale garden. 50 cards, all explained in the survival notebook.
+- **Travel.** A bound compass points back home before a challenge sends you far. A tent, a lined sleeping bag and a camp stove
+  get you through the night; an unlined bed in the cold now costs you.
 - **Food storage.** Food spoils. Salt it, dry it, smoke it or put it in jars; keep it cool in a cellar or a blue ice fridge, where food freezes below 0 °C.
 
 Every value can be read: the HUD and the `/survie` command tell you why you are cold, thirsty or sick.
@@ -57,17 +62,17 @@ pack by Hipped. The mod works with any texture pack. The title screen above is d
 
 | | |
 |---|---|
-| Game | Horizon for Minecraft 26.4.1, **Nightly 2026-12-24 · ee172b7** only (pick it in the launcher; for older builds, see *Which version?* below) |
+| Game | Horizon for Minecraft 26.4.1, **Nightly 2026-12-28 · a397cae** only (pick it in the launcher; for older builds, see *Which version?* below) |
 | Type | native mod (compiled on your machine by the Horizon launcher) |
 | Side | client and server; on a server, every player needs the mod |
 | Languages | English and French (items, blocks, title screen, HUD, notebook, tooltips, messages and `/survie` command) |
-| Version | 0.1.0-alpha.4 |
+| Version | 0.1.0-alpha.5 |
 
 ## Install
 
-Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-24 · ee172b7** instance. The Horizon mod registry (*Mods* tab) still lists 0.1.0-alpha.1, for Nightly 2026-12-13 only.
+Available in alpha from the GitHub pre-release: in the Horizon launcher, use *Install from GitHub* on a **Nightly 2026-12-28 · a397cae** instance. The Horizon mod registry (*Mods* tab) still lists 0.1.0-alpha.1, for Nightly 2026-12-13 only.
 
-Which version? Nightly 2026-12-24 (Minecraft 26.4.1): 0.1.0-alpha.4. Nightly 2026-12-20: 0.1.0-alpha.3 (GitHub release `v0.1.0-alpha.3`). Nightly 2026-12-13: keep 0.1.0-alpha.1 (GitHub release `v0.1.0-alpha.1`). Pin your instance so the launcher does not update the game on its own, and back up your worlds before moving them to a new build: a world opened in 26.4.1 may not open again in 26.3.
+Which version? Nightly 2026-12-28 (Minecraft 26.4.1): 0.1.0-alpha.5. Nightly 2026-12-24: 0.1.0-alpha.4 (GitHub release `v0.1.0-alpha.4`). Nightly 2026-12-20: 0.1.0-alpha.3 (GitHub release `v0.1.0-alpha.3`). Nightly 2026-12-13: keep 0.1.0-alpha.1 (GitHub release `v0.1.0-alpha.1`). Pin your instance so the launcher does not update the game on its own, and back up your worlds before moving them to a new build: a world opened in 26.4.1 may not open again in 26.3.
 
 The ice caves of Minecraft 26.4 are at -30 °C: wear fur, or do not stay long.
 
@@ -104,6 +109,12 @@ gardé en vie, chaque cave pleine se mérite.
   les profondeurs et dans les pièces closes où brûle un feu. Des bulles brunes au-dessus de la faim et une respiration
   sifflante le disent : ouvrez une porte ou posez une grille de cuivre. Un air vicié finit par donner le vertige, et y
   dormir fait une mauvaise nuit.
+- **Cartes des saisons** : chaque saison tire jusqu'à trois cartes, deux épreuves et une faveur, parfois un fléau qui touche tout le
+  pays. La grippe, le bois qui pourrit, une tempête chaque midi… On fait avec, on s'en protège chez soi, ou on la conjure en
+  réussissant son défi, souvent loin : une mine abandonnée, une grotte de glace, un jardin pâle. 50 cartes, toutes expliquées dans le
+  carnet de survie.
+- **Voyage** : une boussole reliée ramène à la maison avant qu'un défi n'envoie au loin. Une tente, un sac de couchage doublé et un
+  réchaud font passer la nuit ; dormir au froid sans doublure se paie.
 - **Réserves** : les vivres se gâtent ; on les sale, les sèche, les fume ou les met en bocal, et on les garde au frais en cave ou dans un frigo à glace bleue, qui congèle sous 0 °C.
 
 Tout se lit : le HUD et la commande `/survie` disent pourquoi on a froid, soif ou mal.
@@ -114,10 +125,10 @@ part, et de **nouvelles musiques** : un thème d'écran titre et 26 musiques d'a
 Les captures montrent le pack de textures 128 px de l'auteur (diffusé à part, pas encore publié) et le pack de
 shaders *Galaxie* de Hipped ; le mod marche avec n'importe quel pack de textures.
 
-Compatibilité : Horizon pour Minecraft 26.4.1, **Nightly 2026-12-24 · ee172b7** seulement (pour une version plus ancienne, voir plus bas) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
+Compatibilité : Horizon pour Minecraft 26.4.1, **Nightly 2026-12-28 · a397cae** seulement (pour une version plus ancienne, voir plus bas) ; client et serveur, sur un serveur chaque joueur a besoin du mod ; français et anglais (objets, blocs, écran titre, HUD, carnet, infobulles, messages et commande `/survie`).
 
-Quelle version prendre ? Nightly du 24/12 (Minecraft 26.4.1) : 0.1.0-alpha.4. Nightly du 20/12 : 0.1.0-alpha.3 (release GitHub `v0.1.0-alpha.3`). Nightly du 13/12 : gardez la 0.1.0-alpha.1 (release GitHub `v0.1.0-alpha.1`). Épinglez votre instance pour que le lanceur ne change pas la version du jeu tout seul, et sauvegardez vos mondes avant de les passer à une nouvelle build : un monde ouvert en 26.4.1 peut ne plus se rouvrir en 26.3.
+Quelle version prendre ? Nightly du 28/12 (Minecraft 26.4.1) : 0.1.0-alpha.5. Nightly du 24/12 : 0.1.0-alpha.4 (release GitHub `v0.1.0-alpha.4`). Nightly du 20/12 : 0.1.0-alpha.3 (release GitHub `v0.1.0-alpha.3`). Nightly du 13/12 : gardez la 0.1.0-alpha.1 (release GitHub `v0.1.0-alpha.1`). Épinglez votre instance pour que le lanceur ne change pas la version du jeu tout seul, et sauvegardez vos mondes avant de les passer à une nouvelle build : un monde ouvert en 26.4.1 peut ne plus se rouvrir en 26.3.
 
 Les grottes de glace de Minecraft 26.4 sont à -30 °C : portez de la fourrure, ou n'y restez pas longtemps.
 
-Version `0.1.0-alpha.4` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-24 · ee172b7**) ; le registre des mods d'Horizon (onglet *Mods*) propose encore la 0.1.0-alpha.1, pour la Nightly du 13/12 seulement. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.
+Version `0.1.0-alpha.5` installable depuis la pré-release GitHub (lanceur Horizon, *Install from GitHub*, sur **Nightly 2026-12-28 · a397cae**) ; le registre des mods d'Horizon (onglet *Mods*) propose encore la 0.1.0-alpha.1, pour la Nightly du 13/12 seulement. Code sous GPL-3.0, images et sons sous CC BY-SA 4.0. Par **Kolann**.
