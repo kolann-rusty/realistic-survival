@@ -465,9 +465,8 @@ fn ligne_du_corps(e: &etat::EtatJoueur, r: &crate::domaine::reglages::Reglages, 
     if etat_corps != EtatCorps::Normal {
         mots.push(message(langue::cle_corps(etat_corps), vec![]));
     }
-    if r.modules.hydratation
-        && let Some(f) = langue::cle_fievre(e.t_corps, fievre)
-    {
+    // Une carte donne la fièvre même sans l'hydratation ; sans l'une ni l'autre, `fievre` vaut zéro.
+    if let Some(f) = langue::cle_fievre(e.t_corps, fievre) {
         mots.push(message(f, vec![]));
     }
     let corps = if mots.is_empty() {
@@ -890,6 +889,12 @@ mod tests {
         assert!(corps.ends_with("feels like 2\u{a0}°C · air 3\u{a0}°C"), "{corps}");
         let corps_fr = rendre(&ligne_du_corps(&e, &r, e.maladie.symptomes(0).fievre), &fr);
         assert!(corps_fr.starts_with("Corps 35,2\u{a0}°C (frissons"), "{corps_fr}");
+        // La fièvre d'une carte se lit aussi quand l'hydratation est coupée.
+        let mut sans_eau = r.clone();
+        sans_eau.modules.hydratation = false;
+        let chaud = etat::EtatJoueur { t_corps: 38.6, ..e.clone() };
+        let cle = langue::cle_fievre(38.6, 1.5).expect("38,6 °C avec 1,5 de fièvre se dit");
+        assert!(rendre(&ligne_du_corps(&chaud, &sans_eau, 1.5), &fr).contains(&rendre(&message(cle, vec![]), &fr)));
         let abri = etat::EtatJoueur { abri: true, t_interieur: 18.0, ..e.clone() };
         let abri = rendre(&ligne_du_corps(&abri, &r, 0.0), &en);
         assert!(abri.ends_with("outside 3\u{a0}°C · sheltered (18\u{a0}°C inside)"), "{abri}");
