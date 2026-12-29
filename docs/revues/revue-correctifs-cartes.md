@@ -19,7 +19,7 @@ Branche `lot-correctifs-cartes`, partie de `lot-nightly-a397cae` (`22e6cd7`). Ni
 | m4 : un autre joueur fermait le coffre pour le résident | Corrigé | `0fb92f5` |
 | m5 : `/survie saison fixer` sur un monde de l'alpha.4 | Ouvert (commande d'opérateur) | |
 | m6 : glaces qui fondent sans borne en mémoire | Corrigé, avec un test | `c09ea2c`, `c3d0162` |
-| m7 : nettoyages, fièvre dans `/survie etat` | Corrigé | `de89e04` |
+| m7 : nettoyages, fièvre dans `/survie etat` | Corrigé `de89e04`, `5c17fc8` |
 
 ## Relecture indépendante des correctifs
 
@@ -33,6 +33,16 @@ Une relecture, code et contrats du SDK : 1 majeur, 5 mineurs.
 | D : message faux des pillards partis avec leur chunk | Corrigé, `27c7c77` |
 | E : commentaire inexact sur l'envoi à la connexion | Corrigé, `9c3d29b` |
 | F : tests trop étroits | Ajoutés pour les tentes et les glaces ; m2, m3 et m4 n'en ont pas |
+
+## Contre-revue d'Antigravity du 29/12/2026 (`22e6cd7..b998a61`)
+
+GO pour publication : 0 bloquant, 0 majeur, 3 mineurs. Les corrections ci-dessous sont venues après et n'ont pas été relues.
+
+| Constat | Suite |
+|---|---|
+| N1 : `/survie etat` cachait la fièvre des cartes quand le module hydratation est coupé | Corrigé, avec un test, `5c17fc8` |
+| N2 : « le voleur est tombé » s'affichait aussi pour un voleur disparu avec son chunk | Message changé, vrai dans les deux cas, `f25a858` |
+| N3 : lunettes et neige aveuglante nommées de deux façons, « 2 h » sans espace insécable | Corrigé, `ac633fa` |
 
 ## Essai en jeu (a397cae, hors écran, son à 0, instance d'essai, un joueur)
 
