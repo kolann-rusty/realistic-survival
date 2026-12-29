@@ -453,7 +453,8 @@ fn noter(change: bool, texte: &str) {
 }
 
 /// « Corps 35,2 °C (frissons, fièvre) · ressenti 2 °C · air 3 °C · à l'abri (18 °C dedans) ».
-fn ligne_du_corps(e: &etat::EtatJoueur, r: &crate::domaine::reglages::Reglages) -> Text {
+/// `fievre` : celle de toutes ses maladies ensemble (`serveur::symptomes_complets`).
+fn ligne_du_corps(e: &etat::EtatJoueur, r: &crate::domaine::reglages::Reglages, fievre: f32) -> Text {
     let etat_corps = e.etat_corps(r);
     let abri = if e.abri && e.t_interieur.is_finite() {
         message("cmd_etat_abri", vec![format::nombre_texte(e.t_interieur, 0)])
@@ -465,7 +466,7 @@ fn ligne_du_corps(e: &etat::EtatJoueur, r: &crate::domaine::reglages::Reglages) 
         mots.push(message(langue::cle_corps(etat_corps), vec![]));
     }
     if r.modules.hydratation
-        && let Some(f) = langue::cle_fievre(e.t_corps, e.maladie.symptomes(0).fievre)
+        && let Some(f) = langue::cle_fievre(e.t_corps, fievre)
     {
         mots.push(message(f, vec![]));
     }
@@ -557,7 +558,8 @@ fn etat_joueur(host: &mut dyn ServerHost, uuid: u128, operateur: bool) {
     if !r.modules.temperature {
         dire_texte(host, message("cmd_etat_temperature_coupee", vec![]));
     } else {
-        dire_texte(host, ligne_du_corps(&e, &r));
+        let fievre = serveur::symptomes_complets(uuid, &e.maladie, 0, r.modules.hydratation).fievre;
+        dire_texte(host, ligne_du_corps(&e, &r, fievre));
         let t_air = if e.abri && e.t_interieur.is_finite() { e.t_interieur } else { e.t_amb };
         if let Some(pourquoi) = pourquoi_ce_ressenti(&etat::memoire(uuid).ressenti, e.abri, t_air) {
             dire_texte(host, pourquoi);
@@ -883,13 +885,13 @@ mod tests {
         e.maladie = Maladie { gravite: 40.0, ..Maladie::default() };
         e.nutrition.jauges = [55.0, 12.0, 0.0, 70.0];
         let r = crate::domaine::reglages::Reglages::default();
-        let corps = rendre(&ligne_du_corps(&e, &r), &en);
+        let corps = rendre(&ligne_du_corps(&e, &r, e.maladie.symptomes(0).fievre), &en);
         assert!(corps.starts_with("Body 35.2\u{a0}°C (shivering"), "{corps}");
         assert!(corps.ends_with("feels like 2\u{a0}°C · air 3\u{a0}°C"), "{corps}");
-        let corps_fr = rendre(&ligne_du_corps(&e, &r), &fr);
+        let corps_fr = rendre(&ligne_du_corps(&e, &r, e.maladie.symptomes(0).fievre), &fr);
         assert!(corps_fr.starts_with("Corps 35,2\u{a0}°C (frissons"), "{corps_fr}");
         let abri = etat::EtatJoueur { abri: true, t_interieur: 18.0, ..e.clone() };
-        let abri = rendre(&ligne_du_corps(&abri, &r), &en);
+        let abri = rendre(&ligne_du_corps(&abri, &r, 0.0), &en);
         assert!(abri.ends_with("outside 3\u{a0}°C · sheltered (18\u{a0}°C inside)"), "{abri}");
         let eau = rendre(&ligne_de_l_eau(&e, true), &en);
         let stade = rendre(&message(langue::cle_stade(e.maladie.stade()), vec![]), &en);

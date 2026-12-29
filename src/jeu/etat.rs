@@ -3020,6 +3020,7 @@ pub fn oublier_le_monde() {
     *verrou(&PARTAGE.monde) = ContexteMonde::default();
     verrou(&PARTAGE.climats).clear();
     verrou(&PARTAGE.memoire).clear();
+    verrou(&RETENUES).clear();
     GAME_TIME.store(0, std::sync::atomic::Ordering::Relaxed);
 }
 

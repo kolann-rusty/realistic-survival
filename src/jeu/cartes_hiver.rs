@@ -361,6 +361,7 @@ pub fn oublier_le_monde() {
     *etat::verrou(&MONDE) = None;
     *etat::verrou(&ECRIT) = None;
     *etat::verrou(&MEUTE) = None;
+    *etat::verrou(&COUP) = None;
     etat::verrou(&LOUVES).clear();
     *etat::verrou(&MARCHAND) = None;
     AIR.store(0, Ordering::Relaxed);
