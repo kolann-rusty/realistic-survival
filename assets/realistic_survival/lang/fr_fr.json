@@ -1745,7 +1745,7 @@
   "message.realistic_survival.automne_pillards_bete": "Un pillard emmène une bête (%s) dont l'enclos était ouvert. Rattrapez-le !",
   "message.realistic_survival.automne_pillards_chien": "Votre chien a donné l'alerte : ils n'ont pas osé approcher des bêtes.",
   "message.realistic_survival.automne_pillards_rien": "Les pillards n'ont rien trouvé à prendre et s'en vont.",
-  "message.realistic_survival.automne_pillards_rattrapes": "Le voleur est tombé : ce qu'il emportait est à vous, au sol.",
+  "message.realistic_survival.automne_pillards_rattrapes": "Le voleur n'ira pas plus loin : ce qu'il emportait est au sol.",
   "message.realistic_survival.automne_pillards_partis": "Les pillards sont loin, avec leur butin.",
   "message.realistic_survival.automne_revele": "Le bon cap vous révèle un lieu : %s, %s de la maison, à %s blocs. Il est noté au carnet.",
   "message.realistic_survival.cmd_automne_tempetes": "Grandes tempêtes : jours %s",

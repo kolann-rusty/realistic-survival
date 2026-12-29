@@ -1745,7 +1745,7 @@
   "message.realistic_survival.automne_pillards_bete": "A pillager is taking an animal (%s) whose pen was open. Catch him!",
   "message.realistic_survival.automne_pillards_chien": "Your dog raised the alarm: they did not dare come near the animals.",
   "message.realistic_survival.automne_pillards_rien": "The pillagers found nothing to take and leave.",
-  "message.realistic_survival.automne_pillards_rattrapes": "The thief is down: what he carried is yours, on the ground.",
+  "message.realistic_survival.automne_pillards_rattrapes": "The thief will go no further: what he carried is on the ground.",
   "message.realistic_survival.automne_pillards_partis": "The pillagers are gone, with their loot.",
   "message.realistic_survival.automne_revele": "The Right Heading reveals a place: %s, %s of home, %s blocks away. It is noted in the notebook.",
   "message.realistic_survival.cmd_automne_tempetes": "Great storms: days %s",

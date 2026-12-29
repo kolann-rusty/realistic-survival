@@ -138,7 +138,7 @@ MESSAGES = {
     "automne_pillards_chien": ("Votre chien a donné l'alerte : ils n'ont pas osé approcher des bêtes.",
                                "Your dog raised the alarm: they did not dare come near the animals."),
     "automne_pillards_rien": ("Les pillards n'ont rien trouvé à prendre et s'en vont.", "The pillagers found nothing to take and leave."),
-    "automne_pillards_rattrapes": ("Le voleur est tombé : ce qu'il emportait est à vous, au sol.", "The thief is down: what he carried is yours, on the ground."),
+    "automne_pillards_rattrapes": ("Le voleur n'ira pas plus loin : ce qu'il emportait est au sol.", "The thief will go no further: what he carried is on the ground."),
     "automne_pillards_partis": ("Les pillards sont loin, avec leur butin.", "The pillagers are gone, with their loot."),
     # Le bon cap.
     "automne_revele": ("Le bon cap vous révèle un lieu : %s, %s de la maison, à %s blocs. Il est noté au carnet.",
