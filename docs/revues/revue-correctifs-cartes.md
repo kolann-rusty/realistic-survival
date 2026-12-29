@@ -1,7 +1,7 @@
 # Correctifs du lot « cartes » et relecture du français
 
-Branche `lot-correctifs-cartes`, partie de `lot-nightly-a397cae` (`22e6cd7`). Ni publié, ni versionné : les numéros restent
-0.1.0-alpha.4. Les constats viennent de la contre-revue d'Antigravity du 28/12/2026 sur le lot « cartes » (NO-GO :
+Branche `lot-correctifs-cartes`, partie de `lot-nightly-a397cae` (`22e6cd7`). Publié le 29/12/2026 dans la
+0.1.0-alpha.5. Les constats viennent de la contre-revue d'Antigravity du 28/12/2026 sur le lot « cartes » (NO-GO :
 5 majeurs, 7 mineurs).
 
 ## Constats de la contre-revue
@@ -43,6 +43,12 @@ GO pour publication : 0 bloquant, 0 majeur, 3 mineurs. Les corrections ci-dessou
 | N1 : `/survie etat` cachait la fièvre des cartes quand le module hydratation est coupé | Corrigé, avec un test, `5c17fc8` |
 | N2 : « le voleur est tombé » s'affichait aussi pour un voleur disparu avec son chunk | Message changé, vrai dans les deux cas, `f25a858` |
 | N3 : lunettes et neige aveuglante nommées de deux façons, « 2 h » sans espace insécable | Corrigé, `ac633fa` |
+
+## Publication de l'alpha.5, 29/12/2026
+
+Version exacte essayée en jeu avant la mise en ligne : monde de l'alpha.4 ouvert (le jeu prévient d'abord que le mod a
+changé), `/survie etat`, `/survie cartes`, carnet et objets, sans erreur. Après la mise en ligne : installée depuis le lien de
+la release dans une instance neuve et compilée. Non essayés : N1 et N2 en jeu, le multijoueur.
 
 ## Essai en jeu (a397cae, hors écran, son à 0, instance d'essai, un joueur)
 
