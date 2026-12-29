@@ -4,7 +4,7 @@
 |---|---|
 | **Projet** | Realistic Survival, mod natif pour Horizon |
 | **Dépôt** | `realistic-survival` (GitHub : `kolann-rusty/realistic-survival`) |
-| **Version décrite** | 0.1.0-alpha.4, construite contre la build Horizon `a397cae` (Nightly du 28/12/2026, Minecraft 26.4.1, API de mod 0.2 ; portage sur a397cae le 28/12, le reste du document date du 13/12) |
+| **Version décrite** | 0.1.0-alpha.5, construite contre la build Horizon `a397cae` (Nightly du 28/12/2026, Minecraft 26.4.1, API de mod 0.2 ; portage sur a397cae le 28/12, le reste du document date du 13/12) |
 | **Date** | 2026-12-13 |
 | **Auteur** | Claude (Opus 5.5) pour Kolann |
 | **État du document** | écrit avant le premier essai en jeu, mis à jour par endroits depuis |
