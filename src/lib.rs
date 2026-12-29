@@ -288,6 +288,9 @@ impl Hooks for RealisticSurvival {
     /// mains et sac, vieillissent jusqu'au départ (P5-E-M1). `player_logged_out` vient trop tard : le joueur
     /// n'est déjà plus dans la liste.
     fn player_leaving(&self, host: &mut dyn ServerHost, event: &mut PlayerLeavingEvent<'_>) {
+        if let Some(j) = host.player(event.player) {
+            jeu::renvoi::depart(host, j);
+        }
         fraicheur::deconnexion(host, event.player);
         serveur::air_neuf(host, event.player);
         // Parti avant la fin de son chargement : son état attendait, il se garde.
@@ -414,6 +417,7 @@ impl Hooks for RealisticSurvival {
     #[listener(priority = i32::MIN)]
     fn container_opened(&self, host: &mut dyn ServerHost, event: &mut mod_api::ContainerOpenedEvent<'_>) -> Flow {
         let Some(joueur) = host.player(event.player) else { return Flow::Continue };
+        jeu::renvoi::conteneur_ouvert(host, joueur, event.pos);
         // Le titre d'un conteneur dit sa température ; un menu sans bloc efface celle d'avant.
         fraicheur::montrer_temperature(host, joueur, event.pos);
         // Les vivres d'un coffre vieillissent du temps passé dedans, avant d'être vus (lot E).
@@ -905,11 +909,16 @@ impl Hooks for RealisticSurvival {
     }
 
     fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> Flow {
-        if !event.loaded_from_disk && event.kind == "minecraft:item" && produits::oeuf_retenu(host, event.entity, event.pos) {
-            Flow::Cancel
-        } else {
-            Flow::Continue
+        if event.kind != "minecraft:item" {
+            return Flow::Continue;
         }
+        if !event.loaded_from_disk && produits::oeuf_retenu(host, event.entity, event.pos) {
+            return Flow::Cancel;
+        }
+        if let Some(e) = host.entity(event.entity) {
+            jeu::renvoi::au_sol(host, e);
+        }
+        Flow::Continue
     }
 
     /// Une bête de la table n'apparaît pas d'elle-même là où il fait trop froid ou trop chaud pour
@@ -1011,6 +1020,7 @@ impl Hooks for RealisticSurvival {
         if let Some(pos) = event.pos
             && let Some(j) = host.player(event.player)
         {
+            jeu::renvoi::nettoyer_le_conteneur(host, j, pos);
             fraicheur::conteneur_ferme(host, j, pos);
             jeu::cartes_depots::ferme(host, j, pos);
         }

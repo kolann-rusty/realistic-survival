@@ -5,14 +5,21 @@
 //! L'interface n'a pas de « renvoie l'inventaire » : le jeu n'envoie qu'une case qui change. Les objets des deux mains
 //! portent donc une marque pendant deux tics, puis la perdent, et la case part au client. Une case vide ne se marque
 //! pas : elle part par le paquet du jeu, pour le lait ou la soupe que le client a cru recevoir.
+//!
+//! La marque ne sort pas de l'inventaire : un objet marqué ne s'empile plus, et le feu refuse une gourde marquée. Elle
+//! s'ôte donc aussi de l'objet qui tombe au sol, à l'ouverture et à la fermeture d'un conteneur, et au départ du joueur
+//! (contre-revue du 28/12/2026, M2).
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use mod_api::{ClientboundPlayPacket, Compound, Hand, Host, Identifier, ItemStack, LivingRef, PlayerRef, ServerHost, Tag};
+use mod_api::{
+    ClientboundPlayPacket, Compound, EntityRef, Hand, Host, Identifier, ItemEntityRef, ItemPlace, ItemStack, LivingRef, PlayerRef,
+    ServerHost, Tag,
+};
 
-use crate::jeu::eau::donnees_changees;
+use crate::jeu::eau::{donnees_changees, remplacer};
 use crate::jeu::etat::verrou;
 use crate::jeu::serveur::journal_une_fois;
 
@@ -23,6 +30,10 @@ const MAIN_GAUCHE: u32 = 40;
 const SAC: u32 = 36;
 /// Tics entre la marque et son retrait : le jeu envoie les cases changées une fois par tic.
 const TICS: u8 = 2;
+/// Cases lues au plus dans un conteneur : un grand coffre en a 54.
+const CASES_MAX: usize = 256;
+/// Les cases du menu de l'inventaire qui ne sont pas dans l'inventaire : la grille de fabrication et son résultat.
+const GRILLE: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Etape {
@@ -95,7 +106,12 @@ pub fn tic(h: &mut dyn ServerHost, joueur: PlayerRef) {
         Some(Etape::Marquee(n)) if n < TICS => drop(attentes(|t| t.insert(uuid, Etape::Marquee(n + 1)))),
         Some(Etape::Marquee(_)) => {
             nettoyer(h, joueur);
-            attentes(|t| t.remove(&uuid));
+            // Au bout de la souris ou dans la grille, l'objet reviendra dans une case : le mod l'y attend. Un joueur mort
+            // qui garde son inventaire ne se réécrit qu'une fois debout.
+            let debout = LivingRef::new(joueur.entity()).alive(h).unwrap_or(true);
+            if debout && !hors_des_cases(h, joueur) {
+                attentes(|t| t.remove(&uuid));
+            }
         }
     }
 }
@@ -106,6 +122,53 @@ pub fn nettoyer(h: &mut dyn ServerHost, joueur: PlayerRef) {
     for (i, s) in joueur.inventory_slots(h).unwrap_or_default() {
         if let Some(propre) = sans_marque(&s) {
             let _ = joueur.update_inventory_slot(h, i, propre);
+        }
+    }
+}
+
+fn hors_des_cases(h: &dyn Host, joueur: PlayerRef) -> bool {
+    let Some(menu) = joueur.container_menu(h) else { return false };
+    let grille = if menu.container_id(h) == Some(0) { GRILLE } else { 0 };
+    let tenu = menu.carried(h).flatten();
+    tenu.into_iter().chain((0..grille).filter_map(|i| menu.slot(h, i).flatten())).any(|s| sans_marque(&s).is_some())
+}
+
+/// Le joueur s'en va, inventaire encore là : ce qui se garde de lui n'a plus de marque.
+pub fn depart(h: &mut dyn ServerHost, joueur: PlayerRef) {
+    nettoyer(h, joueur);
+    oublier(joueur.uuid());
+}
+
+/// Un objet arrive au sol, lâché, jeté d'un menu ou tombé à la mort, ou revient avec son chunk.
+pub fn au_sol(h: &mut dyn ServerHost, entite: EntityRef) {
+    let objet = ItemEntityRef::new(entite);
+    if let Some(propre) = objet.stack(h).and_then(|s| sans_marque(&s)) {
+        let _ = objet.set_stack(h, propre);
+    }
+}
+
+/// Un conteneur s'ouvre : le jeu envoie alors toutes les cases au client, la marque ne sert plus et n'ira pas dans le
+/// conteneur. Un objet qui la porterait depuis une version d'avant la perd là aussi.
+pub fn conteneur_ouvert(h: &mut dyn ServerHost, joueur: PlayerRef, pos: Option<[i32; 3]>) {
+    if attentes(|t| t.remove(&joueur.uuid())).is_some() {
+        nettoyer(h, joueur);
+    }
+    if let Some(pos) = pos {
+        nettoyer_le_conteneur(h, joueur, pos);
+    }
+}
+
+/// Ôte la marque des objets du conteneur en `pos`. Un spectateur regarde sans toucher.
+pub fn nettoyer_le_conteneur(h: &mut dyn ServerHost, joueur: PlayerRef, pos: [i32; 3]) {
+    if joueur.is_spectator(h).unwrap_or(false) {
+        return;
+    }
+    let Some(level) = joueur.level(h) else { return };
+    let Some(taille) = level.capability(h, &mod_api::ITEMS, pos, None).map(|c| c.size(h)) else { return };
+    for slot in 0..taille.min(CASES_MAX) {
+        let place = ItemPlace::BlockEntity { level, pos, side: None, slot };
+        if let Some(propre) = place.stack(h).and_then(|s| sans_marque(&s)) {
+            remplacer(h, &place, propre);
         }
     }
 }
