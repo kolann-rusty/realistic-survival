@@ -341,7 +341,7 @@ INFOBULLES_B = {
                "On a fire: water boils in 30 s; 4 bottles of sea water give 1 salt in 60 s. If broken, it loses its water."),
     "rock_salt_ore": ("Sel gemme des déserts et des badlands\u00a0: donne 1 à 3 unités de sel.",
                       "Rock salt of deserts and badlands: 1 to 3 salt."),
-    "salt": ("Au tonneau\u00a0: salaison de la viande et du poisson, fabrication du fromage. Sert aussi aux sels "
+    "salt": ("Au fût\u00a0: salaison de la viande et du poisson, fabrication du fromage. Sert aussi aux sels "
              "de réhydratation.",
              "In a cask: salting meat and fish, cheese. And rehydration salts."),
 }
@@ -1110,7 +1110,7 @@ BLOCS_E = {"millstone": FONCTIONNELS, "cask": FONCTIONNELS, "drying_rack": FONCT
            "hay_rack": FONCTIONNELS, "bedding": FONCTIONNELS}
 BLOCS_E_NOMS = {
     "millstone": ("Meule", "Millstone"),
-    "cask": ("Tonneau", "Cask"),
+    "cask": ("Fût", "Cask"),
     "drying_rack": ("Séchoir", "Drying Rack"),
     "hay_rack": ("Râtelier", "Hay Rack"),
     "bedding": ("Litière", "Straw Bedding"),
@@ -1129,7 +1129,7 @@ MESSAGES_E = {
                          "This world's stores are loading: try again in a moment."),
     "reserves_figees": ("Réserves d'une version plus récente du mod\u00a0: impossible de les modifier ici.",
                         "These stores come from a newer version of the mod: nothing changes here."),
-    "reserves_chunk_plein": ("Trop de réserves remplies ici\u00a0: %s tonneaux, séchoirs et râteliers garnis au "
+    "reserves_chunk_plein": ("Trop de réserves remplies ici\u00a0: %s fûts, séchoirs et râteliers garnis au "
                              "maximum par tronçon de 16\u00a0×\u00a016 blocs.",
                              "Too many filled stores here: at most %s casks, drying racks and filled hay racks per 16 × 16 block section."),
     "litieres_chunk_plein": ("Trop de litières dans ces 16 × 16 blocs\u00a0: celle-ci ne peut pas être posée.",
@@ -1140,7 +1140,7 @@ MESSAGES_E = {
                    "Millstone: one wheat, barley or rye gives one flour, which keeps 120 days. Crouch for the whole handful."),
     "meule_refuse": ("La meule ne moud que le blé, l'orge et le seigle (refusé\u00a0: %s).",
                      "The millstone only grinds wheat, barley and rye, not: %s."),
-    "tonneau_vide": ("Tonneau vide\u00a0: un seau de lait et du sel pour faire du fromage, ou de la viande ou du "
+    "tonneau_vide": ("Fût vide\u00a0: un seau de lait et du sel pour faire du fromage, ou de la viande ou du "
                      "poisson crus avec du sel. Accroupissez-vous pour mettre toute la pile.",
                      "Empty cask: a bucket of milk and one salt for cheese, or raw meat or fish and salt. Crouch for the whole stack."),
     "tonneau_lait": ("%s seaux de lait sur %s\u00a0: ajoutez du sel pour lancer l'affinage du fromage (4 jours). "
@@ -1163,12 +1163,12 @@ MESSAGES_E = {
     "tonneau_pris_1": ("Vous sortez %s × %s.", "You take out %s: %s."),
     "tonneau_repris": ("Vous reprenez %s × %s.", "You take back %s: %s."),
     "tonneau_seau_pour_lait": ("Le lait se reprend avec un seau vide en main.", "Take milk back with an empty bucket in hand."),
-    "tonneau_pas_de_lait": ("Il n'y a pas de lait à reprendre dans ce tonneau.", "There is no milk to take back from this cask."),
-    "tonneau_autre_sorte": ("Une seule sorte à la fois dans ce tonneau.", "One kind at a time in this cask."),
-    "tonneau_plein": ("Le tonneau est plein.", "The cask is full."),
-    "tonneau_occupe": ("Le tonneau travaille déjà\u00a0: attendez la fin, puis videz-le à main nue.",
+    "tonneau_pas_de_lait": ("Il n'y a pas de lait à reprendre dans ce fût.", "There is no milk to take back from this cask."),
+    "tonneau_autre_sorte": ("Une seule sorte à la fois dans ce fût.", "One kind at a time in this cask."),
+    "tonneau_plein": ("Le fût est plein.", "The cask is full."),
+    "tonneau_occupe": ("Le fût travaille déjà\u00a0: attendez la fin, puis videz-le à main nue.",
                        "The cask is already at work: wait, then empty it with an empty hand."),
-    "tonneau_contient": ("Ce tonneau contient déjà\u00a0: %s. Une seule sorte à la fois\u00a0; accroupissez-vous à "
+    "tonneau_contient": ("Ce fût contient déjà\u00a0: %s. Une seule sorte à la fois\u00a0; accroupissez-vous à "
                          "main nue pour reprendre le contenu.",
                          "This cask already holds: %s. One kind at a time; crouch with an empty hand to take it back."),
     "tonneau_rien_a_saler": ("Rien à saler\u00a0: mettez d'abord du lait, de la viande ou du poisson crus.",
@@ -1178,7 +1178,7 @@ MESSAGES_E = {
                                  "It needs %s salt: one for milk, one per 8 pieces."),
     "tonneau_pas_assez_de_sel_1": ("Il faut %s unité de sel\u00a0: 1 pour le lait, 1 pour 8 morceaux.",
                                    "It needs %s salt: one for milk, one per 8 pieces."),
-    "tonneau_refuse": ("Le tonneau n'accepte pas\u00a0: %2$s. Il accepte le lait, le sel, la viande et le poisson crus.",
+    "tonneau_refuse": ("Le fût n'accepte pas\u00a0: %2$s. Il accepte le lait, le sel, la viande et le poisson crus.",
                        "The cask does not take: %2$s. It takes milk, salt, raw meat or raw fish."),
     "sechoir_vide": ("Séchoir vide\u00a0: fruits ou viande crue (%s au maximum). Le séchage se fait à l'air "
                      "libre, par temps sec, quand vous restez dans les parages. Accroupissez-vous pour poser "

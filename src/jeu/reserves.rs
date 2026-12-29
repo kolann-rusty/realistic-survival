@@ -129,7 +129,7 @@ impl Niveau {
             "réserves : quota du chunk",
             &format!(
                 "un chunk a déjà {quota} {} suivis (ou le niveau {MAX_RESERVES_LUES}) : les suivants refusent, avec un message",
-                if litiere { "litières" } else { "tonneaux, séchoirs et râteliers garnis" }
+                if litiere { "litières" } else { "fûts, séchoirs et râteliers garnis" }
             ),
         );
         Err(if litiere { "litieres_chunk_plein" } else { "reserves_chunk_plein" })

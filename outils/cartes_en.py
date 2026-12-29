@@ -299,7 +299,7 @@ CARTES_EN = {
         "nom": "The Rats",
         "effet": "Every night, 5% of the grain and bread in each chest disappears.",
         "declencheur": "A store laid on bare earth or without a door.",
-        "parade": "A stone floor, a closed door, grain in casks.",
+        "parade": "A stone floor, a closed door, grain in barrels.",
         "lien": "A cat settles the matter.",
         "defi": "The Village Cat",
         "voie_a": "Find a village, win a cat's trust and bring it home alive.",

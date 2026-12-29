@@ -1303,7 +1303,7 @@
   "carte.realistic_survival.rats.nom": "The Rats",
   "carte.realistic_survival.rats.effet": "Every night, 5%% of the grain and bread in each chest disappears.",
   "carte.realistic_survival.rats.declencheur": "A store laid on bare earth or without a door.",
-  "carte.realistic_survival.rats.parade": "A stone floor, a closed door, grain in casks.",
+  "carte.realistic_survival.rats.parade": "A stone floor, a closed door, grain in barrels.",
   "carte.realistic_survival.rats.lien": "A cat settles the matter.",
   "carte.realistic_survival.rats.defi": "The Village Cat",
   "carte.realistic_survival.rats.voie_a": "Find a village, win a cat's trust and bring it home alive.",
