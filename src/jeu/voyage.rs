@@ -226,30 +226,32 @@ pub fn sous_tente(h: &dyn Host, level: LevelRef, tete: [i32; 3]) -> bool {
 }
 
 /// Les tentes défaites sans passer par `plier` : la place de leur entrée et leur sens.
-static PARTIES: FileParDimension<([i32; 3], String)> = FileParDimension::new(256);
+static PARTIES: FileParDimension<Tente> = FileParDimension::new(256);
 /// Les tentes que le mod ou un joueur en créatif retire : leur départ ne lâche rien. Une note ne vaut que jusqu'au
 /// prochain passage de `ramasser_les_tentes`, au tic suivant : plus vieille, elle ferait perdre la tente remontée au
-/// même endroit.
-static SILENCES: Mutex<Option<HashSet<(String, [i32; 3])>>> = Mutex::new(None);
+/// même endroit. Le sens en fait partie : la tente remontée tournée autrement n'est pas celle qu'on a pliée.
+static SILENCES: Mutex<Option<HashSet<(String, Tente)>>> = Mutex::new(None);
+/// La place de l'entrée d'une tente et son sens.
+type Tente = ([i32; 3], String);
 
-fn taire(dimension: &str, pied: [i32; 3]) {
+fn taire(dimension: &str, pied: [i32; 3], sens: &str) {
     let mut g = verrou(&SILENCES);
     let t = g.get_or_insert_with(HashSet::new);
     if t.len() > 256 {
         t.clear();
     }
-    t.insert((dimension.to_string(), pied));
+    t.insert((dimension.to_string(), (pied, sens.to_string())));
 }
 
 /// Une tente se monte ici : son départ rendra la toile.
-fn parler(dimension: &str, pied: [i32; 3]) {
+fn parler(dimension: &str, pied: [i32; 3], sens: &str) {
     if let Some(t) = verrou(&SILENCES).as_mut() {
-        t.remove(&(dimension.to_string(), pied));
+        t.remove(&(dimension.to_string(), (pied, sens.to_string())));
     }
 }
 
 /// Prend les notes de ce niveau : il n'en reste aucune.
-fn prendre_les_silences(dimension: &str) -> HashSet<[i32; 3]> {
+fn prendre_les_silences(dimension: &str) -> HashSet<Tente> {
     verrou(&SILENCES).as_mut().map(|t| t.extract_if(|(d, _)| d == dimension).map(|(_, p)| p).collect()).unwrap_or_default()
 }
 
@@ -327,7 +329,7 @@ fn monter(h: &mut dyn ServerHost, joueur: PlayerRef, level: LevelRef, main: Hand
         }
     }
     if let Some(d) = joueur.dimension(h) {
-        parler(&d.to_string(), haut[0]);
+        parler(&d.to_string(), haut[0], sens);
     }
     if !joueur.is_creative(h).unwrap_or(false) {
         let _ = LivingRef::new(joueur.entity()).set_hand_item(h, main, pile.clone().shrink(1));
@@ -347,7 +349,7 @@ fn effacer(h: &mut dyn ServerHost, level: LevelRef, dimension: &str, pied: [i32;
     for p in moities(pied, sens) {
         // Seulement les moitiés de cette tente : une voisine reste.
         if tente_a(h, level, p) == Some((pied, sens.to_string())) {
-            taire(dimension, pied);
+            taire(dimension, pied, sens);
             let _ = level.set_block(h, p, air, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS);
         }
     }
@@ -361,8 +363,8 @@ fn moities(pied: [i32; 3], sens: &str) -> [[i32; 3]; 2] {
 pub fn avant_la_casse(h: &mut dyn ServerHost, pos: [i32; 3]) {
     let Some(j) = h.players().acting_player().filter(|j| j.is_creative(h).unwrap_or(false)) else { return };
     let (Some(level), Some(dimension)) = (j.level(h), j.dimension(h)) else { return };
-    if let Some((pied, _)) = tente_a(h, level, pos) {
-        taire(&dimension.to_string(), pied);
+    if let Some((pied, sens)) = tente_a(h, level, pos) {
+        taire(&dimension.to_string(), pied, &sens);
     }
 }
 
@@ -386,8 +388,9 @@ pub fn ramasser_les_tentes(h: &mut dyn ServerHost, ici: LevelRef) {
     let Some(dimension) = ici.dimension().id(h) else { return };
     let parties = PARTIES.prendre_pour(h, ici);
     let muettes = prendre_les_silences(&dimension);
-    for (pied, sens) in parties {
-        let muette = muettes.contains(&pied);
+    for tente in parties {
+        let muette = muettes.contains(&tente);
+        let (pied, sens) = tente;
         let debout = moities(pied, &sens).into_iter().filter(|p| tente_a(h, ici, *p) == Some((pied, sens.clone()))).count();
         // Repliée puis remontée au même endroit dans le tic : elle est entière, rien à faire.
         if debout == 2 {
@@ -994,14 +997,18 @@ mod tests {
     #[test]
     fn le_silence_d_une_tente_ne_dure_pas() {
         let (d, pied) = ("essai:silence", [4, 70, -2]);
-        taire(d, pied);
-        taire("essai:ailleurs", pied);
-        // Remontée au même endroit : cassée ensuite, elle rendra sa toile.
-        parler(d, pied);
-        assert!(prendre_les_silences(d).is_empty());
-        taire(d, pied);
-        assert_eq!(prendre_les_silences(d), HashSet::from([pied]));
+        let nord = (pied, "north".to_string());
+        taire(d, pied, "north");
+        taire("essai:ailleurs", pied, "north");
+        // Pliée au nord, remontée vers l'est dans le même tic : le départ de la première reste muet, sans quoi elle
+        // rendrait une seconde toile.
+        parler(d, pied, "east");
+        assert_eq!(prendre_les_silences(d), HashSet::from([nord]));
         assert!(prendre_les_silences(d).is_empty(), "une note ne sert qu'un tic");
+        // Remontée dans le même sens : cassée ensuite, elle rendra sa toile.
+        taire(d, pied, "north");
+        parler(d, pied, "north");
+        assert!(prendre_les_silences(d).is_empty());
         assert_eq!(prendre_les_silences("essai:ailleurs").len(), 1);
     }
 
