@@ -522,8 +522,8 @@ fn ranger(host: &mut dyn ServerHost, player: PlayerRef, level: LevelRef, lit: &L
     let _ = retirer(host, lit.tete);
     let drapeaux = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
     for case in [pied_du_lit(lit.tete, &lit.direction), lit.tete] {
-        // Une moitié peut manquer (commande) : on n'efface que le sac.
-        if lit_a(host, level, case).is_some_and(|l| l.nom == SAC) {
+        // Une moitié peut manquer (commande) : on n'efface que ce sac, pas un voisin.
+        if lit_a(host, level, case).is_some_and(|l| l.nom == SAC && l.tete == lit.tete) {
             let _ = level.set_block(host, case, air, drapeaux);
         }
     }
