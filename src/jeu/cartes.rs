@@ -1196,7 +1196,8 @@ static CLIENT: LazyLock<RwLock<Arc<(VueCartes, Collection)>>> = LazyLock::new(||
 /// de dessin.
 pub fn tic_client(h: &mut dyn ClientHost) {
     static TICS: AtomicU32 = AtomicU32::new(0);
-    if !TICS.fetch_add(1, Ordering::Relaxed).is_multiple_of(10) || !etat::reglages().modules.cartes_des_saisons() {
+    // Sans regarder la configuration d'ici : ce sont les cartes du serveur (`VueCartes::actif`).
+    if !TICS.fetch_add(1, Ordering::Relaxed).is_multiple_of(10) {
         return;
     }
     let Some(j) = h.local_player() else { return };

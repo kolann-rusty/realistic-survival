@@ -787,11 +787,12 @@ fn meteo_vue(meteo_jour: &meteo::MeteoJour, famille: crate::domaine::saisons::Fa
 }
 
 /// Met dans l'état envoyé au client le jour, le ciel, le vent, la vague et le réglage du ciel du
-/// jour (D5 du lot « jour ») ; seul endroit qui les écrit (revue F2). Rend `true` si quelque chose a
+/// jour (D5 du lot « jour »), et les modules allumés ici ; seul endroit qui les écrit (revue F2). Rend `true` si quelque chose a
 /// changé.
 fn caler_calendrier(e: &mut etat::EtatJoueur, m: &ContexteMonde, meteo_jour: &meteo::MeteoJour, vent: f32) -> bool {
     let cle = |e: &etat::EtatJoueur| {
-        (e.jour, e.ciel, e.vent.to_bits(), e.vague.to_bits(), e.jour_actif, e.amplitude_jour, e.jours_par_saison, e.decalage, e.longue_nuit)
+        let ciel = (e.jour_actif, e.amplitude_jour, e.jours_par_saison, e.decalage, e.longue_nuit);
+        (e.jour, e.ciel, e.vent.to_bits(), e.vague.to_bits(), ciel, e.tropiques)
     };
     let avant = cle(e);
     e.jour = m.jour();
@@ -804,6 +805,7 @@ fn caler_calendrier(e: &mut etat::EtatJoueur, m: &ContexteMonde, meteo_jour: &me
     e.jours_par_saison = reglage.jours_par_saison;
     e.longue_nuit = reglage.longue_nuit;
     e.decalage = m.decalage_jours;
+    e.tropiques = etat::avec_les_modules(e.tropiques, &etat::reglages().modules);
     cle(e) != avant
 }
 

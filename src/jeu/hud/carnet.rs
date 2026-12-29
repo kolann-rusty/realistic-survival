@@ -144,9 +144,13 @@ fn inventaire(s: &ScreenView<'_>) -> bool {
     est_inventaire(s.id, s.menu, s.title.is_some(), s.rect, s.slots)
 }
 
+fn onglets(r: &Reglages) -> Vec<Onglet> {
+    Onglet::actifs(r, etat::vue_client().etat.tropiques)
+}
+
 /// Le carnet a quelque chose à montrer : l'état du mod est arrivé et un de ses modules est actif.
 fn disponible(r: &Reglages) -> bool {
-    !Onglet::actifs(r).is_empty() && etat::vue_client().pret
+    !onglets(r).is_empty() && etat::vue_client().pret
 }
 
 fn ouvert() -> bool {
@@ -266,7 +270,7 @@ pub fn premier_plan(host: &dyn ClientHost, draw: &mut dyn DrawContext, s: &Scree
     if refus.is_some() {
         rect(draw, bx + 1.0, by + 1.0, bw - 2.0, bh - 2.0, g::ARDOISE, 0.6);
     }
-    let onglets = Onglet::actifs(&r);
+    let onglets = onglets(&r);
     if ouvert() {
         let v = etat::vue_client();
         dessiner_page(host, draw, ix, iy, s.mouse, &v, &r, &onglets);
@@ -300,7 +304,7 @@ pub fn presse(s: &ScreenView<'_>, bouton_souris: i32) -> bool {
     if !disponible(&r) {
         return false;
     }
-    let onglets = Onglet::actifs(&r);
+    let onglets = onglets(&r);
     let (_, k_actif) = actif(&onglets);
     let [ix, iy, _, _] = s.rect;
     let refus = refus_du_bouton(LIVRE_OUVERT.load(Ordering::Relaxed), largeur()).is_some();
@@ -345,7 +349,7 @@ pub fn molette(s: &ScreenView<'_>, crans: f64) -> bool {
         return false;
     }
     let r = etat::reglages();
-    disponible(&r) && actif(&Onglet::actifs(&r)).0 == Onglet::Cartes && super::cartes::molette(s.rect[0], s.rect[1], s.mouse, crans)
+    disponible(&r) && actif(&onglets(&r)).0 == Onglet::Cartes && super::cartes::molette(s.rect[0], s.rect[1], s.mouse, crans)
 }
 
 /// `screen_mouse_button_released_pre` : le relâchement d'une pression arrêtée s'arrête aussi

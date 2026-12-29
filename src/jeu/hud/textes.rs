@@ -17,7 +17,7 @@ use crate::domaine::nutrition::{self, GROUPES};
 use crate::domaine::reglages::Reglages;
 use crate::domaine::saisons::{Date, Saison};
 use crate::jeu::eau;
-use crate::jeu::etat::EtatJoueur;
+use crate::jeu::etat::{self, EtatJoueur};
 use crate::jeu::format;
 use crate::jeu::langue::{self, Langue};
 use crate::jeu::serveur;
@@ -354,22 +354,24 @@ impl Onglet {
         Onglet::TOUS[(i as usize).min(Onglet::TOUS.len() - 1)]
     }
 
-    /// L'onglet a-t-il un module actif à montrer ?
-    pub fn actif(self, r: &Reglages) -> bool {
+    /// L'onglet a-t-il un module actif à montrer ? `serveur` : `EtatJoueur::tropiques`, où le serveur dit s'il a les
+    /// cartes et le voyage ; les réglages d'ici n'y changent rien.
+    pub fn actif(self, r: &Reglages, serveur: u8) -> bool {
+        let au_serveur = |bits: u8| serveur & bits == bits;
         let m = &r.modules;
         match self {
             Onglet::Corps => m.temperature,
             Onglet::Eau => m.hydratation,
             Onglet::Nutrition => m.nutrition,
             Onglet::Saison => m.saisons || m.meteo,
-            Onglet::Cartes => m.cartes_des_saisons(),
-            Onglet::Route => m.voyage && m.saisons,
+            Onglet::Cartes => au_serveur(etat::CARTES_DU_SERVEUR),
+            Onglet::Route => au_serveur(etat::VOYAGE_DU_SERVEUR | etat::SAISONS_DU_SERVEUR),
         }
     }
 
     /// Les onglets des modules actifs, dans l'ordre du bord.
-    pub fn actifs(r: &Reglages) -> Vec<Onglet> {
-        Onglet::TOUS.into_iter().filter(|o| o.actif(r)).collect()
+    pub fn actifs(r: &Reglages, serveur: u8) -> Vec<Onglet> {
+        Onglet::TOUS.into_iter().filter(|o| o.actif(r, serveur)).collect()
     }
 }
 
@@ -1000,13 +1002,19 @@ mod tests {
     #[test]
     fn les_onglets_suivent_les_modules() {
         let mut r = Reglages::default();
-        assert_eq!(Onglet::actifs(&r).len(), 6);
+        let tout = etat::avec_les_modules(0, &r.modules);
+        assert_eq!(Onglet::actifs(&r, tout).len(), 6);
         r.modules.hydratation = false;
         r.modules.saisons = false;
-        assert_eq!(Onglet::actifs(&r), vec![Onglet::Corps, Onglet::Nutrition, Onglet::Saison]);
+        r.modules.cartes = false;
+        r.modules.voyage = false;
+        // Coupés ici, allumés sur le serveur : les cartes et la route se montrent.
+        let corps = vec![Onglet::Corps, Onglet::Nutrition, Onglet::Saison];
+        assert_eq!(Onglet::actifs(&r, tout), [corps.clone(), vec![Onglet::Cartes, Onglet::Route]].concat());
+        assert_eq!(Onglet::actifs(&r, etat::avec_les_modules(tout, &r.modules)), corps);
         r.modules.meteo = false;
         r.modules.temperature = false;
         r.modules.nutrition = false;
-        assert!(Onglet::actifs(&r).is_empty());
+        assert!(Onglet::actifs(&r, 0).is_empty());
     }
 }

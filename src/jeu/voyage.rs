@@ -33,8 +33,14 @@ use crate::jeu::{cartes, foyer, fraicheur, gourde, lieux, reserves, serveur};
 /// La relique de l'almanach complet.
 pub const ALMANACH: &str = "realistic_survival:complete_almanac";
 
+/// Côté serveur : ses réglages.
 fn actif() -> bool {
     etat::reglages().modules.voyage
+}
+
+/// Côté client : ce que le serveur a dit, pas les réglages d'ici.
+fn actif_client() -> bool {
+    etat::du_serveur(etat::VOYAGE_DU_SERVEUR)
 }
 
 // ---------------------------------------------------------------- blocs
@@ -102,7 +108,11 @@ pub fn blocs() -> Vec<mod_api::Block> {
 
 /// La ligne d'infobulle d'un ragoût ou d'une soupe.
 pub fn infobulle(id: &str) -> Option<Text> {
-    (regles::plat_chaud(id) && actif()).then(|| {
+    actif_client().then(|| infobulle_du_plat(id)).flatten()
+}
+
+fn infobulle_du_plat(id: &str) -> Option<Text> {
+    regles::plat_chaud(id).then(|| {
         let args = vec![
             crate::jeu::format::nombre_texte(CONFORT_PLAT_CHAUD, 0),
             Text::literal((regles::DUREE_REPAS / 1_200).to_string()),
@@ -395,7 +405,7 @@ pub fn ramasser_les_tentes(h: &mut dyn ServerHost, ici: LevelRef) {
 
 // ---------------------------------------------------------------- gestes
 
-/// Ce qu'un clic fait, d'après ce que les deux côtés voient.
+/// Ce qu'un clic fait, d'après ce que les deux côtés voient ; le voyage allumé, à l'appelant de le savoir.
 #[derive(Clone, Debug, PartialEq)]
 enum Geste {
     Plier,
@@ -407,7 +417,7 @@ enum Geste {
 }
 
 fn geste(h: &dyn Host, joueur: PlayerRef, level: LevelRef, main: Hand, pos: [i32; 3], face: [i32; 3], pile: Option<&ItemStack>) -> Option<Geste> {
-    if !actif() || joueur.is_spectator(h).unwrap_or(false) {
+    if joueur.is_spectator(h).unwrap_or(false) {
         return None;
     }
     let nom = bloc_a(h, level, pos)?.nom;
@@ -431,12 +441,12 @@ fn geste(h: &dyn Host, joueur: PlayerRef, level: LevelRef, main: Hand, pos: [i32
 
 /// Côté client : le clic s'arrête-t-il là ? Le serveur seul agit.
 pub fn clic_client(h: &dyn Host, joueur: PlayerRef, level: LevelRef, main: Hand, pos: [i32; 3], face: [i32; 3], pile: Option<&ItemStack>) -> bool {
-    geste(h, joueur, level, main, pos, face, pile).is_some()
+    actif_client() && geste(h, joueur, level, main, pos, face, pile).is_some()
 }
 
 /// Clic droit sur un bloc, côté serveur. Vrai si le clic s'arrête là.
 pub fn clic(h: &mut dyn ServerHost, joueur: PlayerRef, main: Hand, pos: [i32; 3], face: [i32; 3], pile: Option<&ItemStack>) -> bool {
-    let Some(level) = joueur.level(h) else { return false };
+    let Some(level) = joueur.level(h).filter(|_| actif()) else { return false };
     let Some(g) = geste(h, joueur, level, main, pos, face, pile) else { return false };
     match (g, pile) {
         (Geste::Plier, _) => {
@@ -955,7 +965,7 @@ static CLIENT: LazyLock<RwLock<(Arc<Route>, i64)>> = LazyLock::new(|| RwLock::ne
 pub fn tic_client(h: &mut dyn ClientHost) {
     use std::sync::atomic::{AtomicU32, Ordering};
     static TICS: AtomicU32 = AtomicU32::new(0);
-    if !TICS.fetch_add(1, Ordering::Relaxed).is_multiple_of(10) || !actif() {
+    if !TICS.fetch_add(1, Ordering::Relaxed).is_multiple_of(10) {
         return;
     }
     let Some(j) = h.local_player() else { return };
@@ -1032,7 +1042,7 @@ mod tests {
     fn un_joueur_sans_etat_n_a_ni_halte_ni_effet() {
         assert!(!plat_chaud_actif(77) && derniere_halte(77).is_none());
         assert_eq!(refuge(77, [0, 64, 0], [500, 64, 0]), ([500, 64, 0], false));
-        assert!(infobulle("minecraft:rabbit_stew").is_some() && infobulle("minecraft:bread").is_none());
+        assert!(infobulle_du_plat("minecraft:rabbit_stew").is_some() && infobulle_du_plat("minecraft:bread").is_none());
     }
 
     /// Chaque clé dite par ce module, le réchaud et la boussole existe dans les deux langues.

@@ -144,12 +144,25 @@ pub const PLUIE_MASQUEE: u8 = 8;
 /// Les saisons du serveur sont allumées, partout (revue S6) : le client colore la végétation
 /// d'après elles, pas d'après ses propres réglages. Le bit 4 reste libre (voir `PLUIE_MASQUEE`).
 pub const SAISONS_DU_SERVEUR: u8 = 0x20;
-const TROPIQUES_BITS: u8 =
-    TROPIQUES_ACTIFS | TROPIQUES_MOUSSON | PLUIE_MASQUEE | SAISONS_DU_SERVEUR | TROPIQUES_CONSEIL;
+/// Le voyage (tente, réchaud, page Route) et les cartes agissent sur ce serveur : la configuration du mod n'est pas
+/// synchronisée, le client suit ces bits et non la sienne (contre-revue du 28/12/2026, M5).
+pub const VOYAGE_DU_SERVEUR: u8 = 0x10;
+pub const CARTES_DU_SERVEUR: u8 = 0x40;
+const MODULES_DU_SERVEUR: u8 = SAISONS_DU_SERVEUR | VOYAGE_DU_SERVEUR | CARTES_DU_SERVEUR;
+const TROPIQUES_BITS: u8 = TROPIQUES_ACTIFS | TROPIQUES_MOUSSON | PLUIE_MASQUEE | MODULES_DU_SERVEUR | TROPIQUES_CONSEIL;
+
+/// `EtatJoueur::tropiques` avec les modules allumés sur ce serveur, le reste gardé.
+pub fn avec_les_modules(tropiques: u8, m: &crate::domaine::reglages::Modules) -> u8 {
+    let bit = |allume: bool, b: u8| if allume { b } else { 0 };
+    (tropiques & !MODULES_DU_SERVEUR)
+        | bit(m.saisons, SAISONS_DU_SERVEUR)
+        | bit(m.voyage, VOYAGE_DU_SERVEUR)
+        | bit(m.cartes_des_saisons(), CARTES_DU_SERVEUR)
+}
 
 /// Le code de `EtatJoueur::tropiques` pour un lieu, le conseil déjà donné gardé.
 pub fn code_tropiques(avant: u8, actifs: bool, saisons: bool, sec: bool) -> u8 {
-    let mut c = avant & TROPIQUES_CONSEIL;
+    let mut c = avant & (TROPIQUES_CONSEIL | VOYAGE_DU_SERVEUR | CARTES_DU_SERVEUR);
     if saisons {
         c |= SAISONS_DU_SERVEUR;
     }
@@ -3058,6 +3071,13 @@ pub fn vue_client() -> VueClient {
     verrou(&PARTAGE.client).clone()
 }
 
+/// Côté client : ce module agit-il sur le serveur où est le joueur ? `bit` : un des bits `*_DU_SERVEUR`. Faux tant que
+/// l'état n'est pas arrivé.
+pub fn du_serveur(bit: u8) -> bool {
+    let v = verrou(&PARTAGE.client);
+    v.pret && v.etat.tropiques & bit != 0
+}
+
 pub fn memoire(uuid: u128) -> Memoire {
     verrou(&PARTAGE.memoire)
         .get(&uuid)
@@ -3593,6 +3613,12 @@ mod tests {
     fn l_octet_des_tropiques_garde_le_conseil_et_fait_l_aller_retour() {
         let code = code_tropiques(0, true, true, false);
         assert_eq!(code, TROPIQUES_ACTIFS | TROPIQUES_MOUSSON | SAISONS_DU_SERVEUR);
+        let mut r = crate::domaine::reglages::Reglages::default();
+        let plein = avec_les_modules(code, &r.modules);
+        assert_eq!(plein, code | VOYAGE_DU_SERVEUR | CARTES_DU_SERVEUR);
+        assert_eq!(code_tropiques(plein, true, true, false), plein, "le lieu ne change pas les modules");
+        r.modules.saisons = false;
+        assert_eq!(avec_les_modules(plein, &r.modules), TROPIQUES_ACTIFS | TROPIQUES_MOUSSON | VOYAGE_DU_SERVEUR);
         // Hors des tropiques, seul le conseil déjà donné reste, avec les saisons du serveur (S6).
         assert_eq!(
             code_tropiques(code | TROPIQUES_CONSEIL, false, true, false),
