@@ -14,7 +14,10 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 use std::time::Instant;
 
-use mod_api::{ClientHost, Compound, Hand, Holder, Host, HurtSource, ItemStack, LevelRef, LivingRef, PlayerRef, ServerHost, Tag, Text};
+use mod_api::{
+    ClientHost, Compound, Hand, Holder, Host, HurtSource, ItemStack, LevelRef, LivingRef, PlayerDataRefusal, PlayerRef, ServerHost, Tag,
+    Text,
+};
 
 use crate::domaine::cartes::{
     self as regles, ATirer, Carte, CarteEnJeu, CarteVue, CartesJoueur, CartesMonde, Collection, Contexte, Defi, Evenement, Genre,
@@ -780,15 +783,38 @@ pub fn conjurer(h: &mut dyn ServerHost, joueur: Option<PlayerRef>, id: &str) {
     prevenir(h, &Evenement::Conjuree { id: id.into(), joueur: None });
 }
 
-/// La vraie carte, à mettre dans un cadre ; un fléau vaincu laisse aussi sa relique.
+/// La vraie carte, à mettre dans un cadre ; un fléau vaincu laisse aussi sa relique. Un joueur sur l'écran de mort ne
+/// reçoit rien du jeu : les siennes l'attendent (contre-revue du 28/12/2026, M4).
 fn recompenser(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str) {
-    if let Some(c) = pile_carte(id, annee()) {
-        let _ = joueur.give_stack(h, c);
+    let annee = annee();
+    if !remettre(h, joueur, id, annee) {
+        modifier_joueur(h, joueur.uuid(), |j| j.a_remettre.push((id.into(), annee)));
     }
-    if let Some(s) = regles::carte(id).and_then(|c| c.souvenir).and_then(lieux::pile_souvenir) {
-        let _ = joueur.give_stack(h, s);
+}
+
+/// Faux si le joueur est mort : rien n'est donné.
+fn remettre(h: &mut dyn ServerHost, joueur: PlayerRef, id: &str, annee: i64) -> bool {
+    let souvenir = regles::carte(id).and_then(|c| c.souvenir).and_then(lieux::pile_souvenir);
+    for pile in [pile_carte(id, annee), souvenir].into_iter().flatten() {
+        match joueur.give_stack(h, pile) {
+            Ok(()) => {}
+            Err(PlayerDataRefusal::Dead) => return false,
+            Err(e) => serveur::journal(&format!("cartes : la récompense de {id} ne se donne pas ({e:?})")),
+        }
     }
     eau::son(h, joueur, "minecraft:ui.toast.challenge_complete");
+    true
+}
+
+/// Ce que le joueur a gagné pendant qu'il était mort.
+fn remettre_les_attentes(h: &mut dyn ServerHost, joueur: PlayerRef) {
+    let Some(attentes) = joueur_connu(joueur.uuid()).map(|j| j.a_remettre.clone()).filter(|a| !a.is_empty()) else { return };
+    for (id, annee) in attentes {
+        if !remettre(h, joueur, &id, annee) {
+            return;
+        }
+        modifier_joueur(h, joueur.uuid(), |j| drop(j.a_remettre.remove(0)));
+    }
 }
 
 /// L'objet « carte de saison » d'une carte : son image, son nom, l'année de la victoire. Pas de reflet
@@ -837,6 +863,7 @@ pub fn seconde(h: &mut dyn ServerHost, joueur: PlayerRef) {
     dire_le_presage(h, joueur, &m);
     dire_le_bilan(h, joueur, &m);
     if !joueur.is_spectator(h).unwrap_or(false) && joueur.entity().is_alive(h).unwrap_or(true) {
+        remettre_les_attentes(h, joueur);
         suivre_les_defis(h, joueur, &m);
     }
     montrer(h, joueur);

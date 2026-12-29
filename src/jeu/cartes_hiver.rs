@@ -1738,9 +1738,11 @@ fn bucher(h: &mut dyn ServerHost, level: LevelRef) {
         return;
     }
     let (heure, tic) = (etat::monde().day_time, etat::game_time());
-    let temoin = level.online_players(h).unwrap_or_default().into_iter().find(|j| {
+    // Un vivant d'abord : c'est lui qui reçoit la carte à l'aube.
+    let presents = level.online_players(h).unwrap_or_default().into_iter().filter(|j| {
         level.is_loaded(h, b.pos) && j.entity().block_position(h).is_some_and(|p| geo::distance(p, b.pos) <= 128.0)
     });
+    let temoin = presents.min_by_key(|j| !LivingRef::new(j.entity()).alive(h).unwrap_or(false));
     let Some(temoin) = temoin else {
         // Personne auprès : la nuit ne compte pas, et celui qui l'a dressé l'apprend à l'aube, où qu'il soit.
         if let Some(j) = h.player(b.qui).filter(|_| b.aube_passee(heure)) {

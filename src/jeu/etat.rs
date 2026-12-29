@@ -2105,6 +2105,15 @@ pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJou
             });
             m.insert("suivis".into(), Tag::List(suivis.collect()));
             m.insert("collection".into(), encoder_collection(&j.collection));
+            if !j.a_remettre.is_empty() {
+                let liste = j.a_remettre.iter().map(|(id, annee)| {
+                    let mut m = Compound::new();
+                    ecrire_texte(&mut m, "id", id);
+                    ecrire_i64(&mut m, "annee", *annee);
+                    Tag::Compound(m)
+                });
+                m.insert("a_remettre".into(), Tag::List(liste.collect()));
+            }
             for (cle, v) in [("presage_dit", j.presage_dit), ("bilan_dit", j.bilan_dit)] {
                 if let Some(v) = v {
                     ecrire_i64(&mut m, cle, v);
@@ -2134,6 +2143,7 @@ pub static CARTES_JOUEUR: AttachmentType<Garde<crate::domaine::cartes::CartesJou
                     collection: decoder_collection(m),
                     presage_dit: lire_jour(m, "presage_dit"),
                     bilan_dit: lire_jour(m, "bilan_dit"),
+                    a_remettre: compounds(m, "a_remettre").filter_map(|c| Some((lire_carte(c)?, lire_jour(c, "annee")?))).collect(),
                 },
                 inconnu: None,
             })
@@ -4085,6 +4095,7 @@ mod tests {
 
         let mut j = CartesJoueur { presage_dit: Some(3), bilan_dit: Some(0), ..CartesJoueur::default() };
         j.noter_victoire("grippe", 1);
+        j.a_remettre.push(("grippe".into(), 1));
         j.collection.entry("bois".into()).or_default().traversees = 2;
         j.suivis.push(SuiviJoueur {
             id: "grippe".into(),

@@ -1374,6 +1374,8 @@ pub struct CartesJoueur {
     pub presage_dit: Option<i64>,
     /// Dernière année dont le bilan lui a été dit.
     pub bilan_dit: Option<i64>,
+    /// Cartes gagnées pendant qu'il était mort, avec l'année de la victoire : remises à son retour.
+    pub a_remettre: Vec<(String, i64)>,
 }
 
 impl CartesJoueur {
