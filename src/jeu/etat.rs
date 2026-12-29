@@ -2635,7 +2635,7 @@ pub static PRINTEMPS_MONDE: AttachmentType<Garde<PrintempsMonde>> = AttachmentTy
 
 const VERSION_ETE: i64 = 1;
 /// Bornes des listes lues d'une sauvegarde.
-const MAX_FEUX_LUS: usize = 64;
+pub const MAX_FEUX_LUS: usize = 64;
 
 fn ecrire_positions<'a>(m: &mut Compound, cle: &str, l: impl IntoIterator<Item = &'a [i32; 3]>) {
     m.insert(cle.into(), Tag::LongArray(l.into_iter().flatten().map(|v| i64::from(*v)).collect()));

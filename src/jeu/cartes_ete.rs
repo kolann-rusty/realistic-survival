@@ -1106,6 +1106,15 @@ fn est_un_lit(nom: &str) -> bool {
     nom.ends_with("_bed") || matches!(nom, "realistic_survival:straw_mattress" | "realistic_survival:sleeping_bag")
 }
 
+/// Pas plus de glaces qu'une sauvegarde n'en rend : la plus vieille cède sa place.
+fn noter_une_fonte(fontes: &mut Vec<Fonte>, neuve: Fonte) {
+    fontes.retain(|f| f.pos != neuve.pos);
+    if fontes.len() >= etat::MAX_FEUX_LUS {
+        fontes.remove(0);
+    }
+    fontes.push(neuve);
+}
+
 /// Hook `entity_place` : la glace d'un défi, posée au bon endroit.
 pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
     if !cartes::actif() {
@@ -1137,15 +1146,13 @@ pub fn pose(h: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) {
             dire(h, joueur, "ete_glace_hors_riviere", vec![]);
         } else {
             monde(|m| {
-                m.fontes.retain(|f| f.pos != pos);
-                m.fontes.push(Fonte { pos, joueur: uuid, quand: etat::game_time() + regles::FONTE_DE_LA_GLACE });
+                noter_une_fonte(&mut m.fontes, Fonte { pos, joueur: uuid, quand: etat::game_time() + regles::FONTE_DE_LA_GLACE });
             });
             dire(h, joueur, "ete_glace_fond", vec![]);
         }
     } else if champ && glace_ordinaire(&nom) && pres_d_un_champ(h, level, pos) {
         monde(|m| {
-            m.fontes.retain(|f| f.pos != pos);
-            m.fontes.push(Fonte { pos, joueur: uuid, quand: etat::game_time() + regles::FONTE_DE_LA_GLACE });
+            noter_une_fonte(&mut m.fontes, Fonte { pos, joueur: uuid, quand: etat::game_time() + regles::FONTE_DE_LA_GLACE });
         });
         dire(h, joueur, "ete_glace_au_champ", vec![]);
     } else if glaciere
