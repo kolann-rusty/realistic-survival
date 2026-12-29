@@ -2019,6 +2019,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn les_glaces_qui_fondent_restent_bornees() {
+        let glace = |x: i32, quand: i64| Fonte { pos: [x, 60, 0], joueur: 1, quand };
+        let mut fontes = Vec::new();
+        for x in 0..etat::MAX_FEUX_LUS as i32 + 1 {
+            noter_une_fonte(&mut fontes, glace(x, 10));
+        }
+        assert_eq!((fontes.len(), fontes[0].pos[0]), (etat::MAX_FEUX_LUS, 1), "la plus vieille cède sa place");
+        noter_une_fonte(&mut fontes, glace(5, 99));
+        assert_eq!(fontes.iter().filter(|f| f.pos[0] == 5).map(|f| f.quand).collect::<Vec<_>>(), [99], "reposée : une fois");
+    }
+
+    #[test]
     fn sans_carte_rien_ne_change() {
         assert_eq!(decalage_de_l_air(), 0.0);
         assert!(vents_du_midi(&ContexteMonde::default()).is_none());
